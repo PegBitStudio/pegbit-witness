@@ -1,5 +1,15 @@
-# Ignore Python package from Vercel Serverless auto-detection
-python/
-deploy/
+# Ignore Python SDK and serverless detection from Vercel
+python
+python/*
+python/**
+**/pyproject.toml
+*.toml
+
+# Ignore build artifacts and backend sources not needed for static web portal
+deploy
+deploy/**
+.kiro
+.kiro/**
+src
+src/**
 data/test_*
-.kiro/
