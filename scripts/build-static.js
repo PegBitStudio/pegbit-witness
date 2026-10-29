@@ -24,13 +24,19 @@ function copyDir(src, dest) {
   }
 }
 
-// 1. Copy root index.html to dist/index.html
+// 1. Copy root index.html to dist/index.html and dist/dashboard.html
 fs.copyFileSync(path.join(rootDir, "index.html"), path.join(distDir, "index.html"));
+fs.copyFileSync(path.join(rootDir, "index.html"), path.join(distDir, "dashboard.html"));
 
-// 2. Copy verifier, brief, proposal directories
+// 2. Copy verifier, brief, proposal directories and flat html aliases
 copyDir(path.join(rootDir, "verifier"), path.join(distDir, "verifier"));
+fs.copyFileSync(path.join(rootDir, "verifier", "index.html"), path.join(distDir, "verifier.html"));
+
 copyDir(path.join(rootDir, "brief"), path.join(distDir, "brief"));
+fs.copyFileSync(path.join(rootDir, "brief", "index.html"), path.join(distDir, "brief.html"));
+
 copyDir(path.join(rootDir, "proposal"), path.join(distDir, "proposal"));
+fs.copyFileSync(path.join(rootDir, "proposal", "index.html"), path.join(distDir, "proposal.html"));
 
 // 3. Copy demo data if exists
 if (fs.existsSync(path.join(rootDir, "data", "demo"))) {
