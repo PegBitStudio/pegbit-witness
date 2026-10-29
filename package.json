@@ -10,6 +10,8 @@
     "witness-gate": "./src/ci-gate.ts"
   },
   "scripts": {
+    "start": "node scripts/serve.js",
+    "serve": "node scripts/serve.js",
     "test": "node --experimental-strip-types --test src/*.test.ts",
     "test:py": "python -m unittest discover -s python",
     "test:all": "npm test && npm run test:py",
