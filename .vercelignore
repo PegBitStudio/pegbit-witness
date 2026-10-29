@@ -1,15 +1,9 @@
-# Ignore Python SDK and serverless detection from Vercel
+# Ignore Python SDK distribution and test folders
 python
 python/*
 python/**
-**/pyproject.toml
-*.toml
-
-# Ignore build artifacts and backend sources not needed for static web portal
 deploy
 deploy/**
 .kiro
 .kiro/**
-src
-src/**
 data/test_*
