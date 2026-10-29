@@ -1,0 +1,5 @@
+# Ignore Python package from Vercel Serverless auto-detection
+python/
+deploy/
+data/test_*
+.kiro/
