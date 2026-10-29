@@ -1,5 +1,13 @@
-deploy
+# Ignore Python from Vercel detection
+pyproject.toml
+**/pyproject.toml
+requirements.txt
+Pipfile
+*.py
+python/
+python/**
+deploy/
 deploy/**
-.kiro
+.kiro/
 .kiro/**
 data/test_*

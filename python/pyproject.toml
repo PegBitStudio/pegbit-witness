@@ -20,6 +20,3 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/pegbit/witness"
-
-[tool.vercel]
-entrypoint = "index.py"
