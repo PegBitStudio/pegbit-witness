@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PegBit Witness™ — Executive AI Governance &amp; CRO Dashboard</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root {
+  --primary: #0F172A;
+  --accent: #2563EB;
+  --accent-light: #EFF6FF;
+  --success: #059669;
+  --success-bg: #ECFDF5;
+  --warning: #D97706;
+  --warning-bg: #FFFBEB;
+  --danger: #DC2626;
+  --danger-bg: #FEF2F2;
+  --border: #E2E8F0;
+  --bg: #F8FAFC;
+  --card-bg: #FFFFFF;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text-main);
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+.navbar {
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-icon {
+  background: var(--primary);
+  color: #fff;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.brand-name {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.brand-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--accent-light);
+  color: var(--accent);
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.nav-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.btn {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: none;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { opacity: 0.9; }
+
+.btn-secondary { background: #fff; color: var(--text-main); border: 1px solid var(--border); }
+.btn-secondary:hover { background: #F1F5F9; }
+
+.dashboard-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.header-banner {
+  margin-bottom: 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.header-banner h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+
+.header-banner p {
+  color: var(--text-muted);
+  font-size: 14.5px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.kpi-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 24px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+
+.kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-family: var(--font-mono);
+  margin-bottom: 8px;
+}
+
+.kpi-val {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.kpi-sub {
+  font-size: 12.5px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill-ok { color: var(--success); font-weight: 600; }
+.pill-warn { color: var(--warning); font-weight: 600; }
+
+.section-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+
+.card-title {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+th, td {
+  padding: 12px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  background: #F8FAFC;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.status-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+.chip-prod { background: #DCFCE7; color: #166534; }
+.chip-valid { background: #FEF3C7; color: #92400E; }
+
+.gap-item {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--warning);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  background: #FFFDF9;
+}
+
+.gap-item.critical {
+  border-left-color: var(--danger);
+  background: #FFF9F9;
+}
+
+.gap-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.gap-desc {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.ledger-row {
+  display: grid;
+  grid-template-columns: 70px 140px 1fr 140px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+}
+
+.ledger-row:hover { background: #FAFAFB; }
+
+.ledger-seq { font-weight: 700; color: var(--accent); }
+.ledger-hash { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media print {
+  body { background: #fff; font-size: 10pt; }
+  .navbar, .btn { display: none; }
+  .dashboard-container { max-width: 100%; padding: 0; }
+  .card, .kpi-card { border-color: #ddd; box-shadow: none; break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">
+    <div class="brand-icon">W</div>
+    <div class="brand-name">PegBit Witness™</div>
+    <div class="brand-badge">Enterprise Assurance</div>
+  </div>
+  <div class="nav-actions">
+    <a href="/verifier" class="btn btn-secondary">Open Air-Gapped Verifier</a>
+    <a href="/brief" class="btn btn-secondary">Executive Fact Sheet</a>
+    <button class="btn btn-secondary" onclick="window.print()">Print Board Report</button>
+    <button class="btn btn-primary" onclick="alert('Exporting signed ISO/IEC 42001 Evidence Manifest & Cryptographic Receipts...')">Export Evidence Pack</button>
+  </div>
+</div>
+
+<div class="dashboard-container">
+
+  <div class="header-banner">
+    <div>
+      <h1>Enterprise AI Audit &amp; Assurance Dashboard</h1>
+      <p>Continuous cryptographic evidence monitoring mapped to ISO/IEC 42001:2023 &amp; NIST AI RMF</p>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">Tenant: Meridian Bank N.A. (Commercial Lending)</div>
+      <div style="font-family:var(--font-mono);font-size:12px;color:var(--success);font-weight:600;">RFC 3161 TSA Status: ANCHORED (DigiCert HSM)</div>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Sealed AI Actions</div>
+      <div class="kpi-val">1,482,900</div>
+      <div class="kpi-sub pill-ok">● 100% Hash Continuity</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">ISO 42001 Readiness</div>
+      <div class="kpi-val" style="color:var(--accent);">94.2%</div>
+      <div class="kpi-sub">32 of 34 Claims Backed</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Active Evidence Gaps</div>
+      <div class="kpi-val" style="color:var(--warning);">2</div>
+      <div class="kpi-sub pill-warn">Action Required</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Audit Prep Time Saved</div>
+      <div class="kpi-val" style="color:var(--success);">98%</div>
+      <div class="kpi-sub">From 140 hrs to 4 mins</div>
+    </div>
+  </div>
+
+  <!-- Middle Grid -->
+  <div class="section-grid">
+    
+    <!-- AI Systems Inventory -->
+    <div class="card">
+      <div class="card-title">
+        <span>Registered AI System Inventory</span>
+        <span style="font-size:12px;font-weight:normal;color:var(--text-muted);font-family:var(--font-mono);">Req 2 Compliant</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>System Name</th>
+            <th>Lifecycle</th>
+            <th>Role</th>
+            <th>Frameworks</th>
+            <th>Readiness</th>
+            <th>Accountable Owner</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Commercial Loan Underwriter</strong></td>
+            <td><span class="status-chip chip-prod">Production</span></td>
+            <td>Deployer</td>
+            <td>ISO 42001, NIST</td>
+            <td><strong style="color:var(--success);">100%</strong></td>
+            <td>claire_vance_cro</td>
+          </tr>
+          <tr>
+            <td><strong>Clinical Discharge Assistant</strong></td>
+            <td><span class="status-chip chip-prod">Production</span></td>
+            <td>Deployer</td>
+            <td>ISO 42001, HIPAA</td>
+            <td><strong style="color:var(--success);">96%</strong></td>
+            <td>dr_marcus_cmio</td>
+          </tr>
+          <tr>
+            <td><strong>Contract Redline Reviewer</strong></td>
+            <td><span class="status-chip chip-valid">Validation</span></td>
+            <td>Provider</td>
+            <td>EU AI Act, ISO</td>
+            <td><strong style="color:var(--warning);">82%</strong></td>
+            <td>legal_ops_dir</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Evidence Gaps -->
+    <div class="card">
+      <div class="card-title">
+        <span>Detected Evidence Gaps</span>
+        <span class="status-chip" style="background:var(--warning-bg);color:var(--warning);">2 Active</span>
+      </div>
+
+      <div class="gap-item critical">
+        <div class="gap-title">Missing Human-Oversight Signoff</div>
+        <div class="gap-desc">Contract Redline Agent: Policy Rev 4 deployment lacks recorded approving authority evidence.</div>
+      </div>
+
+      <div class="gap-item">
+        <div class="gap-title">Expiring Benchmark Dataset</div>
+        <div class="gap-desc">Clinical Discharge Assistant: Bias evaluation test-set expires in 12 days (ISO 42001 A.8.4).</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Live Ledger -->
+  <div class="card">
+    <div class="card-title">
+      <span>Cryptographic Evidence Ledger (Append-Only Stream)</span>
+      <span style="font-size:12px;font-family:var(--font-mono);color:var(--text-muted);">Continuous SHA-256 Chain</span>
+    </div>
+
+    <div class="ledger-row" style="background:#F8FAFC;font-weight:700;">
+      <div>Seq</div>
+      <div>Operation</div>
+      <div>Canonical Block Hash</div>
+      <div>Outcome</div>
+    </div>
+
+    <div class="ledger-row">
+      <div class="ledger-seq">#004821</div>
+      <div>prompt_completion</div>
+      <div class="ledger-hash">2daa6a631c4602ac1045eca5496cdb3c8a2bf5faaebbfa8ae5259f1cd989d9bf</div>
+      <div><span class="status-chip chip-prod">OK (5ms)</span></div>
+    </div>
+
+    <div class="ledger-row">
+      <div class="ledger-seq">#004822</div>
+      <div>prompt_completion</div>
+      <div class="ledger-hash">d43232f29611935235119bf4f22fcbe62d915ef9c36426400b96f633f4f03d3d</div>
+      <div><span class="status-chip chip-prod">OK (4ms)</span></div>
+    </div>
+
+    <div class="ledger-row">
+      <div class="ledger-seq">#004823</div>
+      <div>system_intervention</div>
+      <div class="ledger-hash">efa74b0f01fdc267b1b808bbbea15f9a8792a509cea90b51b7bfc0f9937b8d2a</div>
+      <div><span class="status-chip" style="background:#FEE2E2;color:#991B1B;">REFUSAL (AML)</span></div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>
