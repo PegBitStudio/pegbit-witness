@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "routes": [
+    { "src": "/verifier", "dest": "/apps/auditor-verifier/index.html" },
+    { "src": "/dashboard", "dest": "/apps/cro-dashboard/index.html" },
+    { "src": "/brief", "dest": "/docs/PegBit_Witness_Executive_One_Pager.html" },
+    { "src": "/proposal", "dest": "/docs/PegBit_Witness_Enterprise_Proposal_v2.0.html" },
+    { "src": "/demo/evidence", "dest": "/data/demo/commercial_credit_evidence.jsonl" },
+    { "src": "/", "dest": "/apps/cro-dashboard/index.html" }
+  ]
+}
