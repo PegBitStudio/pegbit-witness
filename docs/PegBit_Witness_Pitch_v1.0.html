@@ -1,0 +1,498 @@
+<title>Omos Evidence Layer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Work+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --accent:#5E17EB; --accent-2:#A78BFA; --highlight:#C8F04A;
+  --surface:#0A0C12; --text:#F2F4EE; --subtle:#8A93A6; --card:#10131A;
+  --line:rgba(242,244,238,.10); --teal:#2CC5B0;
+  --display:'Sora',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --body:'Work Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,'Cascadia Code',Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--surface); color:var(--text);
+  font-family:var(--body); font-weight:300; font-size:17px; line-height:1.72;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:860px;margin:0 auto;padding-inline:28px}
+header.top{
+  border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(94,23,235,.14),transparent 70%);
+  padding-block:64px 52px;
+}
+.eyebrow{
+  font-family:var(--mono); font-size:11.5px; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--accent-2); margin:0 0 22px;
+}
+h1{
+  font-family:var(--display); font-weight:700; font-size:clamp(34px,6vw,52px);
+  line-height:1.1; letter-spacing:-.02em; margin:0 0 20px; text-wrap:balance;
+}
+.standfirst{font-size:clamp(18px,2.4vw,21px);color:var(--text);opacity:.92;margin:0 0 30px;max-width:64ch}
+.meta{font-family:var(--mono);font-size:12px;color:var(--subtle);line-height:2}
+section{padding-block:56px;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+h2{
+  font-family:var(--display); font-weight:600; font-size:clamp(24px,3.4vw,31px);
+  letter-spacing:-.015em; line-height:1.25; margin:0 0 10px; text-wrap:balance;
+}
+h2 .num{font-family:var(--mono);font-size:13px;color:var(--accent-2);display:block;margin-bottom:12px;letter-spacing:.1em}
+h3{font-family:var(--display);font-weight:600;font-size:19px;margin:34px 0 10px;letter-spacing:-.01em}
+p{margin:0 0 18px;max-width:70ch}
+ul,ol{max-width:70ch;padding-left:22px;margin:0 0 18px}
+li{margin-bottom:9px}
+strong{font-weight:600;color:#fff}
+em{color:var(--accent-2);font-style:normal;font-weight:500}
+a{color:var(--accent-2)}
+.lede{font-size:19px;color:var(--text);opacity:.9}
+.chip{
+  display:inline-block; font-family:var(--mono); font-size:10.5px;
+  letter-spacing:.1em; text-transform:uppercase; padding:3px 9px;
+  border-radius:99px; border:1px solid; vertical-align:middle; white-space:nowrap;
+}
+.chip-live{color:var(--teal);border-color:rgba(44,197,176,.45);background:rgba(44,197,176,.10)}
+.chip-build{color:var(--highlight);border-color:rgba(200,240,74,.40);background:rgba(200,240,74,.08)}
+.chip-not{color:var(--subtle);border-color:var(--line);background:rgba(242,244,238,.04)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px 28px;margin:24px 0}
+.card h3{margin-top:0}
+.card p:last-child,.card ul:last-child{margin-bottom:0}
+.callout{
+  border-left:3px solid var(--accent); background:rgba(94,23,235,.09);
+  padding:20px 24px; margin:26px 0; border-radius:0 10px 10px 0;
+}
+.callout.warn{border-left-color:var(--highlight);background:rgba(200,240,74,.07)}
+.callout p:last-child{margin-bottom:0}
+.callout .label{
+  font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--accent-2);display:block;margin-bottom:8px
+}
+.callout.warn .label{color:var(--highlight)}
+.tw{overflow-x:auto;margin:24px 0;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:520px}
+th{
+  text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.11em;
+  text-transform:uppercase;color:var(--subtle);font-weight:400;
+  padding:0 16px 11px 0;border-bottom:1px solid var(--line);vertical-align:bottom;
+}
+td{padding:13px 16px 13px 0;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.55}
+tr:last-child td{border-bottom:0}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;margin:28px 0;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.metric{background:var(--card);padding:22px 20px}
+.metric .v{font-family:var(--display);font-weight:700;font-size:30px;line-height:1;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums}
+.metric .v.ok{color:var(--teal)}
+.metric .k{font-size:13px;color:var(--subtle);margin-top:9px;line-height:1.45}
+.note{font-size:15px;color:var(--subtle);max-width:70ch}
+.steps{counter-reset:s;list-style:none;padding:0;margin:24px 0}
+.steps li{counter-increment:s;position:relative;padding-left:46px;margin-bottom:20px}
+.steps li::before{
+  content:counter(s);position:absolute;left:0;top:1px;width:29px;height:29px;
+  border-radius:50%;border:1px solid rgba(94,23,235,.55);background:rgba(94,23,235,.14);
+  color:var(--accent-2);font-family:var(--mono);font-size:13px;
+  display:flex;align-items:center;justify-content:center;
+}
+.ladder{list-style:none;padding:0;margin:26px 0;display:flex;flex-direction:column;gap:2px}
+.rung{
+  display:grid;grid-template-columns:104px 1fr;gap:20px;align-items:start;
+  background:var(--card);border:1px solid var(--line);padding:20px 22px;
+}
+.ladder .rung:first-child{border-radius:12px 12px 0 0}
+.ladder .rung:last-child{border-radius:0 0 12px 12px}
+.rung .word{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-2);padding-top:5px}
+.rung.now{border-left:3px solid var(--highlight)}
+.rung.now .word{color:var(--highlight)}
+.rung h3{margin:0 0 6px;font-size:17px}
+.rung p{margin:0;font-size:15.5px;opacity:.86}
+@media (max-width:560px){
+  .rung{grid-template-columns:1fr;gap:8px}
+  .rung .word{padding-top:0}
+}
+footer{padding-block:48px 72px;color:var(--subtle);font-size:13.5px}
+footer p{max-width:70ch}
+:focus-visible{outline:2px solid var(--accent-2);outline-offset:3px}
+@media print{
+  body{background:#fff;color:#111;font-size:11pt}
+  .card,.metric,.rung{background:#fafafa;border-color:#ddd}
+  .callout{background:#f6f4ff}
+  h1,strong{color:#000}
+  .metric .v{color:#000}
+  section{break-inside:auto;padding-block:26px}
+  h2,h3{break-after:avoid}
+  table,.card,.callout,.rung{break-inside:avoid}
+  a{color:#000;text-decoration:none}
+  header.top{background:none}
+}
+</style>
+
+<header class="top"><div class="wrap">
+  <p class="eyebrow">PegBit Technologies &middot; Investor Brief &middot; Companion to v1.0</p>
+  <h1>Omos — the evidence layer</h1>
+  <p class="standfirst">
+    We are still building AI infrastructure. We are changing which piece of it we
+    sell first — to the piece a customer can install this quarter, pay for out of
+    a budget that already exists, and keep paying for as their AI grows.
+  </p>
+  <p class="meta">
+    Version 1.0 &middot; September 2026<br>
+    Status of every claim is labelled <span class="chip chip-live">live</span>
+    <span class="chip chip-build">in build</span>
+    <span class="chip chip-not">not built</span><br>
+    Written for a non-technical reader.
+  </p>
+</div></header>
+
+<section><div class="wrap">
+  <h2><span class="num">01</span>The short version</h2>
+  <p class="lede">
+    Companies everywhere are switching AI on. Almost none of them can show a
+    record of what it did.
+  </p>
+  <p>
+    A bank turns on an AI assistant. Three months later someone asks: what has it
+    been telling staff? Was it ever wrong? Who checked? Can you prove none of this
+    was changed after the fact? Today the honest answer is nearly always
+    <em>no record exists</em>.
+  </p>
+  <p>
+    <strong>Omos is the record.</strong> It sits beside whatever AI a company
+    already runs — Copilot, ChatGPT Enterprise, their own build — and keeps a
+    sealed account of every question, every answer, the evidence behind it, and
+    the tests it passed. If anyone alters or removes a single entry, the seal
+    breaks and it shows.
+  </p>
+  <p>
+    That is the first thing we sell. It is not a smaller ambition than
+    infrastructure. It is the way in.
+  </p>
+  <div class="callout">
+    <span class="label">The thesis in one line</span>
+    <p>
+      Whoever holds the record of what a company's AI did ends up holding the
+      controls. We start at the record because that is where the money is today,
+      and we end at the controls because that is where the company is.
+    </p>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2><span class="num">02</span>What we got wrong, said plainly</h2>
+  <p>
+    Our August brief described Omos as the production layer for enterprise AI and
+    named sovereignty as the main thing to build next. That plan has two problems
+    we would rather name ourselves than have an investor find.
+  </p>
+  <h3>Problem one — the flagship feature is becoming free</h3>
+  <p>
+    Our grounding work forces an AI to quote real sentences from real documents
+    and throws away anything it cannot verify. It works. But the major AI vendors
+    are now shipping their own versions of it, included in the price. A feature
+    that arrives free inside the model is not a business on its own, however well
+    we built ours.
+  </p>
+  <h3>Problem two — we are a services company describing itself as a product company</h3>
+  <p>
+    Every Omos customer to date is served by a product our own engineers built for
+    them. That model grows only by hiring, and the engineers it consumes are
+    exactly the ones who would otherwise build the product. Our own internal
+    definition document says this in writing, and it has been true of every
+    project so far.
+  </p>
+  <div class="callout warn">
+    <span class="label">What does not change</span>
+    <p>
+      The infrastructure thesis stands. We still believe the model is the easy
+      part and the system around it is where production is won or lost. We are not
+      leaving that position — we are entering it through the door that opens.
+    </p>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2><span class="num">03</span>Why the record is the door that opens</h2>
+  <p>Five reasons, in the order an investor should weigh them.</p>
+  <ol class="steps">
+    <li>
+      <strong>The budget already exists.</strong> Nobody has a line item for
+      "better AI answers". Every regulated company has one for audit, compliance
+      and risk. We stop asking for new money and start competing for money that is
+      already allocated.
+    </li>
+    <li>
+      <strong>There is a deadline behind it.</strong> AI rules in Europe and
+      elsewhere increasingly require companies to keep records of what their AI
+      systems do, and evidence that those systems were tested. Deadlines turn
+      interest into purchase orders. Nothing else on our list does that.
+    </li>
+    <li>
+      <strong>It grows when our competitors win.</strong> We sit beside the big AI
+      vendors rather than against them. The better and cheaper their models get,
+      the more AI gets deployed, and the more of it needs a record. The same
+      commoditisation that threatens our grounding feature <em>feeds</em> this one.
+    </li>
+    <li>
+      <strong>It sells without us in the room.</strong> A small piece of software
+      and a dashboard. No integration project, no on-site team, no eight-week
+      build. It is the first thing we have had that a company in Toronto or
+      Frankfurt can adopt without a PegBit engineer flying anywhere.
+    </li>
+    <li>
+      <strong>It is bought by people who cannot say no.</strong> A head of risk
+      holding a regulator's letter buys faster than an engineering team deciding
+      whether to build it themselves — and an audit record is something companies
+      are visibly uncomfortable building for themselves.
+    </li>
+  </ol>
+</div></section>
+
+<section><div class="wrap">
+  <h2><span class="num">04</span>How the record becomes the infrastructure</h2>
+  <p>
+    This is the part that matters to anyone asking whether we have shrunk our
+    ambition. We have not. We have put the rungs in an order a customer will
+    actually climb.
+  </p>
+  <p>
+    Each rung is sold to the same buyer on the same contract, and each one needs
+    the rung below it to exist. By the last rung we are inside the path every AI
+    request takes — which is what infrastructure means.
+  </p>
+
+  <ul class="ladder">
+    <li class="rung now">
+      <div class="word">Record</div>
+      <div>
+        <h3>We keep the account of what the AI did <span class="chip chip-build">in build</span></h3>
+        <p>Sealed against tampering, and placed beside whatever AI they already run. This is what we sell first, and the only rung that asks nothing of the customer's engineers.</p>
+      </div>
+    </li>
+    <li class="rung">
+      <div class="word">Test</div>
+      <div>
+        <h3>We tell them whether it is getting better or worse <span class="chip chip-build">in build</span></h3>
+        <p>Once we hold the questions their AI is actually asked, we can build a test set from their real traffic and score every release against it. Nobody who does not already hold the record can offer this.</p>
+      </div>
+    </li>
+    <li class="rung">
+      <div class="word">Ground</div>
+      <div>
+        <h3>We fix the answers the record shows are weak <span class="chip chip-live">live</span></h3>
+        <p>Our verification work becomes the remedy instead of the pitch. We are no longer arguing that grounding matters — we are showing them their own failures and selling the repair.</p>
+      </div>
+    </li>
+    <li class="rung">
+      <div class="word">Route</div>
+      <div>
+        <h3>We decide which model each request goes to <span class="chip chip-live">live</span></h3>
+        <p>To repair answers we have to sit in the request path. Once there, we route on quality, cost and latency across providers, with failover. Already built and running.</p>
+      </div>
+    </li>
+    <li class="rung">
+      <div class="word">Contain</div>
+      <div>
+        <h3>We run the whole thing inside their own walls <span class="chip chip-not">not built</span></h3>
+        <p>The sovereignty story, unchanged, and still the biggest prize. The difference is that we now arrive at it with a paying customer who already depends on us, instead of asking a stranger to trust us with it on day one.</p>
+      </div>
+    </li>
+  </ul>
+
+  <div class="callout">
+    <span class="label">Why this order and not the old one</span>
+    <p>
+      The August plan started at the last rung: the most expensive to build, the
+      hardest to sell, and the one needing the most trust from a customer who has
+      none yet. This plan starts at the cheapest rung to build and the easiest to
+      buy — the one that makes every rung above it easier to sell.
+    </p>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2><span class="num">05</span>What already exists</h2>
+  <p>
+    We are not proposing to start. Most of the first two rungs are built, because
+    we built them for ourselves before we understood they were the product.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Piece</th><th>Status</th><th>How far it is proven</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Sealed record</strong><br>Entries chained so tampering shows</td>
+        <td><span class="chip chip-build">in build</span></td>
+        <td>Written and tested. Every entry carries the fingerprint of the one before it; change, drop or reorder anything and the chain stops matching. Not yet packaged as a product.</td>
+      </tr>
+      <tr>
+        <td><strong>Test harness</strong><br>Scores the system on real questions</td>
+        <td><span class="chip chip-live">live</span></td>
+        <td>Running. It has already caught one fault that would otherwise have shipped.</td>
+      </tr>
+      <tr>
+        <td><strong>Verified answers</strong><br>Every claim traced to a source sentence</td>
+        <td><span class="chip chip-live">live</span></td>
+        <td>In production inside our own products. No invented answers across the full test set.</td>
+      </tr>
+      <tr>
+        <td><strong>Honest refusal</strong><br>Declines when the documents do not cover it</td>
+        <td><span class="chip chip-live">live</span></td>
+        <td>Refuses correctly on every question written to have no answer.</td>
+      </tr>
+      <tr>
+        <td><strong>Vendor-neutral routing</strong><br>Switch providers, with failover</td>
+        <td><span class="chip chip-live">live</span></td>
+        <td>Three providers wired, automatic failover, in production use.</td>
+      </tr>
+      <tr>
+        <td><strong>A dashboard a risk officer reads</strong></td>
+        <td><span class="chip chip-not">not built</span></td>
+        <td>Does not exist. This is the main thing the money buys.</td>
+      </tr>
+      <tr>
+        <td><strong>A connector for AI we did not build</strong></td>
+        <td><span class="chip chip-not">not built</span></td>
+        <td>Does not exist. Today we can only record our own systems. This is the second thing the money buys.</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <div class="metrics">
+    <div class="metric"><div class="v ok">0%</div><div class="k">invented answers</div></div>
+    <div class="metric"><div class="v">100%</div><div class="k">answers traceable to a source</div></div>
+    <div class="metric"><div class="v">27/27</div><div class="k">evaluation questions passed</div></div>
+    <div class="metric"><div class="v">114</div><div class="k">automated tests on the core</div></div>
+  </div>
+  <p class="note">
+    Eight of those 27 questions have no answer in the documents at all. They are
+    there on purpose, to catch a system that answers everything. These figures
+    come from one knowledge base, which is well kept, and ours.
+  </p>
+</div></section>
+
+<section><div class="wrap">
+  <h2><span class="num">06</span>The first ninety days</h2>
+  <p>Three things, in this order. Nothing else.</p>
+  <ol class="steps">
+    <li><strong>Make the record work with AI we did not build.</strong> A small piece of software a customer's team installs in an afternoon, which sends us the account of what their AI was asked and answered. Until this exists we can only sell to ourselves.</li>
+    <li><strong>Build the page a risk officer opens.</strong> What the AI was asked this month, where it refused, where it was weak, and a sealed export they can hand to an auditor. One screen, printable.</li>
+    <li><strong>Find ten companies that are already worried.</strong> Not a pilot programme — ten small paid contracts with companies that have deployed AI and cannot answer the question in section 01. What they ask for tells us what rung two should be before we build it.</li>
+  </ol>
+  <div class="callout warn">
+    <span class="label">The measure of success</span>
+    <p>
+      Not revenue. <strong>One customer who installed it without a PegBit engineer
+      present.</strong> That single event is the difference between the services
+      company we are and the software company we are raising to become. Everything
+      in this document is a bet on reaching it.
+    </p>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2><span class="num">07</span>How it makes money</h2>
+  <p>
+    A yearly subscription, priced on how much AI the company runs through it, with
+    records retained for as long as their rules require. Retention is the quiet
+    part: a record that must be kept for seven years is a contract that renews for
+    seven years.
+  </p>
+  <div class="callout warn">
+    <span class="label">Illustrative shape, not a price list</span>
+    <p>
+      The tiers below show the <em>shape</em> of the model — a small entry price,
+      growth with usage, and a large step where the customer wants everything
+      inside their own walls. The actual numbers must come from the first ten
+      conversations, not from this document. We would rather show an investor an
+      honest blank than a fabricated forecast.
+    </p>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>Tier</th><th>Who it is for</th><th>What they get</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Record</strong></td><td>A company that has switched AI on and has nothing written down</td><td>The sealed record, the dashboard, and an export an auditor accepts</td></tr>
+      <tr><td><strong>Assured</strong></td><td>A company that must show its AI is tested, not merely logged</td><td>The above, plus test sets built from their own traffic and scored on every release</td></tr>
+      <tr><td><strong>Contained</strong></td><td>A bank, hospital or government body</td><td>The above, running inside their own cloud, with routing and grounding in the request path</td></tr>
+    </tbody>
+  </table></div>
+  <p>
+    The top tier is the old plan. It is still the plan. It is now the third thing
+    we sell to an existing customer, rather than the first thing we sell to a
+    stranger.
+  </p>
+</div></section>
+
+<section><div class="wrap">
+  <h2><span class="num">08</span>Why this can be sold from Lagos</h2>
+  <p>
+    An investor will ask, so we answer first. Our current model requires our
+    engineers to build a product for each customer, which quietly limits us to
+    customers willing to work with a team in Lagos. That is a real ceiling, and it
+    is the honest reason our pipeline looks the way it does.
+  </p>
+  <p>
+    The evidence layer removes the ceiling. It installs remotely, it is bought on
+    a purchase order, it is judged by reading a dashboard rather than by meeting a
+    team, and the buyer's question — <em>can you prove what your AI did?</em> — is
+    identical in Lagos, London and Toronto. We are not asking anyone to fund a
+    Nigerian services firm expanding abroad. We are asking them to fund a piece of
+    software whose buyer is the same everywhere.
+  </p>
+</div></section>
+
+<section><div class="wrap">
+  <h2><span class="num">09</span>What we have not proven</h2>
+  <p>Our August brief carried a section like this, and we are keeping the habit.</p>
+  <ul>
+    <li><strong>Nobody outside PegBit has installed anything of ours.</strong> Every product using Omos was built by our own engineers. Until an outside team succeeds alone, "software business" is an intention.</li>
+    <li><strong>We cannot yet record AI we did not build.</strong> The connector is first on the list precisely because nothing sells without it.</li>
+    <li><strong>We have not tested the price.</strong> Nobody has been asked to pay for this specific thing.</li>
+    <li><strong>The regulatory deadlines are our reading, not legal advice.</strong> An investor should verify the dates and obligations independently, and we would rather they did.</li>
+    <li><strong>A sealed record has a real limit.</strong> Whoever holds the store can still discard the end of the chain and re-seal a shorter one. Catching that needs an outside anchor, which is on the roadmap and not yet built. Nothing <em>within</em> a chain can be changed quietly — that part is solid.</li>
+    <li><strong>Verification proves quotes are real, not that reasoning is sound.</strong> We confirm every quoted sentence genuinely appears where it is attributed. We do not prove the conclusion drawn from it is correct.</li>
+  </ul>
+</div></section>
+
+<section><div class="wrap">
+  <h2><span class="num">10</span>The ask</h2>
+  <div class="card">
+    <h3>What we are raising, and what it buys</h3>
+    <p>
+      Enough runway to complete the first ninety days and reach ten paying
+      customers: the connector, the dashboard, and a first sales motion that does
+      not require an engineer on a plane.
+    </p>
+    <p>
+      <span class="chip chip-not">to complete</span> The amount, the runway in
+      months, and the team it funds belong here, and must be written from real
+      numbers before this brief goes to anyone.
+    </p>
+  </div>
+  <p>
+    What we are offering is narrower than our last brief and much easier to check:
+    a company that has already built the hard part, has stopped selling the part
+    that is becoming free, and has picked the one rung of its own ladder that a
+    customer will pay for this quarter.
+  </p>
+  <div class="callout">
+    <span class="label">If you test one thing</span>
+    <p>
+      Ask any company you know that deployed AI this year to show you a record of
+      what it has been telling their staff, and proof that record has not been
+      edited. The answer you get is the market.
+    </p>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <p>
+    Omos — a PegBit Technologies venture. Built in Lagos, Nigeria; designed as
+    infrastructure for anywhere.
+  </p>
+  <p>
+    Companion to the Omos Investor Brief v1.0 (August 2026), which it revises on
+    sequencing and does not contradict on substance. Every status label reflects
+    the position at the date on the cover. Figures come from automated tests
+    against real company documents and can be re-run on request. Where something
+    is not built, this document says so. Pricing tiers are illustrative and
+    deliberately carry no numbers.
+  </p>
+</div></footer>

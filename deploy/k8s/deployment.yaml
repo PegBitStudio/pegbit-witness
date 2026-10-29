@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pegbit-witness
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: witness-proxy-config
+  namespace: pegbit-witness
+data:
+  UPSTREAM_URL: "https://api.openai.com"
+  PORT: "8080"
+  STORE_PATH: "/data/witness/evidence.jsonl"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: witness-evidence-pvc
+  namespace: pegbit-witness
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: witness-proxy
+  namespace: pegbit-witness
+  labels:
+    app.kubernetes.io/name: witness-proxy
+    app.kubernetes.io/part-of: pegbit-witness
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: witness-proxy
+  template:
+    metadata:
+      labels:
+        app: witness-proxy
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: witness-proxy
+          image: pegbit/witness-proxy:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          envFrom:
+            - configMapRef:
+                name: witness-proxy-config
+          volumeMounts:
+            - name: evidence-storage
+              mountPath: /data/witness
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 10
+      volumes:
+        - name: evidence-storage
+          persistentVolumeClaim:
+            claimName: witness-evidence-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: witness-proxy-service
+  namespace: pegbit-witness
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http
+  selector:
+    app: witness-proxy

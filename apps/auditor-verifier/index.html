@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PegBit Witness™ — Independent Offline Auditor Verifier</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root {
+  --primary: #0F172A;
+  --accent: #2563EB;
+  --accent-light: #EFF6FF;
+  --success: #059669;
+  --success-bg: #ECFDF5;
+  --danger: #DC2626;
+  --danger-bg: #FEF2F2;
+  --warning: #D97706;
+  --border: #E2E8F0;
+  --bg: #F8FAFC;
+  --card-bg: #FFFFFF;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text-main);
+  line-height: 1.6;
+  padding: 32px 16px;
+}
+
+.container {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+header {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 32px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-light);
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 99px;
+  margin-bottom: 12px;
+}
+
+h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+
+.subtitle {
+  color: var(--text-muted);
+  font-size: 14.5px;
+}
+
+.dropzone {
+  background: var(--card-bg);
+  border: 2px dashed #CBD5E1;
+  border-radius: 14px;
+  padding: 40px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-bottom: 24px;
+}
+
+.dropzone:hover, .dropzone.dragover {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.dropzone svg {
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+
+.dropzone p {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.dropzone span {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.btn-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+  align-items: center;
+}
+
+button {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 13.5px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+button:hover { opacity: 0.9; }
+
+button.secondary {
+  background: var(--card-bg);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+}
+
+textarea {
+  width: 100%;
+  height: 120px;
+  padding: 14px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card-bg);
+  margin-bottom: 24px;
+  resize: vertical;
+}
+
+.verdict-box {
+  display: none;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+  margin-bottom: 24px;
+}
+
+.verdict-box.passed {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+
+.verdict-box.failed {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.verdict-title {
+  font-size: 19px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.passed .verdict-title { color: var(--success); }
+.failed .verdict-title { color: var(--danger); }
+
+.verdict-meta {
+  font-size: 14px;
+  color: var(--text-main);
+  margin-bottom: 16px;
+}
+
+.checks-list {
+  list-style: none;
+  font-size: 13.5px;
+  margin-top: 14px;
+}
+
+.checks-list li {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.7);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+}
+
+.status-badge {
+  font-weight: 700;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.status-ok { background: #DCFCE7; color: #166534; }
+.status-fail { background: #FEE2E2; color: #991B1B; }
+
+.airgap-notice {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: 32px;
+  font-family: var(--font-mono);
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="eyebrow">Zero-Trust Independent Auditor Tool</div>
+    <h1>PegBit Witness™ Offline Verifier</h1>
+    <p class="subtitle">
+      Verify the cryptographic authenticity of an AI evidence bundle client-side. 
+      Runs 100% locally in your browser via Web Crypto — zero data is transmitted over the network.
+    </p>
+  </header>
+
+  <div class="dropzone" id="dropzone">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+    <p>Drop your evidence-bundle.json here</p>
+    <span>or click to browse your local filesystem</span>
+    <input type="file" id="fileInput" accept=".json" style="display:none">
+  </div>
+
+  <div class="btn-row">
+    <button id="verifyBtn">Verify Cryptographic Chain</button>
+    <button class="secondary" id="sampleBtn">Load Sample Clean Chain</button>
+    <button class="secondary" id="tamperBtn">Inject Tamper Attack</button>
+    <button class="secondary" id="clearBtn">Clear</button>
+  </div>
+
+  <textarea id="rawJson" placeholder="Or paste raw SealedEntry[] JSON or Evidence_Package_Manifest here..."></textarea>
+
+  <div class="verdict-box" id="verdictBox">
+    <div class="verdict-title" id="verdictTitle"></div>
+    <div class="verdict-meta" id="verdictMeta"></div>
+    <ul class="checks-list" id="checksList"></ul>
+  </div>
+
+  <div class="airgap-notice">
+    [AIR-GAPPED COMPATIBLE] Verified using FIPS-standard Web Crypto API (SHA-256). No external dependencies.
+  </div>
+</div>
+
+<script>
+const GENESIS = "genesis";
+
+function canonical(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  const entries = Object.entries(value)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+}
+
+async function sha256(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function hashEntry(entry, seq, prevHash) {
+  return sha256(canonical({ entry, seq, prevHash }));
+}
+
+async function verifyChain(entries) {
+  const checks = [];
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return { ok: false, error: "Empty or invalid chain format.", checks };
+  }
+
+  let previous = null;
+
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (!e.seal) {
+      checks.push({ name: `Block #${i}: Seal present`, ok: false });
+      return { ok: false, error: `Block #${i} is missing a cryptographic seal.`, checks };
+    }
+
+    const expectedSeq = previous ? previous.seal.seq + 1 : 0;
+    const expectedPrev = previous ? previous.seal.hash : GENESIS;
+
+    // Sequence Check
+    if (e.seal.seq !== expectedSeq) {
+      checks.push({ name: `Block #${i}: Sequence Continuity (expected ${expectedSeq}, got ${e.seal.seq})`, ok: false });
+      return { ok: false, error: `Sequence gap detected at block #${i}! Chain is broken.`, checks };
+    }
+
+    // PrevHash Check
+    if (e.seal.prevHash !== expectedPrev) {
+      checks.push({ name: `Block #${i}: Chain Link Integrity`, ok: false });
+      return { ok: false, error: `Previous hash mismatch at block #${i}! Chain was severed or spliced.`, checks };
+    }
+
+    // Content Rehash Check
+    const { seal, ...content } = e;
+    const computedHash = await hashEntry(content, e.seal.seq, e.seal.prevHash);
+    if (computedHash !== e.seal.hash) {
+      checks.push({ name: `Block #${i}: Content Hash Recomputation (SHA-256)`, ok: false });
+      return { ok: false, error: `Content altered at block #${i} after sealing! Data tampering detected.`, checks };
+    }
+
+    previous = e;
+  }
+
+  checks.push({ name: `Genesis Block Anchored (seq 0 == 'genesis')`, ok: true });
+  checks.push({ name: `Sequence Continuity (0 to ${entries.length - 1})`, ok: true });
+  checks.push({ name: `Deterministic Canonical Hashes Recomputed (${entries.length} blocks)`, ok: true });
+  checks.push({ name: `Cryptographic Seals Verified Unbroken`, ok: true });
+
+  return { ok: true, count: entries.length, checks };
+}
+
+// UI Handlers
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+const rawJson = document.getElementById("rawJson");
+const verifyBtn = document.getElementById("verifyBtn");
+const sampleBtn = document.getElementById("sampleBtn");
+const tamperBtn = document.getElementById("tamperBtn");
+const clearBtn = document.getElementById("clearBtn");
+const verdictBox = document.getElementById("verdictBox");
+const verdictTitle = document.getElementById("verdictTitle");
+const verdictMeta = document.getElementById("verdictMeta");
+const checksList = document.getElementById("checksList");
+
+dropzone.onclick = () => fileInput.click();
+fileInput.onchange = (e) => {
+  const file = e.target.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      rawJson.value = evt.target.result;
+      runVerification();
+    };
+    reader.readAsText(file);
+  }
+};
+
+dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add("dragover"); };
+dropzone.ondragleave = () => dropzone.classList.remove("dragover");
+dropzone.ondrop = (e) => {
+  e.preventDefault();
+  dropzone.classList.remove("dragover");
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      rawJson.value = evt.target.result;
+      runVerification();
+    };
+    reader.readAsText(file);
+  }
+};
+
+sampleBtn.onclick = async () => {
+  const chain = [];
+  for (let i = 0; i < 4; i++) {
+    const prev = chain.length > 0 ? chain[chain.length - 1] : null;
+    const seq = prev ? prev.seal.seq + 1 : 0;
+    const prevHash = prev ? prev.seal.hash : GENESIS;
+    const entry = {
+      traceId: `trace_audit_demo_${i}`,
+      at: new Date(Date.now() - (4 - i) * 60000).toISOString(),
+      subjectId: `loan_officer_${i}`,
+      tenantId: "first_national_bank",
+      operation: "credit_decision",
+      summary: `Applicant ${1000 + i} review`,
+      outcome: "ok",
+      provider: "openai",
+      model: "gpt-4o",
+      payloadProof: {
+        inputHash: await sha256(`Applicant financials ${i}`),
+        outputHash: await sha256(`Approved credit $${25000 * (i + 1)}`)
+      }
+    };
+    const hash = await hashEntry(entry, seq, prevHash);
+    chain.push({ ...entry, seal: { seq, prevHash, hash } });
+  }
+  rawJson.value = JSON.stringify(chain, null, 2);
+  runVerification();
+};
+
+tamperBtn.onclick = () => {
+  if (!rawJson.value) sampleBtn.click();
+  try {
+    const chain = JSON.parse(rawJson.value);
+    if (chain.length > 1) {
+      // Modify block 1 outcome
+      chain[1].outcome = "refusal";
+      chain[1].summary = "Tampered unauthorized loan rejection";
+      rawJson.value = JSON.stringify(chain, null, 2);
+      runVerification();
+    }
+  } catch (err) {
+    alert("Invalid JSON loaded.");
+  }
+};
+
+clearBtn.onclick = () => {
+  rawJson.value = "";
+  verdictBox.style.display = "none";
+};
+
+verifyBtn.onclick = runVerification;
+
+async function runVerification() {
+  verdictBox.style.display = "none";
+  checksList.innerHTML = "";
+  
+  let data;
+  try {
+    data = JSON.parse(rawJson.value.trim());
+  } catch (err) {
+    showResult(false, "Syntax Error: Input is not valid JSON.");
+    return;
+  }
+
+  // Handle either raw chain or manifest
+  const entries = Array.isArray(data) ? data : (data.items || []);
+  const result = await verifyChain(entries);
+
+  if (result.ok) {
+    showResult(true, `VERIFICATION SUCCESSFUL — ${result.count} Cryptographic Blocks Verified`, result.checks);
+  } else {
+    showResult(false, `VERIFICATION FAILED: ${result.error}`, result.checks);
+  }
+}
+
+function showResult(ok, message, checks = []) {
+  verdictBox.style.display = "block";
+  verdictBox.className = "verdict-box " + (ok ? "passed" : "failed");
+  verdictTitle.innerHTML = ok ? `✓ ${message}` : `⚠ ${message}`;
+  verdictMeta.textContent = `Executed at: ${new Date().toISOString()} via Client Web Crypto`;
+
+  checksList.innerHTML = checks.map(c => `
+    <li>
+      <span>${c.name}</span>
+      <span class="status-badge ${c.ok ? 'status-ok' : 'status-fail'}">${c.ok ? 'PASSED' : 'FAILED'}</span>
+    </li>
+  `).join("");
+}
+</script>
+</body>
+</html>

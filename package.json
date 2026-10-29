@@ -1,0 +1,38 @@
+{
+  "name": "@pegbit/witness",
+  "version": "1.0.0",
+  "description": "The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "witness": "./src/cli.ts",
+    "witness-gate": "./src/ci-gate.ts"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test src/*.test.ts",
+    "test:py": "python -m unittest discover -s python",
+    "test:all": "npm test && npm run test:py",
+    "gate": "node --experimental-strip-types src/ci-gate.ts",
+    "report": "node --experimental-strip-types src/cli.ts export-report",
+    "watch": "node --experimental-strip-types src/cli.ts watch",
+    "demo:live": "node --experimental-strip-types examples/showcase.ts",
+    "build:py": "uv build python"
+  },
+  "keywords": [
+    "ai-governance",
+    "iso42001",
+    "audit-readiness",
+    "tamper-evident",
+    "cryptographic-chain",
+    "evidence-layer",
+    "merkle-tree",
+    "rfc3161"
+  ],
+  "author": "PegBit Technologies Ltd.",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0"
+  }
+}

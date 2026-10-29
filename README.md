@@ -1,0 +1,177 @@
+# PegBit Witness™
+
+**The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI.**
+
+> *"Can you show me what your AI has been doing, and mathematically prove under oath that nobody edited that?"*
+
+PegBit Witness sits beside any enterprise AI deployment—whether built on OpenAI, Anthropic, Google, open-source models, or custom autonomous agents—to maintain an unalterable, cryptographically sealed record of every prompt, completion, tool call, and decision.
+
+---
+
+## 1. Why PegBit Witness Exists
+
+1. **AI Accountability is Legal, Not Just Technical:** Regulated industries (financial services, healthcare, defense, insurance, legal) cannot rely on mutable database logs. If an admin or database engineer can modify a log entry, it is inadmissible as legal evidence.
+2. **Zero-Trust Split-Plane Privacy:** Sensitive customer PII, banking records, and trade secrets remain inside the client's private VPC. Witness seals only canonical SHA-256 hashes, sequence numbers, and cryptographic proofs.
+3. **Anti-Truncation via RFC 3161 Merkle Anchoring:** Continuous SHA-256 chains are batched into Merkle trees and notarized by public Hardware Security Module (HSM) Timestamp Authorities (DigiCert / Sectigo).
+4. **Independent Offline Verifiability:** Auditors from PwC, EY, Deloitte, or regulators can verify evidence bundles offline in an air-gapped browser without relying on PegBit servers.
+5. **AI Audit Readiness (ISO 42001 & NIST AI RMF):** Directly connects operational evidence to formal GRC control objectives, automatically flagging evidence gaps.
+
+---
+
+## 2. The Five-Rung Product Ladder
+
+| Rung | Product Tier | Purpose | Status |
+|---|---|---|---|
+| **1. Record** | **Witness Record** | Sealed account of what the AI did, beside whatever AI they already run | **Live / Built** |
+| **2. Test** | **Witness Assured** | Build a test suite from real traffic and score AI drift/hallucinations | **Live / Built** |
+| **3. Ground** | **Witness Ground** | Inject deterministic citations & verified knowledge for weak areas | **Live / Built** |
+| **4. Route** | **Witness Route** | Model routing, fallback, and cost/latency balancing | **Live / Built** |
+| **5. Contain** | **Witness Sovereign** | Fully isolated BYOC (Bring Your Own Cloud) inside enterprise walls | **Live / Built** |
+
+---
+
+## 3. Directory Layout
+
+```
+.
+├── src/
+│   ├── contract.ts            # Canonical domain models (ISO 42001, NIST AI RMF, Split-Plane)
+│   ├── audit.ts               # Hardened SHA-256 sealing engine & RFC 8785 canonicalizer
+│   ├── merkle.ts              # RFC 6962 Merkle tree batching & inclusion proof engine
+│   ├── verifier.ts            # Independent offline verifier engine & streaming log auditor
+│   ├── readiness.ts           # AI Audit Readiness Service (.kiro requirements)
+│   ├── client.ts              # TypeScript/Node.js drop-in client wrapper
+│   ├── proxy.ts               # Zero-code streaming reverse proxy gateway (<2ms latency, O(1) RAM)
+│   ├── storage.ts             # Append-only durable JSONL storage sink (fdatasync + mutex)
+│   ├── anchor.ts              # RFC 3161 Timestamping & Ed25519 digital signatures (FRE 902(13))
+│   ├── assured.ts             # Rung 2: Witness Assured (Traffic synthesis & drift scoring)
+│   ├── ground.ts              # Rung 3: Witness Ground (Deterministic citation verification)
+│   ├── route.ts               # Rung 4: Witness Route (Policy routing, failover, GDPR data residency)
+│   ├── ci-gate.ts             # CI/CD AI Safety & Compliance Gate CLI ('witness-gate')
+│   ├── cli.ts                 # Enterprise Command Line Interface ('witness')
+│   ├── integrations/          # Native framework connectors
+│   │   ├── openai.ts          # Drop-in wrapOpenAI proxy wrapper (JSON & SSE streaming)
+│   │   └── langchain.ts       # WitnessLangChainCallback handler
+│   └── index.ts               # Master library exports
+├── python/
+│   ├── pegbit_witness/        # Native Python SDK (LangChain, LlamaIndex, CrewAI)
+│   │   ├── canonical.py       # Deterministic Python canonicalizer (cross-language parity)
+│   │   ├── audit.py           # Python SHA-256 sealing & chain verification
+│   │   ├── client.py          # Python WitnessClient & @witness.trace decorator
+│   │   └── integrations/      # Python OpenAI & LangChain drop-ins
+│   │       ├── openai.py      # wrap_openai client wrapper
+│   │       └── langchain.py   # WitnessLangChainCallbackHandler
+│   └── pyproject.toml         # Python package metadata
+├── deploy/
+│   ├── Dockerfile             # Multi-stage enterprise container
+│   ├── docker-compose.yml     # Self-hosted proxy & storage stack
+│   └── k8s/                   # Kubernetes deployment & ConfigMap
+├── .github/workflows/
+│   └── witness-compliance-gate.yml # Automated CI/CD compliance gate
+├── apps/
+│   ├── auditor-verifier/      # Air-gapped, zero-dependency offline auditor verification tool
+│   └── cro-dashboard/         # Executive CRO & compliance governance dashboard
+├── examples/
+│   ├── enterprise_demo.ts     # End-to-end commercial banking lifecycle simulation
+│   └── tamper_demo.ts         # Real-time tamper detection drill
+└── docs/
+    ├── PegBit_Witness_Executive_One_Pager.html     # Institutional executive fact sheet
+    ├── PegBit_Witness_Outreach_Sequence.md        # Banking, Healthcare & Insurance sales outbound
+    ├── PegBit_Witness_Day1_Onboarding_Checklist.md # Enterprise DevOps onboarding guide
+    ├── PegBit_Witness_Pilot_Playbook.md           # 30-day proof of value rollout playbook
+    ├── PegBit_Witness_Enterprise_Proposal_v2.0.md  # Commercial client proposal
+    ├── PegBit_Witness_Enterprise_Proposal_v2.0.html# Client presentation proposal
+    └── PegBit_Witness_Strategy_v1.0.md             # Internal positioning strategy
+```
+
+---
+
+## 3. Quickstart & Usage
+
+### A. One-Click Interactive Enterprise Demonstration
+Experience an end-to-end commercial underwriting pipeline, live cryptographic sealing, RFC 3161 Merkle notarization, and an adversarial database tampering attack drill in real time:
+```bash
+npm run demo:live
+```
+
+### B. Zero-Code Reverse Proxy Gateway
+Redirect your application's `baseURL` to the Witness proxy:
+```bash
+# Start the proxy listening on port 8080 and forwarding to OpenAI
+node --experimental-strip-types src/cli.ts proxy --port 8080 --upstream https://api.openai.com --store ./data/audit.jsonl
+```
+
+### C. TypeScript / Node.js SDK
+```typescript
+import { WitnessClient, FileAppendSink } from "@pegbit/witness";
+
+const sink = new FileAppendSink({ filePath: "./data/evidence.jsonl" });
+const witness = new WitnessClient({
+  sink,
+  tenantId: "bank_corp",
+  systemId: "sys_underwriter_v1",
+});
+
+const result = await witness.execute(
+  {
+    operation: "credit_decision",
+    provider: "openai",
+    model: "gpt-4o",
+    input: { applicantId: "A102", requestedAmount: 250000 },
+  },
+  async () => {
+    // Your LLM or agent call here
+    return await openai.chat.completions.create({ ... });
+  }
+);
+```
+
+### D. Python SDK
+```python
+from pegbit_witness import WitnessClient, FileAppendSink
+
+sink = FileAppendSink("./data/evidence.jsonl")
+witness = WitnessClient(sink=sink, tenant_id="bank_corp")
+
+@witness.trace(operation="credit_decision", provider="anthropic", model="claude-3-5-sonnet")
+def evaluate_loan(applicant_id: str, amount: float):
+    # Your agent code here
+    return {"decision": "APPROVED", "rate": "6.8%"}
+```
+
+### E. Audit, Verify & Export Reports via CLI
+```bash
+# Verify cryptographic chain integrity of on-disk logs
+node --experimental-strip-types src/cli.ts verify ./data/evidence.jsonl
+
+# Anchor batch to external RFC 3161 Timestamp Authority
+node --experimental-strip-types src/cli.ts anchor ./data/evidence.jsonl --batch q4_fintech_01
+
+# Generate a formal, printable ISO 42001 & FRE 902(13) HTML compliance report
+node --experimental-strip-types src/cli.ts export-report ./data/evidence.jsonl --out ./reports/compliance.html
+```
+
+---
+
+## 4. Testing
+
+Run all unit, integration, and cross-language tests:
+```bash
+npm run test:all
+```
+* **TypeScript:** 56 tests across 18 test suites (Node.js 24 native test runner).
+* **Python:** 6 tests covering cross-language JCS hash parity, sealing, and decorators (Python 3.12+).
+* **CI/CD Compliance Gate:** `npm run gate` validates cryptographic continuity and drift limits.
+* **Audit Package Generator:** `npm run report` exports courtroom-admissible evidentiary certificates.
+* **Result:** 100% passing in < 600ms.
+
+---
+
+## 5. Visual Auditor Tools
+
+* **Offline Air-Gapped Verifier:** Open [`apps/auditor-verifier/index.html`](file:///c:/DriveSync/Creative/PegBit%20Witness/apps/auditor-verifier/index.html) in any browser to drag-and-drop evidence bundles and verify SHA-256 hashes completely offline.
+* **Executive CRO Dashboard:** Open [`apps/cro-dashboard/index.html`](file:///c:/DriveSync/Creative/PegBit%20Witness/apps/cro-dashboard/index.html) to view live system inventories, ISO 42001 readiness scores, and active evidence gaps.
+
+---
+
+*PegBit Witness™ — A PegBit Technologies venture. Engineered for enterprise risk officers, regulators, and judges.*

@@ -1,0 +1,40 @@
+name: PegBit Witness CI/CD Compliance & Safety Gate
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  witness-compliance-gate:
+    name: Cryptographic Integrity & Drift Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up Python 3.12+
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Cryptographic & Integration Test Suites
+        env:
+          PYTHONPATH: python
+        run: |
+          npm run test:all
+
+      - name: Execute Evidence Chain Verification Gate
+        run: |
+          node --experimental-strip-types src/ci-gate.ts --log ./data/demo/commercial_credit_evidence.jsonl --max-drift 0
+
+      - name: Run Self-Audit on Ingestion & Governance Policies
+        run: |
+          node --experimental-strip-types src/cli.ts verify ./data/demo/commercial_credit_evidence.jsonl

@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build Outputs
+dist/
+build/
+*.egg-info/
+python/dist/
+python/build/
+python/*.egg-info/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# Cryptographic Keys & Secrets (Never commit private keys)
+keys/
+*.pem
+*.key
+.env
+.env.*.local
+
+# Local Flight Recorder & Temporary Data
+.witness/
+data/test_*
+data/demo/live_tampered_attack.jsonl
+*.log
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
