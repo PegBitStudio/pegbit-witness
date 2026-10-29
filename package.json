@@ -17,7 +17,7 @@
     "report": "node --experimental-strip-types src/cli.ts export-report",
     "watch": "node --experimental-strip-types src/cli.ts watch",
     "demo:live": "node --experimental-strip-types examples/showcase.ts",
-    "build": "node -e \"console.log('PegBit Witness static portal ready in public/')\"",
+    "build": "node scripts/build-static.js",
     "build:py": "uv build python"
   },
   "keywords": [
