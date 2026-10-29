@@ -2,13 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const rootDir = process.cwd();
-const distDir = path.join(rootDir, "dist");
 
-console.log("[Build] Staging static production assets into dist/...");
-
-// Ensure clean dist directory
-fs.rmSync(distDir, { recursive: true, force: true });
-fs.mkdirSync(distDir, { recursive: true });
+console.log("[Build] Staging assets for Vercel Build Output API v3...");
 
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
@@ -24,28 +19,58 @@ function copyDir(src, dest) {
   }
 }
 
-// 1. Copy root index.html to dist/index.html and dist/dashboard.html
-fs.copyFileSync(path.join(rootDir, "index.html"), path.join(distDir, "index.html"));
-fs.copyFileSync(path.join(rootDir, "index.html"), path.join(distDir, "dashboard.html"));
+function stageOutput(targetDir) {
+  fs.mkdirSync(targetDir, { recursive: true });
+  
+  // 1. Root index.html and dashboard
+  fs.copyFileSync(path.join(rootDir, "index.html"), path.join(targetDir, "index.html"));
+  fs.copyFileSync(path.join(rootDir, "index.html"), path.join(targetDir, "dashboard.html"));
 
-// 2. Copy verifier, brief, proposal directories and flat html aliases
-copyDir(path.join(rootDir, "verifier"), path.join(distDir, "verifier"));
-fs.copyFileSync(path.join(rootDir, "verifier", "index.html"), path.join(distDir, "verifier.html"));
+  // 2. Verifier (flat and folder)
+  fs.copyFileSync(path.join(rootDir, "verifier", "index.html"), path.join(targetDir, "verifier.html"));
+  copyDir(path.join(rootDir, "verifier"), path.join(targetDir, "verifier"));
 
-copyDir(path.join(rootDir, "brief"), path.join(distDir, "brief"));
-fs.copyFileSync(path.join(rootDir, "brief", "index.html"), path.join(distDir, "brief.html"));
+  // 3. Brief (flat and folder)
+  fs.copyFileSync(path.join(rootDir, "brief", "index.html"), path.join(targetDir, "brief.html"));
+  copyDir(path.join(rootDir, "brief"), path.join(targetDir, "brief"));
 
-copyDir(path.join(rootDir, "proposal"), path.join(distDir, "proposal"));
-fs.copyFileSync(path.join(rootDir, "proposal", "index.html"), path.join(distDir, "proposal.html"));
+  // 4. Proposal (flat and folder)
+  fs.copyFileSync(path.join(rootDir, "proposal", "index.html"), path.join(targetDir, "proposal.html"));
+  copyDir(path.join(rootDir, "proposal"), path.join(targetDir, "proposal"));
 
-// 3. Copy demo data if exists
-if (fs.existsSync(path.join(rootDir, "data", "demo"))) {
-  copyDir(path.join(rootDir, "data", "demo"), path.join(distDir, "demo"));
+  // 5. Demo
+  if (fs.existsSync(path.join(rootDir, "data", "demo"))) {
+    copyDir(path.join(rootDir, "data", "demo"), path.join(targetDir, "demo"));
+  }
 }
 
-console.log("[Build] Successfully staged assets into dist/:");
-console.log("  - dist/index.html (CRO Dashboard)");
-console.log("  - dist/verifier/index.html (Air-Gapped Verifier)");
-console.log("  - dist/brief/index.html (Executive Fact Sheet)");
-console.log("  - dist/proposal/index.html (Enterprise Proposal)");
-console.log("  - dist/demo/ (Evidence logs)");
+// Target A: Native Vercel Build Output API v3 (.vercel/output/static)
+const vercelOutputDir = path.join(rootDir, ".vercel", "output");
+const vercelStaticDir = path.join(vercelOutputDir, "static");
+stageOutput(vercelStaticDir);
+
+// Write .vercel/output/config.json
+const vercelConfig = {
+  version: 3,
+  routes: [
+    { src: "/dashboard", dest: "/index.html" },
+    { src: "/verifier", dest: "/verifier.html" },
+    { src: "/brief", dest: "/brief.html" },
+    { src: "/proposal", dest: "/proposal.html" },
+    { handle: "filesystem" },
+    { src: "/(.*)", dest: "/index.html" }
+  ]
+};
+fs.writeFileSync(path.join(vercelOutputDir, "config.json"), JSON.stringify(vercelConfig, null, 2), "utf-8");
+
+// Target B: Traditional dist/
+stageOutput(path.join(rootDir, "dist"));
+
+// Target C: Traditional public/
+stageOutput(path.join(rootDir, "public"));
+
+console.log("[Build] Success! Staged to:");
+console.log("  ✔ .vercel/output/static (Build Output API v3)");
+console.log("  ✔ .vercel/output/config.json");
+console.log("  ✔ dist/");
+console.log("  ✔ public/");

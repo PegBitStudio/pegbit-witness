@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PegBit Witness™ — Enterprise Proposal &amp; Technical Specification</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root {
+  --primary: #0F172A;
+  --accent: #2563EB;
+  --accent-glow: rgba(37, 99, 235, 0.15);
+  --success: #059669;
+  --warning: #D97706;
+  --bg: #FAFAFB;
+  --card-bg: #FFFFFF;
+  --border: #E2E8F0;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text-main);
+  line-height: 1.65;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 24px 80px;
+}
+
+header.proposal-header {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 48px;
+  margin-bottom: 36px;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04);
+  position: relative;
+  overflow: hidden;
+}
+
+header.proposal-header::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 6px;
+  background: linear-gradient(90deg, #2563EB, #3B82F6, #10B981);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-glow);
+  padding: 5px 12px;
+  border-radius: 999px;
+  margin-bottom: 20px;
+}
+
+h1 {
+  font-size: clamp(28px, 4vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  margin-bottom: 14px;
+}
+
+.sub-title {
+  font-size: 18px;
+  color: var(--text-muted);
+  max-width: 72ch;
+  margin-bottom: 28px;
+  font-weight: 400;
+}
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+}
+
+.meta-item .label {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.meta-item .val {
+  font-weight: 600;
+}
+
+section {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 40px;
+  margin-bottom: 28px;
+  box-shadow: 0 2px 12px -2px rgba(0,0,0,0.03);
+}
+
+h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+h2 .num {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--accent);
+  background: var(--accent-glow);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 28px 0 12px;
+}
+
+p {
+  color: #334155;
+  margin-bottom: 16px;
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: #F8FAFC;
+  padding: 20px 24px;
+  border-radius: 0 12px 12px 0;
+  margin: 24px 0;
+}
+
+.callout.alert {
+  border-left-color: var(--warning);
+  background: #FFFBEB;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 24px 0;
+  font-size: 14.5px;
+}
+
+th, td {
+  padding: 14px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  background: #F8FAFC;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+tr:hover td {
+  background: #FAFAFB;
+}
+
+.pricing-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+  margin: 28px 0;
+}
+
+.price-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 28px;
+  background: #FFFFFF;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.price-card.featured {
+  border-color: var(--accent);
+  box-shadow: 0 8px 24px -4px rgba(37, 99, 235, 0.12);
+}
+
+.price-card.featured::before {
+  content: "RECOMMENDED PILOT";
+  position: absolute;
+  top: -11px;
+  left: 24px;
+  background: var(--accent);
+  color: white;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.06em;
+}
+
+.price-card h4 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.price-card .cost {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--primary);
+  margin: 16px 0;
+}
+
+.price-card ul {
+  list-style: none;
+  font-size: 14px;
+  color: #475569;
+  flex-grow: 1;
+}
+
+.price-card ul li {
+  margin-bottom: 10px;
+  padding-left: 20px;
+  position: relative;
+}
+
+.price-card ul li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: var(--success);
+  font-weight: 700;
+}
+
+pre {
+  background: #0F172A;
+  color: #F8FAFC;
+  padding: 20px;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow-x: auto;
+  margin: 20px 0;
+  line-height: 1.5;
+}
+
+.signature-block {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  margin-top: 36px;
+  padding-top: 32px;
+  border-top: 1px dashed var(--border);
+}
+
+.sig-col {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.sig-line {
+  border-bottom: 1px solid #CBD5E1;
+  height: 48px;
+  margin-bottom: 16px;
+}
+
+@media print {
+  body { background: #fff; font-size: 10pt; }
+  .container { max-width: 100%; padding: 0; }
+  section, header.proposal-header { box-shadow: none; border-color: #ddd; page-break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header class="proposal-header">
+    <div class="badge">Enterprise Institutional Proposal</div>
+    <h1>PegBit Witness™</h1>
+    <p class="sub-title">The Cryptographic Evidence &amp; Non-Repudiation Layer for Regulated Enterprise AI</p>
+    
+    <div class="meta-grid">
+      <div class="meta-item">
+        <div class="label">Proposal Ref</div>
+        <div class="val">PBW-PROP-2026-V2.0</div>
+      </div>
+      <div class="meta-item">
+        <div class="label">Target Audience</div>
+        <div class="val">CRO, CISO, General Counsel</div>
+      </div>
+      <div class="meta-item">
+        <div class="label">Issuing Body</div>
+        <div class="val">PegBit Technologies Ltd.</div>
+      </div>
+      <div class="meta-item">
+        <div class="label">Date / Status</div>
+        <div class="val">October 2026 &middot; Active</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 01 Executive Summary -->
+  <section>
+    <h2><span class="num">01</span>Executive Brief: Why Mutable Logs Fail Courtrooms</h2>
+    <p>
+      As enterprises deploy autonomous AI agents across credit adjudication, claims management, clinical support, and customer contracts, 
+      the operational liability shifts from <em>"How smart is your model?"</em> to <strong>"Can you legally prove what your AI did, and prove no administrator edited that after the fact?"</strong>
+    </p>
+    <div class="callout alert">
+      <strong>The Regulatory Reality:</strong> Under the EU AI Act (Articles 12 &amp; 19), SEC Rule 17a-4, and Federal Rules of Evidence FRE 902(13)/(14), standard database logs (Elasticsearch, Datadog, CloudWatch) are mutable and do not constitute independent digital evidence.
+    </div>
+    <p>
+      <strong>PegBit Witness™</strong> operates as an immutable flight recorder for enterprise AI. It continuously seals every prompt, completion, tool call, and citation into a SHA-256 cryptographic chain anchored to public RFC 3161 Hardware Security Module (HSM) Timestamp Authorities.
+    </p>
+  </section>
+
+  <!-- 02 Architecture -->
+  <section>
+    <h2><span class="num">02</span>Zero-Trust Split-Plane Architecture</h2>
+    <p>
+      Enterprises cannot and will not transmit customer PII, confidential medical data, or trade secrets to a third-party logging vendor. PegBit Witness decouples the <strong>Data Plane</strong> from the <strong>Proof Plane</strong>.
+    </p>
+
+    <pre>
+[ Enterprise Client VPC ]
+   │
+   ├─► 1. AI API Call (OpenAI / Anthropic / Custom Agent)
+   │
+   ├─► 2. Reverse Proxy / SDK Ingestion Layer (<2ms overhead, fail-open)
+   │     ├─► Customer Vault (S3/GCS): Raw Prompt & Response (Encrypted with Customer CMEK)
+   │     │
+   │     └─► PegBit Witness Proof Core:
+   │           • Sequence Number (seq) & UTC Timestamp
+   │           • Canonical JSON SHA-256 Hashes
+   │           • Model Identifier, Latency & Token Usage
+   │           • Cryptographic Seal: SHA-256(Block + PrevHash)
+   │
+   └─► 3. Hourly Merkle Batch ──► RFC 3161 Public Timestamp Authority (DigiCert / Sectigo)
+    </pre>
+
+    <h3>Core Technical Commitments</h3>
+    <ul>
+      <li><strong>Zero PII Exposure:</strong> Plaintext data remains within client storage or is encrypted with customer-managed keys. Witness processes only canonical mathematical hashes.</li>
+      <li><strong>Tail-Truncation Defense:</strong> Hourly Merkle roots anchored to certified Timestamp Authorities prevent rogue administrators from rolling back recent log records.</li>
+      <li><strong>Independent Offline Verification:</strong> Auditors from PwC, EY, Deloitte, or internal compliance can inspect and verify entire chains in an offline, air-gapped browser without contacting PegBit servers.</li>
+    </ul>
+  </section>
+
+  <!-- 03 Product Ladder -->
+  <section>
+    <h2><span class="num">03</span>The 5-Rung Maturity Model</h2>
+    <p>
+      PegBit Witness starts at low-friction compliance logging and seamlessly matures into enterprise-wide governance:
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Rung</th>
+          <th>Product Module</th>
+          <th>Enterprise Value Delivered</th>
+          <th>Deployment Effort</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Record</strong></td>
+          <td><strong>Witness Record</strong></td>
+          <td>Tamper-evident evidence chain &amp; single-screen Auditor Dashboard. Immediate regulatory compliance.</td>
+          <td>1 Afternoon (&lt; 2 hours)</td>
+        </tr>
+        <tr>
+          <td><strong>2. Test</strong></td>
+          <td><strong>Witness Assured</strong></td>
+          <td>Extracts real-world traffic distributions to build automatic regression test suites for newly deployed models.</td>
+          <td>Zero additional code</td>
+        </tr>
+        <tr>
+          <td><strong>3. Ground</strong></td>
+          <td><strong>Witness Ground</strong></td>
+          <td>Deterministic citation verification; automatically flags and isolates ungrounded or hallucinated answers.</td>
+          <td>Policy-driven</td>
+        </tr>
+        <tr>
+          <td><strong>4. Route</strong></td>
+          <td><strong>Witness Route</strong></td>
+          <td>Multi-model routing, automatic failover, and geographic/regulatory data-residency gating.</td>
+          <td>Configuration</td>
+        </tr>
+        <tr>
+          <td><strong>5. Contain</strong></td>
+          <td><strong>Witness Sovereign</strong></td>
+          <td>Air-gapped, zero-egress single-tenant Bring-Your-Own-Cloud (BYOC) inside AWS GovCloud / Azure Confidential.</td>
+          <td>Enterprise Architecture</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 04 Commercial Tiers -->
+  <section>
+    <h2><span class="num">04</span>Commercial Deployment &amp; Pricing</h2>
+    <p>We provide a risk-free 30-day pilot framework specifically designed to prove evidentiary integrity before enterprise-wide procurement.</p>
+
+    <div class="pricing-cards">
+      <div class="price-card featured">
+        <h4>30-Day Executive Pilot</h4>
+        <div class="cost">$15,000</div>
+        <p style="font-size:13px;color:#64748B;margin-bottom:16px;">100% credited toward annual enterprise license upon conversion.</p>
+        <ul>
+          <li>Up to 1,000,000 sealed events</li>
+          <li>Dual-mode proxy &amp; SDK deployment</li>
+          <li>Daily RFC 3161 public TSA anchoring</li>
+          <li>Auditor Dashboard &amp; offline verifier</li>
+          <li>Intentional tamper-injection test report</li>
+          <li>Executive CISO/CRO compliance briefing</li>
+        </ul>
+      </div>
+
+      <div class="price-card">
+        <h4>Enterprise Production</h4>
+        <div class="cost">$6,500 <span style="font-size:15px;font-weight:500;">/ mo</span></div>
+        <p style="font-size:13px;color:#64748B;margin-bottom:16px;">Billed annually. Full production governance for core business units.</p>
+        <ul>
+          <li>Up to 25,000,000 sealed events / mo</li>
+          <li>Dedicated single-tenant proof enclave</li>
+          <li>Hourly RFC 3161 hardware HSM anchoring</li>
+          <li>Customer-Managed Keys (CMEK) integration</li>
+          <li>24/7/365 P1 Support &amp; 99.99% SLA guarantee</li>
+          <li>Automated compliance bundle exports for PwC/EY</li>
+        </ul>
+      </div>
+
+      <div class="price-card">
+        <h4>Sovereign BYOC</h4>
+        <div class="cost">Custom</div>
+        <p style="font-size:13px;color:#64748B;margin-bottom:16px;">For defense, sovereign banking, and critical healthcare systems.</p>
+        <ul>
+          <li>Unlimited event throughput</li>
+          <li>100% air-gapped / zero-egress deployment</li>
+          <li>AWS GovCloud / Azure Secret / On-prem K8s</li>
+          <li>Custom hardware security module (HSM) signing</li>
+          <li>Full source code inspection escrow</li>
+          <li>Dedicated Enterprise Principal Architect</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 Authorization -->
+  <section>
+    <h2><span class="num">05</span>Engagement Authorization</h2>
+    <p>
+      By signing below, the Client authorizes the commencement of the 30-Day PegBit Witness Executive Pilot under the terms and technical parameters specified herein.
+    </p>
+
+    <div class="signature-block">
+      <div class="sig-col">
+        <p><strong>For the Client Organization:</strong></p>
+        <div class="sig-line"></div>
+        <p style="font-size:13px;color:var(--text-muted);">Authorized Signature</p>
+        <p style="font-size:13px;margin-top:8px;">Name: ________________________________</p>
+        <p style="font-size:13px;margin-top:4px;">Title: _________________________________</p>
+        <p style="font-size:13px;margin-top:4px;">Date: _________________________________</p>
+      </div>
+
+      <div class="sig-col">
+        <p><strong>For PegBit Technologies Ltd.:</strong></p>
+        <div class="sig-line"></div>
+        <p style="font-size:13px;color:var(--text-muted);">Authorized Signature</p>
+        <p style="font-size:13px;margin-top:8px;">Name: Managing Director, Enterprise Infrastructure</p>
+        <p style="font-size:13px;margin-top:4px;">Title: PegBit Technologies Ltd.</p>
+        <p style="font-size:13px;margin-top:4px;">Date: _________________________________</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+</body>
+</html>

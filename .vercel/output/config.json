@@ -1,0 +1,28 @@
+{
+  "version": 3,
+  "routes": [
+    {
+      "src": "/dashboard",
+      "dest": "/index.html"
+    },
+    {
+      "src": "/verifier",
+      "dest": "/verifier.html"
+    },
+    {
+      "src": "/brief",
+      "dest": "/brief.html"
+    },
+    {
+      "src": "/proposal",
+      "dest": "/proposal.html"
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
+    }
+  ]
+}

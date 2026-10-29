@@ -1,15 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
-  "cleanUrls": true,
-  "trailingSlash": false,
-  "rewrites": [
-    { "source": "/", "destination": "/index.html" },
-    { "source": "/dashboard", "destination": "/index.html" },
-    { "source": "/verifier", "destination": "/verifier/index.html" },
-    { "source": "/brief", "destination": "/brief/index.html" },
-    { "source": "/proposal", "destination": "/proposal/index.html" }
-  ]
+  "buildCommand": "node scripts/build-static.js"
 }
