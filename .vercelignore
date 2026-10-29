@@ -1,7 +1,3 @@
-# Ignore Python SDK distribution and test folders
-python
-python/*
-python/**
 deploy
 deploy/**
 .kiro
