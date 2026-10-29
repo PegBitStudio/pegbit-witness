@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PegBit Witness™ — Executive One-Pager &amp; Fact Sheet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root {
+  --primary: #0F172A;
+  --accent: #2563EB;
+  --accent-glow: rgba(37, 99, 235, 0.08);
+  --success: #059669;
+  --success-bg: rgba(5, 150, 105, 0.08);
+  --warning: #D97706;
+  --bg: #F8FAFC;
+  --card-bg: #FFFFFF;
+  --border: #E2E8F0;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text-main);
+  line-height: 1.5;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sheet {
+  max-width: 1024px;
+  margin: 32px auto;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 40px;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 24px;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 24px;
+}
+
+.brand-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-glow);
+  padding: 4px 10px;
+  border-radius: 4px;
+  display: inline-block;
+  margin-bottom: 8px;
+  border: 1px solid rgba(37, 99, 235, 0.2);
+}
+
+h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--primary);
+  line-height: 1.2;
+}
+
+.subtitle {
+  font-size: 14px;
+  color: var(--text-muted);
+  font-weight: 500;
+  margin-top: 4px;
+}
+
+.header-meta {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.header-meta strong {
+  color: var(--primary);
+  display: block;
+  font-size: 12px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.section-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.callout-box {
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-left: 4px solid var(--warning);
+  padding: 14px 18px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #78350F;
+  margin-bottom: 24px;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  background: #FAFAFB;
+}
+
+.card h3 {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card p {
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.ladder-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 24px;
+  font-size: 12.5px;
+}
+
+.ladder-table th, .ladder-table td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.ladder-table th {
+  background: #F1F5F9;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ladder-table tr:hover {
+  background: #F8FAFC;
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tag-blue { background: #DBEAFE; color: #1E40AF; }
+.tag-green { background: #D1FAE5; color: #065F46; }
+.tag-purple { background: #EDE9FE; color: #5B21B6; }
+
+.compliance-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.comp-item {
+  border: 1px solid var(--border);
+  padding: 12px;
+  border-radius: 6px;
+  background: #FFFFFF;
+}
+
+.comp-item .law {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.comp-item .desc {
+  font-size: 11.5px;
+  color: #64748B;
+  margin-top: 4px;
+}
+
+.pilot-banner {
+  background: linear-gradient(135deg, #0F172A, #1E293B);
+  color: #FFFFFF;
+  border-radius: 8px;
+  padding: 20px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pilot-banner h4 {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.pilot-banner p {
+  font-size: 12.5px;
+  color: #94A3B8;
+  max-width: 600px;
+}
+
+.pilot-banner .cta {
+  background: var(--accent);
+  color: white;
+  padding: 10px 18px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 12.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+@media print {
+  body { background: white; }
+  .sheet {
+    box-shadow: none;
+    border: none;
+    margin: 0;
+    padding: 0;
+    max-width: 100%;
+  }
+  .pilot-banner {
+    background: #0F172A !important;
+    color: white !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="sheet">
+  <!-- Header -->
+  <header class="header">
+    <div>
+      <span class="brand-badge">Enterprise Executive Brief</span>
+      <h1>PegBit Witness™</h1>
+      <p class="subtitle">Cryptographic Evidence &amp; Non-Repudiation Infrastructure for Enterprise AI</p>
+    </div>
+    <div class="header-meta">
+      <strong>Target: Board Risk Committees, CROs &amp; CISOs</strong>
+      Status: Production Certified (v1.0.0)<br>
+      Specification: ISO/IEC 42001 &amp; FRE 902(13)
+    </div>
+  </header>
+
+  <!-- The Courtroom & Regulatory Dilemma -->
+  <div class="callout-box">
+    <strong>The Evidentiary Dilemma:</strong> Traditional database logs, CloudWatch traces, and APM metrics fail court admissibility under Federal Rules of Evidence 902(13)/(14). In regulatory inquiries or class actions, opposing counsel and examiners easily assert that internal administrators or attackers could have altered, backdated, or deleted database rows.
+  </div>
+
+  <!-- Core Technological Pillars -->
+  <div class="section-title">Core Technological Architecture</div>
+  <div class="grid-3">
+    <div class="card">
+      <h3><span>🔒</span> Zero-Knowledge Split-Plane</h3>
+      <p>Customer PII, PHI, and prompt payloads remain strictly within your VPC under Customer-Managed Encryption Keys (CMEK). PegBit Witness processes and anchors only canonical SHA-256 state hashes.</p>
+    </div>
+    <div class="card">
+      <h3><span>🔗</span> Immutable SHA-256 Chains</h3>
+      <p>Every AI decision, retrieval chunk, and model inference is linked via deterministic canonical JSON (RFC 8785) hash chaining. Any retrospective mutation breaks every subsequent block in the chain.</p>
+    </div>
+    <div class="card">
+      <h3><span>🏛️</span> External RFC 3161 Timestamping</h3>
+      <p>Periodic batches are synthesized into RFC 6962 Merkle trees and notarized against independent external RFC 3161 public Time Stamping Authorities, providing unimpeachable non-repudiation.</p>
+    </div>
+  </div>
+
+  <!-- The 5-Rung Commercial Ladder -->
+  <div class="section-title">The Enterprise Product Ladder</div>
+  <table class="ladder-table">
+    <thead>
+      <tr>
+        <th>Rung</th>
+        <th>Product Module</th>
+        <th>Core Capability &amp; Enterprise Value</th>
+        <th>Deployment</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Rung 1</strong></td>
+        <td><strong>Witness Core</strong></td>
+        <td>FIPS SHA-256 hash chaining, reverse proxy &amp; SDKs, air-gapped HTML verifier.</td>
+        <td><span class="tag tag-blue">Drop-in Gateway</span></td>
+      </tr>
+      <tr>
+        <td><strong>Rung 2</strong></td>
+        <td><strong>Witness Assured</strong></td>
+        <td>Automated regression suite synthesis from live traffic &amp; model refusal drift alerts.</td>
+        <td><span class="tag tag-blue">CI/CD Gate</span></td>
+      </tr>
+      <tr>
+        <td><strong>Rung 3</strong></td>
+        <td><strong>Witness Ground</strong></td>
+        <td>Deterministic citation verification; quarantines ungrounded hallucinations prior to user delivery.</td>
+        <td><span class="tag tag-green">Real-time Gating</span></td>
+      </tr>
+      <tr>
+        <td><strong>Rung 4</strong></td>
+        <td><strong>Witness Route</strong></td>
+        <td>Multi-provider policy routing, automated failover, and strict GDPR/EU AI Act data residency gating.</td>
+        <td><span class="tag tag-green">Smart Router</span></td>
+      </tr>
+      <tr>
+        <td><strong>Rung 5</strong></td>
+        <td><strong>Witness Sovereign</strong></td>
+        <td>Air-gapped on-premise appliance, enterprise HSM/PKCS#11 key management, full offline sovereignty.</td>
+        <td><span class="tag tag-purple">Private Cloud / Bare Metal</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Regulatory Compliance Mapping -->
+  <div class="section-title">Regulatory &amp; Statutory Compliance Crosswalk</div>
+  <div class="compliance-grid">
+    <div class="comp-item">
+      <div class="law">EU AI Act Art. 12 &amp; 19</div>
+      <div class="desc">Automatic, unalterable event logging of high-risk AI operations throughout lifecycle.</div>
+    </div>
+    <div class="comp-item">
+      <div class="law">ISO/IEC 42001:2023</div>
+      <div class="desc">Clause 9/10 compliance: Continuous verification, traceability, and audit non-repudiation.</div>
+    </div>
+    <div class="comp-item">
+      <div class="law">NIST AI RMF 1.0</div>
+      <div class="desc">Govern 1.2 &amp; Measure 2.5: Verifiable tracking of model drift, validity, and decision provenance.</div>
+    </div>
+    <div class="comp-item">
+      <div class="law">FRE 902(13) / 902(14)</div>
+      <div class="desc">Self-authenticating digital records verified by cryptographic hash algorithms in federal court.</div>
+    </div>
+  </div>
+
+  <!-- 30-Day Pilot Call to Action -->
+  <div class="pilot-banner">
+    <div>
+      <h4>Enterprise Pilot Program — 30-Day Production Proof of Value</h4>
+      <p>Deploy in 15 minutes via zero-code reverse proxy. Audit one high-risk AI workflow, test refusal drift, and receive a complete CRO Audit Readiness Package signed by external TSA.</p>
+    </div>
+    <div>
+      <a href="mailto:enterprise@pegbit.com" class="cta">Request Executive Pilot</a>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

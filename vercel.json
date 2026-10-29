@@ -1,11 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "buildCommand": null,
-  "outputDirectory": "public",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/", "destination": "/index.html" },
     { "source": "/dashboard", "destination": "/index.html" },
     { "source": "/verifier", "destination": "/verifier/index.html" },
     { "source": "/brief", "destination": "/brief/index.html" },
