@@ -505,6 +505,7 @@ tr:last-child td { border-bottom: none; }
     </div>
 
     <div class="source-buttons">
+      <button class="btn-pill" id="btnLiveStream" onclick="toggleLocalLiveStream(this)" style="font-weight:700;border-color:#10B981;color:#047857;">🟢 Stream Local PC</button>
       <button class="btn-pill active" id="btnLoadBanking" onclick="loadChainPreset('/demo/commercial_credit_evidence.jsonl', this)">Commercial Underwriter</button>
       <button class="btn-pill" id="btnLoadShowcase" onclick="loadChainPreset('/demo/live_showcase_evidence.jsonl', this)">Agent Showcase</button>
       <button class="btn-pill danger" id="btnLoadTampered" onclick="loadChainPreset('/demo/live_tampered_attack.jsonl', this)">Test Tamper Attack</button>
@@ -864,7 +865,93 @@ function updateDashboardMetrics(entries, verificationResult) {
 }
 
 // --- Load Presets ---
+let localEventSource = null;
+
+async function checkLocalBridge() {
+  try {
+    const res = await fetch("http://localhost:3001/api/status");
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch {}
+  return null;
+}
+
+function disconnectLiveStream() {
+  if (localEventSource) {
+    localEventSource.close();
+    localEventSource = null;
+  }
+  const btn = document.getElementById("btnLiveStream");
+  if (btn) btn.classList.remove("active");
+}
+
+async function toggleLocalLiveStream(btnElement) {
+  if (localEventSource) {
+    disconnectLiveStream();
+    loadChainPreset('/demo/commercial_credit_evidence.jsonl', document.getElementById('btnLoadBanking'));
+    return;
+  }
+
+  document.getElementById("sourceDetails").textContent = "Connecting to local bridge at http://localhost:3001/api/stream...";
+  
+  try {
+    const status = await checkLocalBridge();
+    if (!status) {
+      alert("Local Live Bridge is not running!\n\nTo stream from your local PC, run this command in your terminal:\n\nnpm run live\n\nWitness will immediately start broadcasting your local changes to this dashboard in real time.");
+      document.getElementById("sourceDetails").textContent = "Local bridge offline. Run: npm run live in your terminal";
+      return;
+    }
+
+    document.querySelectorAll(".btn-pill").forEach(b => b.classList.remove("active"));
+    if (btnElement) btnElement.classList.add("active");
+
+    localEventSource = new EventSource("http://localhost:3001/api/stream");
+
+    localEventSource.onopen = () => {
+      document.getElementById("liveDot").classList.remove("danger");
+      document.getElementById("sourceTitle").textContent = "📡 Connected to Local PC Sentinel";
+      document.getElementById("sourceDetails").textContent = `Live Streaming: ${status.monitoring}`;
+      document.getElementById("tenantLabel").textContent = "Tenant: Local Workstation (Live Audit Stream)";
+    };
+
+    localEventSource.onmessage = async (evt) => {
+      try {
+        const msg = JSON.parse(evt.data);
+        if (msg.type === "init") {
+          activeChain = msg.chain || [];
+          const verification = await verifyChain(activeChain);
+          updateDashboardMetrics(activeChain, verification);
+          document.getElementById("sourceDetails").textContent = `Live Stream Active: ${activeChain.length} blocks (${msg.file || 'local log'})`;
+        } else if (msg.type === "append" && msg.block) {
+          activeChain.push(msg.block);
+          const verification = await verifyChain(activeChain);
+          updateDashboardMetrics(activeChain, verification);
+          document.getElementById("sourceDetails").textContent = `⚡ New Block #${msg.block.seal?.seq} Sealed & Verified Live!`;
+        } else if (msg.type === "reset") {
+          activeChain = msg.chain || [];
+          const verification = await verifyChain(activeChain);
+          updateDashboardMetrics(activeChain, verification);
+        }
+      } catch (err) {
+        console.error("Stream message error:", err);
+      }
+    };
+
+    localEventSource.onerror = (err) => {
+      console.warn("Local event stream disconnected:", err);
+      disconnectLiveStream();
+      document.getElementById("sourceDetails").textContent = "Local stream disconnected.";
+    };
+
+  } catch (err) {
+    console.error("Failed to connect live stream:", err);
+    disconnectLiveStream();
+  }
+}
+
 async function loadChainPreset(url, btnElement) {
+  disconnectLiveStream();
   try {
     activeSourceUrl = url;
     document.querySelectorAll(".btn-pill").forEach(b => b.classList.remove("active"));
@@ -981,8 +1068,13 @@ function closeModal(e) {
 }
 
 // --- Initial Load ---
-window.addEventListener("DOMContentLoaded", () => {
-  loadChainPreset('/demo/commercial_credit_evidence.jsonl', document.getElementById('btnLoadBanking'));
+window.addEventListener("DOMContentLoaded", async () => {
+  const localStatus = await checkLocalBridge();
+  if (localStatus) {
+    toggleLocalLiveStream(document.getElementById('btnLiveStream'));
+  } else {
+    loadChainPreset('/demo/commercial_credit_evidence.jsonl', document.getElementById('btnLoadBanking'));
+  }
 });
 </script>
 
