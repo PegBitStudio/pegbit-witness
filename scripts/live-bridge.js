@@ -7,17 +7,11 @@ import crypto from "node:crypto";
 const PORT = process.env.BRIDGE_PORT || 3001;
 const rootDir = process.cwd();
 
-// Parse target folder from CLI argument (e.g. node scripts/live-bridge.js "C:\DriveSync\Creative\test-it")
+// If user supplied an arg, use that; otherwise default to C:\DriveSync\Creative
 const userArg = process.argv[2];
-let targetDir = rootDir;
+let targetDir = path.resolve(rootDir, ".."); // default to C:\DriveSync\Creative
 if (userArg) {
-  targetDir = path.isAbsolute(userArg) ? userArg : path.join(rootDir, userArg);
-} else {
-  // Auto-detect sibling test-it folder if present
-  const siblingTestIt = path.join(rootDir, "..", "test-it");
-  if (fs.existsSync(siblingTestIt)) {
-    targetDir = siblingTestIt;
-  }
+  targetDir = path.isAbsolute(userArg) ? userArg : path.resolve(rootDir, userArg);
 }
 
 const witnessDir = path.join(targetDir, ".witness");
@@ -63,7 +57,7 @@ if (chain.length === 0) {
     at: new Date().toISOString(),
     latencyMs: 1,
     model: "sentinel-flight-recorder",
-    operation: "directory_baseline_anchored",
+    operation: "creative_workspace_baseline_anchored",
     outcome: "ok",
     payloadProof: {
       inputHash: sha256(targetDir),
@@ -71,9 +65,9 @@ if (chain.length === 0) {
     },
     provider: "local_system",
     subjectId: "pegbit_witness_sentinel",
-    summary: `Baselined directory: ${path.basename(targetDir)}`,
-    systemId: `sys_${path.basename(targetDir).toLowerCase().replace(/[^a-z0-9_]/g, "_")}`,
-    tenantId: "local_developer_pc",
+    summary: `Baselined entire creative workspace: ${path.basename(targetDir)}`,
+    systemId: `sys_creative_workspace`,
+    tenantId: "local_developer_workstation",
     traceId: `trace_genesis_${Date.now().toString(36)}`
   };
   const genesisHash = hashEntry(genesisEntry, 0, "genesis");
@@ -103,36 +97,37 @@ function broadcast(data) {
   }
 }
 
-// File state cache for tracking changes
-const fileHashes = new Map();
-const fileContents = new Map();
-const debounceTimers = new Map();
+// Tracked extensions (focus on code, configs, and agent prompts)
+const TRACKED_EXTENSIONS = new Set([
+  ".py", ".ts", ".js", ".tsx", ".jsx", ".json", ".jsonl", ".md", ".txt",
+  ".html", ".css", ".env", ".yaml", ".yml", ".toml", ".sh", ".sql", ".kiro"
+]);
 
-async function scanBaseline(dir) {
-  try {
-    const entries = await fsp.readdir(dir, { withFileTypes: true });
-    for (const entry of entries) {
-      if (entry.name === ".git" || entry.name === ".witness" || entry.name === "node_modules") continue;
-      const fullPath = path.join(dir, entry.name);
-      const rel = path.relative(targetDir, fullPath).replace(/\\/g, "/");
-      if (entry.isDirectory()) {
-        await scanBaseline(fullPath);
-      } else if (entry.isFile()) {
-        try {
-          const content = await fsp.readFile(fullPath, "utf-8");
-          const hash = sha256(content);
-          fileHashes.set(rel, hash);
-          fileContents.set(rel, content);
-        } catch {}
-      }
-    }
-  } catch {}
+// Ignored heavy folders
+const IGNORED_FOLDERS = new Set([
+  ".git", ".witness", "node_modules", ".venv", "__pycache__", ".next",
+  ".vercel", "dist", "build", "3D_Assets", "Audio_Prod", "Images",
+  "Raw_Photos", "Video_Edits", "video record", "youtube_content", "Fonts"
+]);
+
+function shouldTrack(relPath) {
+  const normalized = relPath.replace(/\\/g, "/");
+  const segments = normalized.split("/");
+  for (const seg of segments) {
+    if (IGNORED_FOLDERS.has(seg)) return false;
+  }
+  const ext = path.extname(normalized).toLowerCase();
+  return TRACKED_EXTENSIONS.has(ext);
 }
 
+const fileHashes = new Map();
+const debounceTimers = new Map();
+
 async function processFileMutation(relativePath) {
+  if (!shouldTrack(relativePath)) return;
+
   const fullPath = path.join(targetDir, relativePath);
   const beforeHash = fileHashes.get(relativePath) ?? "genesis";
-  const prevContent = fileContents.get(relativePath) ?? "";
 
   let exists = false;
   let newContent = "";
@@ -141,7 +136,8 @@ async function processFileMutation(relativePath) {
   try {
     if (fs.existsSync(fullPath)) {
       const stat = await fsp.stat(fullPath);
-      if (stat.isFile()) {
+      // Skip files larger than 10MB
+      if (stat.isFile() && stat.size < 10 * 1024 * 1024) {
         exists = true;
         newContent = await fsp.readFile(fullPath, "utf-8");
         afterHash = sha256(newContent);
@@ -156,29 +152,30 @@ async function processFileMutation(relativePath) {
     if (!fileHashes.has(relativePath)) return;
     action = "file_deleted";
     fileHashes.delete(relativePath);
-    fileContents.delete(relativePath);
   } else if (beforeHash === "genesis") {
     action = "file_created";
     fileHashes.set(relativePath, afterHash);
-    fileContents.set(relativePath, newContent);
   } else if (beforeHash === afterHash) {
     return; // No mutation
   } else {
     action = "file_modified";
     fileHashes.set(relativePath, afterHash);
-    fileContents.set(relativePath, newContent);
   }
 
-  // Mint new block
+  // Mint new cryptographic block
   const currentChain = readAllBlocks();
   const lastBlock = currentChain[currentChain.length - 1];
   const nextSeq = lastBlock ? lastBlock.seal.seq + 1 : 0;
   const prevHash = lastBlock ? lastBlock.seal.hash : "genesis";
 
+  // Derive system from parent folder (e.g. test-it, PegBit Witness, etc.)
+  const rootProjectFolder = relativePath.split("/")[0] || "creative";
+  const systemId = `sys_${rootProjectFolder.toLowerCase().replace(/[^a-z0-9_]/g, "_")}`;
+
   const entry = {
     at: new Date().toISOString(),
     latencyMs: 1,
-    model: "filesystem-sentinel",
+    model: "workspace-sentinel",
     operation: action,
     outcome: "ok",
     payloadProof: {
@@ -188,8 +185,8 @@ async function processFileMutation(relativePath) {
     provider: "local_system",
     subjectId: path.basename(relativePath),
     summary: `${action}: ${relativePath} (${newContent.length} bytes)`,
-    systemId: `sys_${path.basename(targetDir).toLowerCase().replace(/[^a-z0-9_]/g, "_")}`,
-    tenantId: "local_developer_pc",
+    systemId,
+    tenantId: "local_developer_workstation",
     traceId: `trace_fs_${Date.now().toString(36)}`
   };
 
@@ -204,14 +201,14 @@ async function processFileMutation(relativePath) {
   };
 
   fs.appendFileSync(evidenceFile, JSON.stringify(newBlock) + "\n", "utf-8");
-  console.log(`[Sentinel] 🛡️ Sealed ${action} on ${relativePath} (Block #${nextSeq})`);
+  console.log(`[Sentinel] 🛡️ Sealed ${action} in [${rootProjectFolder}] ${path.basename(relativePath)} (Block #${nextSeq})`);
   broadcast({ type: "append", block: newBlock });
 }
 
 function handleFsEvent(filename) {
   if (!filename) return;
   const normalized = filename.replace(/\\/g, "/");
-  if (normalized.startsWith(".witness") || normalized.startsWith(".git") || normalized.includes("node_modules")) return;
+  if (!shouldTrack(normalized)) return;
 
   const existing = debounceTimers.get(normalized);
   if (existing) clearTimeout(existing);
@@ -224,12 +221,9 @@ function handleFsEvent(filename) {
   debounceTimers.set(normalized, t);
 }
 
-// Start watching target directory
-scanBaseline(targetDir).then(() => {
-  console.log(`[Sentinel] Baselined ${fileHashes.size} file(s) in ${targetDir}`);
-  fs.watch(targetDir, { recursive: true }, (evt, filename) => {
-    handleFsEvent(filename);
-  });
+// Start watching the entire targetDir recursively
+fs.watch(targetDir, { recursive: true }, (evt, filename) => {
+  handleFsEvent(filename);
 });
 
 // HTTP & SSE Server
@@ -301,9 +295,9 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, () => {
   console.log(`\n==============================================================`);
-  console.log(`  🛡️  PegBit Witness™ Sentinel & Live Streaming Bridge`);
+  console.log(`  🛡️  PegBit Witness™ — Creative Workspace Sentinel & Bridge`);
   console.log(`==============================================================`);
-  console.log(`  Monitoring Folder: ${targetDir}`);
+  console.log(`  Monitoring Entire: ${targetDir}`);
   console.log(`  Evidence Chain:    ${evidenceFile}`);
   console.log(`  Live Stream SSE:   http://localhost:${PORT}/api/stream`);
   console.log(`  Web Dashboard:     https://witness.pegbitstudio.com`);
