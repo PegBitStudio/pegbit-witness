@@ -150,7 +150,7 @@ body {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px 18px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -223,6 +223,71 @@ body {
   background: var(--danger);
   border-color: var(--danger);
 }
+
+/* Executive Anomaly Banner */
+.anomaly-banner {
+  display: none;
+  background: #FEF2F2;
+  border: 1.5px solid #FCA5A5;
+  border-radius: 12px;
+  padding: 14px 20px;
+  margin-bottom: 20px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.anomaly-banner.visible { display: flex; }
+
+.anomaly-content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.anomaly-badge-pulse {
+  background: #DC2626;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.anomaly-text strong {
+  display: block;
+  font-size: 14px;
+  color: #991B1B;
+}
+
+.anomaly-text span {
+  font-size: 12.5px;
+  color: #7F1D1D;
+}
+
+.anomaly-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.btn-alert-triage {
+  background: #DC2626;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-alert-triage:hover { background: #B91C1C; }
 
 /* KPI Grid */
 .kpi-grid {
@@ -356,6 +421,23 @@ tr:last-child td { border-bottom: none; }
 .chip-valid { background: var(--warning-bg); color: var(--warning); }
 .chip-fail { background: var(--danger-bg); color: var(--danger); }
 
+/* Severity Chips */
+.sev-chip {
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sev-critical { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
+.sev-warn { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
+.sev-info { background: #F1F5F9; color: #475569; }
+
 /* Evidence Gaps */
 .gap-item {
   padding: 11px 13px;
@@ -419,7 +501,27 @@ tr:last-child td { border-bottom: none; }
 }
 
 .search-input {
-  width: 240px;
+  width: 220px;
+}
+
+.btn-anomaly-toggle {
+  background: #fff;
+  border: 1.5px solid #F87171;
+  color: #DC2626;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-anomaly-toggle:hover, .btn-anomaly-toggle.active {
+  background: #DC2626;
+  color: #fff;
 }
 
 .view-toggle {
@@ -449,7 +551,7 @@ tr:last-child td { border-bottom: none; }
 /* Ledger Feed Table */
 .ledger-row {
   display: grid;
-  grid-template-columns: 80px 130px 150px 1fr 100px 70px;
+  grid-template-columns: 80px 110px 140px 140px 1fr 90px 70px;
   padding: 10px 12px;
   font-size: 12.5px;
   border-bottom: 1px solid var(--border);
@@ -463,12 +565,23 @@ tr:last-child td { border-bottom: none; }
   cursor: pointer;
 }
 
+.ledger-row.row-critical {
+  background: #FFF5F5;
+  border-left: 3px solid #DC2626;
+}
+
+.ledger-row.row-warn {
+  background: #FFFBEB;
+  border-left: 3px solid #D97706;
+}
+
 .ledger-header {
   background: #F8FAFC;
   font-weight: 700;
   font-size: 11px;
   color: var(--text-muted);
   text-transform: uppercase;
+  border-left: none !important;
 }
 
 .ledger-seq { font-weight: 700; color: var(--accent); }
@@ -552,7 +665,8 @@ tr:last-child td { border-bottom: none; }
   z-index: 2;
 }
 
-.timeline-node.danger { border-color: var(--danger); background: var(--danger-bg); }
+.timeline-node.danger { border-color: var(--danger); background: var(--danger); box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2); }
+.timeline-node.warn { border-color: var(--warning); background: var(--warning); }
 .timeline-node.success { border-color: var(--success); }
 
 .timeline-card {
@@ -567,6 +681,16 @@ tr:last-child td { border-bottom: none; }
   background: #fff;
   box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
   cursor: pointer;
+}
+
+.timeline-card.card-critical {
+  background: #FFF5F5;
+  border-color: #FCA5A5;
+}
+
+.timeline-card.card-warn {
+  background: #FFFBEB;
+  border-color: #FCD34D;
 }
 
 .timeline-header {
@@ -626,7 +750,7 @@ tr:last-child td { border-bottom: none; }
   background: #fff;
   border-radius: 14px;
   width: 100%;
-  max-width: 800px;
+  max-width: 820px;
   max-height: 85vh;
   overflow-y: auto;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
@@ -696,7 +820,7 @@ tr:last-child td { border-bottom: none; }
 .proof-table td:first-child {
   font-weight: 700;
   color: var(--text-muted);
-  width: 160px;
+  width: 180px;
 }
 </style>
 </head>
@@ -766,6 +890,25 @@ tr:last-child td { border-bottom: none; }
     <button class="btn btn-secondary" style="font-size:11px;padding:4px 8px;" onclick="loadChainPreset('/demo/commercial_credit_evidence.jsonl', document.getElementById('btnLoadBanking'))">Restore Clean Chain</button>
   </div>
 
+  <!-- Executive Anomaly Triage Alert Banner -->
+  <div class="anomaly-banner" id="anomalyBanner">
+    <div class="anomaly-content">
+      <div class="anomaly-badge-pulse" id="anomalyPulseBadge">🚨 EXECUTIVE ATTENTION REQUIRED</div>
+      <div class="anomaly-text">
+        <strong id="anomalyTitle">0 Management Anomalies Detected</strong>
+        <span id="anomalySubtitle">All operations operating within standard risk parameters</span>
+      </div>
+    </div>
+    <div class="anomaly-actions">
+      <button class="btn-alert-triage" id="btnTriageToggle" onclick="toggleTriageFilter()">
+        Filter to Alerts Only (<span id="anomalyCountSpan">0</span>)
+      </button>
+      <button class="btn btn-secondary" onclick="generateAuditCertificate()">
+        Export Certified Dossier
+      </button>
+    </div>
+  </div>
+
   <!-- Real Dynamically Computed KPI Cards -->
   <div class="kpi-grid">
     <div class="kpi-card">
@@ -784,9 +927,9 @@ tr:last-child td { border-bottom: none; }
       <div class="kpi-sub" id="kpiGapsSub">Analyzing controls...</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Avg Flight Recorder Latency</div>
-      <div class="kpi-val" id="kpiLatency" style="color:var(--success);">-- ms</div>
-      <div class="kpi-sub" id="kpiLatencySub">Real-time sealed overhead</div>
+      <div class="kpi-label">Critical Anomaly Ratio</div>
+      <div class="kpi-val" id="kpiAnomalyRatio" style="color:var(--danger);">0%</div>
+      <div class="kpi-sub" id="kpiAnomalySub">0 critical alerts active</div>
     </div>
   </div>
 
@@ -841,15 +984,28 @@ tr:last-child td { border-bottom: none; }
       </div>
     </div>
 
-    <!-- Toolbar: Search & Filters -->
+    <!-- Toolbar: Search, Filters & Anomaly Triage Toggle -->
     <div class="ledger-toolbar">
       <div class="toolbar-group">
+        <button class="btn-anomaly-toggle" id="btnAnomalyFilter" onclick="toggleTriageFilter()">
+          🚨 Management Alerts (<span id="btnAnomalyCount">0</span>)
+        </button>
+
+        <select class="filter-select" id="filterSeverity" onchange="applyFilters()">
+          <option value="">All Severities</option>
+          <option value="critical">🔴 Critical Alerts Only</option>
+          <option value="warn">🟡 Warnings &amp; Critical</option>
+          <option value="info">🟢 Routine Info Only</option>
+        </select>
+
         <select class="filter-select" id="filterSystem" onchange="applyFilters()">
           <option value="">All Systems</option>
         </select>
+
         <select class="filter-select" id="filterOperation" onchange="applyFilters()">
           <option value="">All Operations</option>
         </select>
+
         <input type="text" class="search-input" id="searchInput" placeholder="Search by filename, hash, op..." oninput="applyFilters()">
       </div>
 
@@ -869,8 +1025,9 @@ tr:last-child td { border-bottom: none; }
     <div id="tableViewContainer">
       <div class="ledger-row ledger-header">
         <div>Seq</div>
+        <div>Severity</div>
         <div>Operation</div>
-        <div>Model / Source</div>
+        <div>System / Model</div>
         <div>Canonical Block Hash</div>
         <div>Outcome</div>
         <div>Detail</div>
@@ -914,7 +1071,7 @@ tr:last-child td { border-bottom: none; }
     </div>
 
     <div class="modal-tabs">
-      <div class="modal-tab active" id="tabProof" onclick="switchModalTab('proof')">Cryptographic Proofs</div>
+      <div class="modal-tab active" id="tabProof" onclick="switchModalTab('proof')">Cryptographic Proofs &amp; Triage</div>
       <div class="modal-tab" id="tabJson" onclick="switchModalTab('json')">Canonical JSON Payload</div>
     </div>
 
@@ -937,10 +1094,15 @@ let activeChain = [];
 let filteredChain = [];
 let activeSourceUrl = "/demo/commercial_credit_evidence.jsonl";
 let currentView = "table"; // 'table' | 'timeline'
+let isTriageFilterActive = false;
 
 // Pagination state
 let currentPage = 1;
 let pageSize = 100;
+
+// Anomaly state
+let criticalAnomalyCount = 0;
+let warnAnomalyCount = 0;
 
 function canonical(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
@@ -963,7 +1125,6 @@ async function hashEntry(entry, seq, prevHash) {
   return sha256(canonical({ entry, seq, prevHash }));
 }
 
-// Relative time helper
 function formatTimeAgo(isoString) {
   if (!isoString) return "just now";
   const date = new Date(isoString);
@@ -974,6 +1135,82 @@ function formatTimeAgo(isoString) {
   const diffHour = Math.floor(diffMin / 60);
   if (diffHour < 24) return `${diffHour}h ago`;
   return date.toLocaleDateString();
+}
+
+// --- Automated Severity Classification Engine ---
+function classifyBlockSeverity(e, verificationResult) {
+  // 1. Severity 0: Cryptographic Tamper
+  if (verificationResult && !verificationResult.ok) {
+    if (e.seal?.seq === 0 || (verificationResult.error && verificationResult.error.includes(`block #${e.seal?.seq}`))) {
+      return {
+        level: "critical",
+        label: "TAMPER SEVERED",
+        reason: "Cryptographic hash mismatch / severed chain link",
+        regulatoryImpact: "FRE 902(13) Inadmissible / Evidence Spoliation"
+      };
+    }
+  }
+
+  const summaryLower = (e.summary || "").toLowerCase();
+  const subjectLower = (e.subjectId || "").toLowerCase();
+  const opLower = (e.operation || "").toLowerCase();
+
+  // 2. Severity 1: Critical Perimeter & Risk Governor Mutations
+  if (
+    summaryLower.includes("governor") ||
+    summaryLower.includes("risk/") ||
+    summaryLower.includes(".env") ||
+    summaryLower.includes("credentials") ||
+    summaryLower.includes("rules.ts") ||
+    summaryLower.includes("halt.ts") ||
+    subjectLower.includes("governor") ||
+    subjectLower.includes(".env")
+  ) {
+    return {
+      level: "critical",
+      label: "RISK GOVERNOR MUTATION",
+      reason: "Sensitive financial risk parameter modified without verified supervisory signoff",
+      regulatoryImpact: "ISO 42001 A.8.4 & Financial Model Risk Governance"
+    };
+  }
+
+  // 3. Severity 2: Adverse Determinations lacking recorded oversight
+  if (opLower.includes("adverse") || (e.outcome && e.outcome.includes("refusal"))) {
+    return {
+      level: "critical",
+      label: "ADVERSE DETERMINATION",
+      reason: "Adverse action requires verified secondary human signoff evidence",
+      regulatoryImpact: "EU AI Act Article 14 (Mandatory Human Oversight)"
+    };
+  }
+
+  // 4. Severity 2: Holdings discrepancies & execution halts
+  if (summaryLower.includes("differ") || summaryLower.includes("discrepancy") || summaryLower.includes("halt")) {
+    return {
+      level: "warn",
+      label: "LEDGER DISCREPANCY",
+      reason: "Broker account holdings deviate from internal quantitative books",
+      regulatoryImpact: "Operational Risk & SEC Rule 15c3-5 Market Access Control"
+    };
+  }
+
+  // 5. Severity 2: Latency Spikes (> 450ms)
+  if (e.latencyMs && e.latencyMs > 450) {
+    return {
+      level: "warn",
+      label: "LATENCY SPIKE",
+      reason: `Flight recorder execution latency ${e.latencyMs}ms exceeds SLA benchmark threshold`,
+      regulatoryImpact: "SLA / Real-Time Audit Readiness Metric"
+    };
+  }
+
+  // 6. Routine Info
+  return {
+    level: "info",
+    label: "NORMAL OPERATION",
+    reason: "Standard sealed action executing within risk bounds",
+    regulatoryImpact: "Full Cryptographic Compliance"
+  };
 }
 
 // --- Live Chain Verifier ---
@@ -1018,7 +1255,7 @@ async function verifyChain(entries) {
   return { ok: true, count: entries.length, durationMs };
 }
 
-// --- Dynamic Metrics & Filter Population ---
+// --- Dynamic Metrics & Anomaly Engine ---
 function updateDashboardMetrics(entries, verificationResult) {
   const alertBox = document.getElementById("securityAlert");
   const liveDot = document.getElementById("liveDot");
@@ -1041,19 +1278,45 @@ function updateDashboardMetrics(entries, verificationResult) {
   // 1. Total Count
   document.getElementById("kpiSealedCount").textContent = entries.length.toLocaleString();
 
-  // 2. Average Latency
+  // 2. Average Latency & Anomaly Counts
   let totalLatency = 0;
   let latencyCount = 0;
+  criticalAnomalyCount = 0;
+  warnAnomalyCount = 0;
+
   for (const e of entries) {
     if (typeof e.latencyMs === "number") {
       totalLatency += e.latencyMs;
       latencyCount++;
     }
+    const classification = classifyBlockSeverity(e, verificationResult);
+    e._severity = classification;
+    if (classification.level === "critical") criticalAnomalyCount++;
+    else if (classification.level === "warn") warnAnomalyCount++;
   }
+
   const avgLatency = latencyCount > 0 ? (totalLatency / latencyCount).toFixed(1) : "0.5";
   document.getElementById("kpiLatency").textContent = `${avgLatency} ms`;
 
-  // 3. Systems Breakdown & Filter Dropdown Population
+  // Anomaly KPI & Banner
+  const totalAnomalies = criticalAnomalyCount + warnAnomalyCount;
+  const anomalyRatio = entries.length > 0 ? ((criticalAnomalyCount / entries.length) * 100).toFixed(1) : "0.0";
+  document.getElementById("kpiAnomalyRatio").textContent = `${anomalyRatio}%`;
+  document.getElementById("kpiAnomalySub").textContent = `${criticalAnomalyCount} critical, ${warnAnomalyCount} warnings`;
+  document.getElementById("btnAnomalyCount").textContent = totalAnomalies;
+  document.getElementById("anomalyCountSpan").textContent = totalAnomalies;
+
+  const anomalyBanner = document.getElementById("anomalyBanner");
+  if (totalAnomalies > 0) {
+    anomalyBanner.classList.add("visible");
+    document.getElementById("anomalyTitle").textContent = `${totalAnomalies} Management Anomalies Flagged`;
+    document.getElementById("anomalySubtitle").textContent = 
+      `${criticalAnomalyCount} Critical perimeter/oversight alerts &bull; ${warnAnomalyCount} Discrepancy warnings requiring management review`;
+  } else {
+    anomalyBanner.classList.remove("visible");
+  }
+
+  // 3. Systems Breakdown & Filter Dropdowns
   const systems = {};
   const operations = new Set();
 
@@ -1073,7 +1336,6 @@ function updateDashboardMetrics(entries, verificationResult) {
     if (e.operation) operations.add(e.operation);
   }
 
-  // Populate filter dropdowns
   const filterSysSelect = document.getElementById("filterSystem");
   const currentSys = filterSysSelect.value;
   filterSysSelect.innerHTML = `<option value="">All Systems (${Object.keys(systems).length})</option>`;
@@ -1096,7 +1358,7 @@ function updateDashboardMetrics(entries, verificationResult) {
     filterOpSelect.appendChild(opt);
   }
 
-  // Populate Systems Table
+  // Systems Table
   const sysTableBody = document.getElementById("systemsTableBody");
   sysTableBody.innerHTML = "";
   const systemKeys = Object.keys(systems);
@@ -1142,6 +1404,14 @@ function updateDashboardMetrics(entries, verificationResult) {
     });
   }
 
+  if (criticalAnomalyCount > 0) {
+    gaps.push({
+      title: "Active Perimeter Anomaly Flags",
+      desc: `${criticalAnomalyCount} critical block(s) require Chief Risk Officer review.`,
+      critical: true
+    });
+  }
+
   if (gaps.length === 0) {
     gaps.push({
       title: "All Monitored Controls Cryptographically Anchored",
@@ -1174,13 +1444,31 @@ function updateDashboardMetrics(entries, verificationResult) {
   applyFilters();
 }
 
-// --- Filtering & Pagination Logic ---
+// --- Filtering, Triage & Pagination Logic ---
+function toggleTriageFilter() {
+  isTriageFilterActive = !isTriageFilterActive;
+  document.getElementById("btnAnomalyFilter").classList.toggle("active", isTriageFilterActive);
+  document.getElementById("btnTriageToggle").textContent = isTriageFilterActive ? "Reset All Logs" : `Filter to Alerts Only (${criticalAnomalyCount + warnAnomalyCount})`;
+  applyFilters();
+}
+
 function applyFilters() {
   const systemFilter = document.getElementById("filterSystem").value;
   const opFilter = document.getElementById("filterOperation").value;
+  const severityFilter = document.getElementById("filterSeverity").value;
   const query = document.getElementById("searchInput").value.toLowerCase().trim();
 
   filteredChain = activeChain.filter(e => {
+    const sev = e._severity?.level || "info";
+
+    // Quick Triage Filter: Critical & Warnings only
+    if (isTriageFilterActive && sev === "info") return false;
+
+    // Severity Dropdown Filter
+    if (severityFilter === "critical" && sev !== "critical") return false;
+    if (severityFilter === "warn" && (sev !== "critical" && sev !== "warn")) return false;
+    if (severityFilter === "info" && sev !== "info") return false;
+
     if (systemFilter && e.systemId !== systemFilter) return false;
     if (opFilter && e.operation !== opFilter) return false;
     if (query) {
@@ -1189,7 +1477,8 @@ function applyFilters() {
       const matchOp = (e.operation ?? "").toLowerCase().includes(query);
       const matchSub = (e.subjectId ?? "").toLowerCase().includes(query);
       const matchSummary = (e.summary ?? "").toLowerCase().includes(query);
-      if (!matchSeq && !matchHash && !matchOp && !matchSub && !matchSummary) return false;
+      const matchReason = (e._severity?.reason ?? "").toLowerCase().includes(query);
+      if (!matchSeq && !matchHash && !matchOp && !matchSub && !matchSummary && !matchReason) return false;
     }
     return true;
   });
@@ -1237,7 +1526,6 @@ function renderCurrentView() {
   const startIdx = (currentPage - 1) * pageSize;
   const endIdx = Math.min(startIdx + pageSize, totalItems);
 
-  // Pagination info
   document.getElementById("paginationInfo").textContent = 
     totalItems === 0 ? "No blocks match filters" : `Showing ${startIdx + 1} - ${endIdx} of ${totalItems.toLocaleString()} blocks`;
   document.getElementById("pageIndicator").textContent = `Page ${currentPage} of ${totalPages}`;
@@ -1247,7 +1535,6 @@ function renderCurrentView() {
   document.getElementById("btnNextPage").disabled = currentPage >= totalPages;
   document.getElementById("btnLastPage").disabled = currentPage >= totalPages;
 
-  // Newest items first for rendering
   const reversed = [...filteredChain].reverse();
   const pageItems = reversed.slice(startIdx, endIdx);
 
@@ -1263,25 +1550,29 @@ function renderTableRows(items) {
   ledgerBody.innerHTML = "";
 
   if (items.length === 0) {
-    ledgerBody.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-family:var(--font-mono);">No cryptographic blocks found.</div>`;
+    ledgerBody.innerHTML = `<div style="padding:28px;text-align:center;color:var(--text-muted);font-family:var(--font-mono);">No cryptographic blocks found matching filters.</div>`;
     return;
   }
 
   for (const e of items) {
     const row = document.createElement("div");
-    row.className = "ledger-row";
+    const sev = e._severity || { level: "info", label: "INFO" };
+    row.className = `ledger-row ${sev.level === 'critical' ? 'row-critical' : sev.level === 'warn' ? 'row-warn' : ''}`;
     row.onclick = () => openBlockModal(e);
 
     const seqStr = `#${String(e.seal.seq).padStart(6, "0")}`;
     const op = e.operation || "action";
-    const agentModel = `${e.model || "agent"} (${e.latencyMs ?? 1}ms)`;
+    const systemModel = `${e.systemId ? e.systemId.replace('sys_', '') : 'system'} (${e.latencyMs ?? 1}ms)`;
     const hashStr = e.seal.hash;
     const isOk = e.outcome === "ok" || !e.outcome;
 
+    const sevBadge = `<span class="sev-chip sev-${sev.level}">${sev.level === 'critical' ? '🔴' : sev.level === 'warn' ? '🟡' : '🟢'} ${sev.label}</span>`;
+
     row.innerHTML = `
       <div class="ledger-seq">${seqStr}</div>
+      <div>${sevBadge}</div>
       <div><strong>${op}</strong></div>
-      <div style="color:var(--text-muted);">${agentModel}</div>
+      <div style="color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${systemModel}</div>
       <div class="ledger-hash" title="${hashStr}">${hashStr}</div>
       <div><span class="status-chip ${isOk ? 'chip-prod' : 'chip-fail'}">${isOk ? 'OK' : 'ALTERED'}</span></div>
       <div><span style="font-size:11px;color:var(--accent);text-decoration:underline;">Inspect</span></div>
@@ -1295,7 +1586,7 @@ function renderTimelineItems(items) {
   container.innerHTML = "";
 
   if (items.length === 0) {
-    container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-family:var(--font-mono);">No timeline events match filter.</div>`;
+    container.innerHTML = `<div style="padding:28px;text-align:center;color:var(--text-muted);font-family:var(--font-mono);">No timeline events match filter.</div>`;
     return;
   }
 
@@ -1305,20 +1596,25 @@ function renderTimelineItems(items) {
 
     const seqStr = `#${String(e.seal.seq).padStart(6, "0")}`;
     const timeAgo = formatTimeAgo(e.at);
-    const isOk = e.outcome === "ok" || !e.outcome;
+    const sev = e._severity || { level: "info", label: "INFO" };
+
+    const nodeClass = sev.level === 'critical' ? 'danger' : sev.level === 'warn' ? 'warn' : 'success';
+    const cardClass = sev.level === 'critical' ? 'card-critical' : sev.level === 'warn' ? 'card-warn' : '';
 
     item.innerHTML = `
-      <div class="timeline-node ${isOk ? 'success' : 'danger'}"></div>
-      <div class="timeline-card" onclick='openBlockModal(${JSON.stringify(e)})'>
+      <div class="timeline-node ${nodeClass}"></div>
+      <div class="timeline-card ${cardClass}" onclick='openBlockModal(${JSON.stringify(e)})'>
         <div class="timeline-header">
           <div>
             <strong style="color:var(--accent);font-family:var(--font-mono);">${seqStr}</strong>
-            <span class="status-chip chip-prod" style="margin-left:6px;">${e.operation || 'action'}</span>
+            <span class="sev-chip sev-${sev.level}" style="margin-left:6px;">${sev.label}</span>
+            <span class="status-chip chip-prod" style="margin-left:4px;">${e.operation || 'action'}</span>
             <span style="font-size:11px;color:var(--text-muted);margin-left:6px;font-family:var(--font-mono);">${e.systemId || ''}</span>
           </div>
           <div class="timeline-time">${timeAgo} &bull; ${e.at || ''}</div>
         </div>
         <div class="timeline-desc">${e.summary || 'Autonomous cryptographic action'}</div>
+        ${sev.reason ? `<div style="font-size:11.5px;color:${sev.level === 'critical' ? '#991B1B' : '#92400E'};font-weight:600;margin-bottom:6px;">⚠ Triage Note: ${sev.reason}</div>` : ''}
         <div class="timeline-meta">
           <div>Hash: <span class="hash-pill">${(e.seal.hash || '').slice(0, 16)}...</span></div>
           <div>Prev: <span class="hash-pill">${(e.seal.prevHash || '').slice(0, 16)}...</span></div>
@@ -1521,7 +1817,7 @@ function exportCurrentChain() {
   URL.revokeObjectURL(url);
 }
 
-// --- Export Certified Audit Package (HTML / Print) ---
+// --- Export Certified Audit Package ---
 async function generateAuditCertificate() {
   if (activeChain.length === 0) {
     alert("No active evidence chain to certify.");
@@ -1566,6 +1862,7 @@ th { background: #F8FAFC; }
   <tr><td>Total Sealed Blocks</td><td><strong>${activeChain.length}</strong> sequential blocks</td></tr>
   <tr><td>Sequence Range</td><td>Sequence #0 through #${tipBlock.seal.seq}</td></tr>
   <tr><td>Verification Status</td><td><strong>VALID & UNBROKEN</strong> (${verification.durationMs}ms Web Crypto verification)</td></tr>
+  <tr><td>Critical Perimeter Alerts</td><td><strong>${criticalAnomalyCount}</strong> flagged anomalies</td></tr>
   <tr><td>Genesis Anchor Hash</td><td><code>${genesisBlock.seal.hash}</code></td></tr>
   <tr><td>Tip Canonical Block Hash</td><td><code>${tipBlock.seal.hash}</code></td></tr>
   <tr><td>Tenant / Origin</td><td>${tipBlock.tenantId || 'Enterprise Tenant'}</td></tr>
@@ -1598,12 +1895,16 @@ let activeModalBlock = null;
 
 function openBlockModal(block) {
   activeModalBlock = block;
+  const sev = block._severity || { level: "info", label: "NORMAL OPERATION", reason: "Standard execution", regulatoryImpact: "None" };
+
   document.getElementById("modalTitle").textContent = `Block #${String(block.seal.seq).padStart(6, "0")} — ${block.operation}`;
   document.getElementById("modalSubtitle").textContent = `System: ${block.systemId || 'N/A'} &bull; ${block.at || ''}`;
   
-  // Proofs Table
   const proofTable = document.getElementById("modalProofTable");
   proofTable.innerHTML = `
+    <tr><td>Severity Classification</td><td><span class="sev-chip sev-${sev.level}">${sev.label}</span></td></tr>
+    <tr><td>Management Triage Reason</td><td><strong style="color:${sev.level === 'critical' ? '#991B1B' : '#92400E'}">${sev.reason}</strong></td></tr>
+    <tr><td>Regulatory Standard Impact</td><td>${sev.regulatoryImpact || 'ISO 42001 Standard Control'}</td></tr>
     <tr><td>Sequence Number</td><td><strong>#${block.seal.seq}</strong></td></tr>
     <tr><td>Canonical Seal Hash</td><td><code style="word-break:break-all;color:var(--accent);">${block.seal.hash}</code></td></tr>
     <tr><td>Previous Block Hash</td><td><code style="word-break:break-all;">${block.seal.prevHash}</code></td></tr>
