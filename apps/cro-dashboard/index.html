@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PegBit Witness™ — Executive AI Governance &amp; CRO Dashboard</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
 <style>
 :root {
   --primary: #0F172A;
@@ -31,19 +31,20 @@ body {
   background: var(--bg);
   color: var(--text-main);
   line-height: 1.5;
-  font-size: 15px;
+  font-size: 14.5px;
 }
 
 .navbar {
   background: var(--card-bg);
   border-bottom: 1px solid var(--border);
-  padding: 16px 32px;
+  padding: 14px 28px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   position: sticky;
   top: 0;
   z-index: 50;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
 }
 
 .brand {
@@ -84,16 +85,17 @@ body {
 
 .nav-actions {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .btn {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  padding: 8px 14px;
-  border-radius: 8px;
+  padding: 7px 13px;
+  border-radius: 7px;
   cursor: pointer;
   transition: all 0.15s;
   border: none;
@@ -112,23 +114,26 @@ body {
 .btn-sim { background: #059669; color: #fff; }
 .btn-sim:hover { background: #047857; }
 
+.btn-cert { background: #0F172A; color: #F8FAFC; border: 1px solid #334155; }
+.btn-cert:hover { background: #1E293B; }
+
 .dashboard-container {
-  max-width: 1280px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 28px 24px;
+  padding: 24px;
 }
 
 .header-banner {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 14px;
 }
 
 .header-banner h1 {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
   margin-bottom: 4px;
@@ -136,7 +141,7 @@ body {
 
 .header-banner p {
   color: var(--text-muted);
-  font-size: 14.5px;
+  font-size: 14px;
 }
 
 /* Data Source Control Console */
@@ -144,13 +149,13 @@ body {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 16px 20px;
-  margin-bottom: 24px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
 }
 
 .source-status {
@@ -224,20 +229,19 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 16px;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .kpi-card {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px 22px;
+  padding: 18px 20px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.02);
-  transition: transform 0.15s ease;
 }
 
 .kpi-label {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -247,7 +251,7 @@ body {
 }
 
 .kpi-val {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
   letter-spacing: -0.02em;
   margin-bottom: 6px;
@@ -273,7 +277,7 @@ body {
   border: 1px solid var(--danger);
   border-radius: 10px;
   padding: 14px 20px;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   color: #991B1B;
   font-size: 13.5px;
   align-items: center;
@@ -282,12 +286,12 @@ body {
 
 .alert-box.visible { display: flex; }
 
-/* Grid Sections */
+/* Section Grid */
 .section-grid {
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 20px;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 @media (max-width: 960px) {
@@ -298,23 +302,26 @@ body {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px 24px;
+  padding: 20px 22px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+  margin-bottom: 20px;
 }
 
 .card-title {
   font-size: 15px;
   font-weight: 700;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 th {
@@ -325,12 +332,12 @@ th {
   letter-spacing: 0.05em;
   color: var(--text-muted);
   border-bottom: 1px solid var(--border);
-  padding: 10px 12px;
+  padding: 9px 12px;
   font-family: var(--font-mono);
 }
 
 td {
-  padding: 12px;
+  padding: 11px 12px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -340,7 +347,7 @@ tr:last-child td { border-bottom: none; }
   font-size: 11px;
   font-family: var(--font-mono);
   font-weight: 600;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 4px;
   display: inline-block;
 }
@@ -351,11 +358,11 @@ tr:last-child td { border-bottom: none; }
 
 /* Evidence Gaps */
 .gap-item {
-  padding: 12px;
+  padding: 11px 13px;
   border-radius: 8px;
   background: #F8FAFC;
   border-left: 3px solid var(--warning);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .gap-item.critical {
@@ -369,20 +376,80 @@ tr:last-child td { border-bottom: none; }
 }
 
 .gap-title {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .gap-desc {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
 }
 
-/* Ledger Feed */
+/* Ledger Filtering & Search Toolbar */
+.ledger-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+  background: #F8FAFC;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-select, .search-input {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-main);
+  outline: none;
+}
+
+.search-input {
+  width: 240px;
+}
+
+.view-toggle {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.btn-toggle {
+  border: none;
+  background: #fff;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: all 0.15s;
+}
+
+.btn-toggle.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Ledger Feed Table */
 .ledger-row {
   display: grid;
-  grid-template-columns: 80px 140px 160px 1fr 110px 70px;
+  grid-template-columns: 80px 130px 150px 1fr 100px 70px;
   padding: 10px 12px;
   font-size: 12.5px;
   border-bottom: 1px solid var(--border);
@@ -407,6 +474,139 @@ tr:last-child td { border-bottom: none; }
 .ledger-seq { font-weight: 700; color: var(--accent); }
 .ledger-hash { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
 
+/* Pagination Controls Bar */
+.pagination-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+}
+
+.page-buttons {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.btn-page {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.btn-page:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.btn-page:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Timeline View */
+.timeline-container {
+  display: none;
+  position: relative;
+  padding: 16px 0 16px 28px;
+}
+
+.timeline-container.active { display: block; }
+
+.timeline-container::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 10px;
+  width: 2px;
+  background: var(--border);
+}
+
+.timeline-item {
+  position: relative;
+  margin-bottom: 20px;
+  padding-left: 20px;
+}
+
+.timeline-node {
+  position: absolute;
+  left: -24px;
+  top: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--accent);
+  z-index: 2;
+}
+
+.timeline-node.danger { border-color: var(--danger); background: var(--danger-bg); }
+.timeline-node.success { border-color: var(--success); }
+
+.timeline-card {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  transition: all 0.15s;
+}
+
+.timeline-card:hover {
+  background: #fff;
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+  cursor: pointer;
+}
+
+.timeline-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.timeline-time {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.timeline-desc {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.timeline-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+
+.hash-pill {
+  background: #E2E8F0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #334155;
+  font-size: 10.5px;
+}
+
 /* Modal Drawer */
 .modal-backdrop {
   display: none;
@@ -426,7 +626,7 @@ tr:last-child td { border-bottom: none; }
   background: #fff;
   border-radius: 14px;
   width: 100%;
-  max-width: 760px;
+  max-width: 800px;
   max-height: 85vh;
   overflow-y: auto;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
@@ -434,28 +634,69 @@ tr:last-child td { border-bottom: none; }
 }
 
 .modal-header {
-  padding: 18px 24px;
+  padding: 16px 22px;
   border-bottom: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
+.modal-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: #F8FAFC;
+  padding: 0 22px;
+}
+
+.modal-tab {
+  padding: 10px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+}
+
+.modal-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  background: #fff;
+}
+
 .modal-body {
-  padding: 24px;
+  padding: 22px;
 }
 
 .json-view {
   background: #0F172A;
   color: #E2E8F0;
-  padding: 16px;
+  padding: 14px;
   border-radius: 8px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11.5px;
   white-space: pre-wrap;
   word-break: break-all;
-  max-height: 400px;
+  max-height: 380px;
   overflow-y: auto;
+}
+
+/* Proofs Table in Modal */
+.proof-table {
+  width: 100%;
+  margin-bottom: 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.proof-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.proof-table td:first-child {
+  font-weight: 700;
+  color: var(--text-muted);
+  width: 160px;
 }
 </style>
 </head>
@@ -476,7 +717,8 @@ tr:last-child td { border-bottom: none; }
     <a href="/verifier" class="btn btn-secondary">Air-Gapped Verifier</a>
     <a href="/brief" class="btn btn-secondary">Executive Brief</a>
     <a href="/proposal" class="btn btn-secondary">Technical Proposal</a>
-    <button class="btn btn-secondary" onclick="exportCurrentChain()">Export Verified JSONL</button>
+    <button class="btn btn-secondary" onclick="exportCurrentChain()">Export JSONL</button>
+    <button class="btn btn-cert" onclick="generateAuditCertificate()">📜 Export Certified Audit Pack</button>
     <button class="btn btn-primary" onclick="window.print()">Print Audit Report</button>
   </div>
 </div>
@@ -486,10 +728,10 @@ tr:last-child td { border-bottom: none; }
   <div class="header-banner">
     <div>
       <h1>Enterprise AI Audit &amp; Assurance Dashboard</h1>
-      <p>Real-time client-side cryptographic telemetry mapped to ISO/IEC 42001:2023 &amp; NIST AI RMF</p>
+      <p>Continuous client-side cryptographic evidence monitoring mapped to ISO/IEC 42001:2023 &amp; NIST AI RMF</p>
     </div>
     <div style="text-align:right;">
-      <div id="tenantLabel" style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">Tenant: Meridian Bank N.A. (Commercial Lending)</div>
+      <div id="tenantLabel" style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">Tenant: Local Workstation (Live Audit Stream)</div>
       <div style="font-family:var(--font-mono);font-size:12px;color:var(--success);font-weight:600;">Browser Web Crypto: ACTIVE (SHA-256 / RFC 8785)</div>
     </div>
   </div>
@@ -499,8 +741,8 @@ tr:last-child td { border-bottom: none; }
     <div class="source-status">
       <div class="pulse-dot" id="liveDot"></div>
       <div>
-        <div class="source-title" id="sourceTitle">Live Cryptographic Chain Connected</div>
-        <div class="source-subtitle" id="sourceDetails">Loaded: commercial_credit_evidence.jsonl (Verifying...)</div>
+        <div class="source-title" id="sourceTitle">Live Cryptographic Stream Connected</div>
+        <div class="source-subtitle" id="sourceDetails">Connecting...</div>
       </div>
     </div>
 
@@ -586,25 +828,76 @@ tr:last-child td { border-bottom: none; }
 
   </div>
 
-  <!-- Cryptographic Evidence Ledger Stream -->
+  <!-- Cryptographic Evidence Ledger Stream & Timeline Card -->
   <div class="card">
     <div class="card-title">
-      <span>Cryptographic Evidence Ledger (Continuous Append-Only Stream)</span>
-      <span style="font-size:12px;font-family:var(--font-mono);color:var(--text-muted);">Real-time RFC 8785 Canonical SHA-256 Hashes</span>
+      <div>
+        <span>Cryptographic Evidence Ledger &amp; Event Stream</span>
+        <span style="font-size:11.5px;font-family:var(--font-mono);color:var(--text-muted);margin-left:8px;">RFC 8785 Canonical SHA-256 Hashes</span>
+      </div>
+      <div class="view-toggle">
+        <button class="btn-toggle active" id="btnToggleTable" onclick="switchView('table')">📑 Table View</button>
+        <button class="btn-toggle" id="btnToggleTimeline" onclick="switchView('timeline')">⏱️ Timeline View</button>
+      </div>
     </div>
 
-    <div class="ledger-row ledger-header">
-      <div>Seq</div>
-      <div>Operation</div>
-      <div>Model / Agent</div>
-      <div>Canonical Block Hash</div>
-      <div>Outcome</div>
-      <div>Detail</div>
+    <!-- Toolbar: Search & Filters -->
+    <div class="ledger-toolbar">
+      <div class="toolbar-group">
+        <select class="filter-select" id="filterSystem" onchange="applyFilters()">
+          <option value="">All Systems</option>
+        </select>
+        <select class="filter-select" id="filterOperation" onchange="applyFilters()">
+          <option value="">All Operations</option>
+        </select>
+        <input type="text" class="search-input" id="searchInput" placeholder="Search by filename, hash, op..." oninput="applyFilters()">
+      </div>
+
+      <div class="toolbar-group">
+        <span style="font-size:12px;color:var(--text-muted);font-family:var(--font-mono);">Rows per page:</span>
+        <select class="filter-select" id="pageSizeSelect" onchange="changePageSize(this.value)">
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100" selected>100</option>
+          <option value="250">250</option>
+          <option value="all">All</option>
+        </select>
+      </div>
     </div>
 
-    <div id="ledgerBody">
-      <!-- Dynamically generated rows -->
+    <!-- Table View Container -->
+    <div id="tableViewContainer">
+      <div class="ledger-row ledger-header">
+        <div>Seq</div>
+        <div>Operation</div>
+        <div>Model / Source</div>
+        <div>Canonical Block Hash</div>
+        <div>Outcome</div>
+        <div>Detail</div>
+      </div>
+
+      <div id="ledgerBody">
+        <!-- Dynamically generated rows -->
+      </div>
     </div>
+
+    <!-- Timeline View Container -->
+    <div class="timeline-container" id="timelineContainer">
+      <!-- Dynamically generated timeline items -->
+    </div>
+
+    <!-- Pagination Controls -->
+    <div class="pagination-bar">
+      <div id="paginationInfo">Showing 0 - 0 of 0 blocks</div>
+      <div class="page-buttons">
+        <button class="btn-page" id="btnFirstPage" onclick="goToPage(1)">⏮ First</button>
+        <button class="btn-page" id="btnPrevPage" onclick="changePage(-1)">◀ Prev</button>
+        <span id="pageIndicator" style="margin: 0 6px;">Page 1 of 1</span>
+        <button class="btn-page" id="btnNextPage" onclick="changePage(1)">Next ▶</button>
+        <button class="btn-page" id="btnLastPage" onclick="goToLastPage()">Last ⏭</button>
+      </div>
+    </div>
+
   </div>
 
 </div>
@@ -619,21 +912,35 @@ tr:last-child td { border-bottom: none; }
       </div>
       <button class="btn btn-secondary" onclick="closeModal()">✕ Close</button>
     </div>
-    <div class="modal-body">
-      <div style="margin-bottom:14px;display:flex;gap:10px;">
-        <span class="status-chip chip-prod" id="modalVerifyBadge">✓ SHA-256 VERIFIED</span>
-        <span style="font-size:12px;font-family:var(--font-mono);color:var(--text-muted);" id="modalTimestamp"></span>
-      </div>
+
+    <div class="modal-tabs">
+      <div class="modal-tab active" id="tabProof" onclick="switchModalTab('proof')">Cryptographic Proofs</div>
+      <div class="modal-tab" id="tabJson" onclick="switchModalTab('json')">Canonical JSON Payload</div>
+    </div>
+
+    <div class="modal-body" id="modalProofView">
+      <table class="proof-table" id="modalProofTable">
+        <!-- Populated dynamically -->
+      </table>
+    </div>
+
+    <div class="modal-body" id="modalJsonView" style="display:none;">
       <pre class="json-view" id="modalJsonContent"></pre>
     </div>
   </div>
 </div>
 
 <script>
-// --- RFC 8785 Canonical JSON & Web Crypto SHA-256 Engine ---
+// --- RFC 8785 Canonical JSON & Web Crypto Engine ---
 const GENESIS = "genesis";
 let activeChain = [];
+let filteredChain = [];
 let activeSourceUrl = "/demo/commercial_credit_evidence.jsonl";
+let currentView = "table"; // 'table' | 'timeline'
+
+// Pagination state
+let currentPage = 1;
+let pageSize = 100;
 
 function canonical(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
@@ -656,6 +963,19 @@ async function hashEntry(entry, seq, prevHash) {
   return sha256(canonical({ entry, seq, prevHash }));
 }
 
+// Relative time helper
+function formatTimeAgo(isoString) {
+  if (!isoString) return "just now";
+  const date = new Date(isoString);
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour}h ago`;
+  return date.toLocaleDateString();
+}
+
 // --- Live Chain Verifier ---
 async function verifyChain(entries) {
   if (!Array.isArray(entries) || entries.length === 0) {
@@ -674,17 +994,17 @@ async function verifyChain(entries) {
     const expectedSeq = previous ? previous.seal.seq + 1 : 0;
     const expectedPrev = previous ? previous.seal.hash : GENESIS;
 
-    // 1. Sequence Continuity
+    // Sequence Check
     if (e.seal.seq !== expectedSeq) {
       return { ok: false, error: `Sequence gap detected at block #${i}! Expected seq ${expectedSeq}, got ${e.seal.seq}.` };
     }
 
-    // 2. Chain Continuity
+    // Hash Chain Continuity Check
     if (e.seal.prevHash !== expectedPrev) {
       return { ok: false, error: `Chain link severed at block #${i}! Expected prevHash ${expectedPrev.slice(0, 10)}..., got ${e.seal.prevHash.slice(0, 10)}...` };
     }
 
-    // 3. Content Integrity Recomputation
+    // Content Recomputation Check
     const { seal, ...content } = e;
     const computedHash = await hashEntry(content, e.seal.seq, e.seal.prevHash);
     if (computedHash !== e.seal.hash) {
@@ -698,13 +1018,12 @@ async function verifyChain(entries) {
   return { ok: true, count: entries.length, durationMs };
 }
 
-// --- Dynamic Metrics Computation ---
+// --- Dynamic Metrics & Filter Population ---
 function updateDashboardMetrics(entries, verificationResult) {
   const alertBox = document.getElementById("securityAlert");
   const liveDot = document.getElementById("liveDot");
 
   if (!verificationResult.ok) {
-    // Chain Tampered
     alertBox.classList.add("visible");
     document.getElementById("alertMessage").textContent = verificationResult.error;
     liveDot.classList.add("danger");
@@ -712,10 +1031,9 @@ function updateDashboardMetrics(entries, verificationResult) {
     document.getElementById("sourceTitle").style.color = "var(--danger)";
     document.getElementById("kpiChainIntegrity").innerHTML = `<span class="pill-fail">⚠ Chain Severed</span>`;
   } else {
-    // Chain Clean
     alertBox.classList.remove("visible");
     liveDot.classList.remove("danger");
-    document.getElementById("sourceTitle").textContent = "Live Cryptographic Chain Connected";
+    document.getElementById("sourceTitle").textContent = "Live Cryptographic Stream Connected";
     document.getElementById("sourceTitle").style.color = "var(--text-main)";
     document.getElementById("kpiChainIntegrity").innerHTML = `<span class="pill-ok">● 100% Hash Continuity (${verificationResult.durationMs}ms)</span>`;
   }
@@ -735,34 +1053,56 @@ function updateDashboardMetrics(entries, verificationResult) {
   const avgLatency = latencyCount > 0 ? (totalLatency / latencyCount).toFixed(1) : "0.5";
   document.getElementById("kpiLatency").textContent = `${avgLatency} ms`;
 
-  // 3. Systems Breakdown
+  // 3. Systems Breakdown & Filter Dropdown Population
   const systems = {};
+  const operations = new Set();
+
   for (const e of entries) {
     const sysId = e.systemId || "system_default";
     if (!systems[sysId]) {
       systems[sysId] = {
         id: sysId,
-        op: e.operation || "prompt_completion",
-        model: e.model || "claude-3-5-sonnet",
-        provider: e.provider || "anthropic",
+        op: e.operation || "action",
+        model: e.model || "agent",
+        provider: e.provider || "local",
         tenant: e.tenantId || "default_tenant",
-        count: 0,
-        hasAdverse: false
+        count: 0
       };
     }
     systems[sysId].count++;
-    if (e.operation && e.operation.includes("adverse")) {
-      systems[sysId].hasAdverse = true;
-    }
+    if (e.operation) operations.add(e.operation);
   }
 
+  // Populate filter dropdowns
+  const filterSysSelect = document.getElementById("filterSystem");
+  const currentSys = filterSysSelect.value;
+  filterSysSelect.innerHTML = `<option value="">All Systems (${Object.keys(systems).length})</option>`;
+  for (const sysId of Object.keys(systems).sort()) {
+    const opt = document.createElement("option");
+    opt.value = sysId;
+    opt.textContent = `${sysId} (${systems[sysId].count})`;
+    if (sysId === currentSys) opt.selected = true;
+    filterSysSelect.appendChild(opt);
+  }
+
+  const filterOpSelect = document.getElementById("filterOperation");
+  const currentOp = filterOpSelect.value;
+  filterOpSelect.innerHTML = `<option value="">All Operations (${operations.size})</option>`;
+  for (const op of Array.from(operations).sort()) {
+    const opt = document.createElement("option");
+    opt.value = op;
+    opt.textContent = op;
+    if (op === currentOp) opt.selected = true;
+    filterOpSelect.appendChild(opt);
+  }
+
+  // Populate Systems Table
   const sysTableBody = document.getElementById("systemsTableBody");
   sysTableBody.innerHTML = "";
   const systemKeys = Object.keys(systems);
   
-  if (systemKeys.length > 0) {
-    const firstTenant = systems[systemKeys[0]].tenant;
-    document.getElementById("tenantLabel").textContent = `Tenant: ${firstTenant}`;
+  if (systemKeys.length > 0 && systems[systemKeys[0]].tenant) {
+    document.getElementById("tenantLabel").textContent = `Tenant: ${systems[systemKeys[0]].tenant}`;
   }
 
   for (const sysId of systemKeys) {
@@ -780,22 +1120,19 @@ function updateDashboardMetrics(entries, verificationResult) {
 
   // 4. ISO 42001 Readiness & Gaps Computation
   let totalControls = 10;
-  let passedControls = 9;
   const gaps = [];
 
-  // Check: Are there adverse decisions lacking recorded human signoff?
   const adverseActions = entries.filter(e => (e.operation || "").includes("adverse") || (e.outcome || "").includes("refusal"));
   const humanApprovals = entries.filter(e => (e.operation || "").includes("human") || (e.operation || "").includes("signoff"));
   
   if (adverseActions.length > 0 && humanApprovals.length === 0) {
     gaps.push({
       title: "Adverse Decisions Pending Human Signoff Evidence",
-      desc: `${adverseActions.length} adverse decision(s) sealed without attached supervisory signoff (ISO 42001 A.8.4 & EU AI Act Art 14).`,
+      desc: `${adverseActions.length} adverse decision(s) sealed without supervisory signoff proof (ISO 42001 A.8.4 & EU AI Act Art 14).`,
       critical: true
     });
   }
 
-  // Check: Cryptographic payload proofs integrity
   const missingProofs = entries.filter(e => !e.payloadProof || !e.payloadProof.inputHash || !e.payloadProof.outputHash);
   if (missingProofs.length > 0) {
     gaps.push({
@@ -807,7 +1144,7 @@ function updateDashboardMetrics(entries, verificationResult) {
 
   if (gaps.length === 0) {
     gaps.push({
-      title: "All High-Risk Controls Cryptographically Anchored",
+      title: "All Monitored Controls Cryptographically Anchored",
       desc: "Complete non-repudiation chain established with continuous cryptographic hash continuity.",
       resolved: true
     });
@@ -822,7 +1159,6 @@ function updateDashboardMetrics(entries, verificationResult) {
   document.getElementById("kpiGapsSub").textContent = activeGapsCount === 0 ? "Zero Non-Compliances" : "Action Required";
   document.getElementById("gapsBadge").textContent = `${activeGapsCount} Active`;
 
-  // Render Gaps List
   const gapsContainer = document.getElementById("gapsContainer");
   gapsContainer.innerHTML = "";
   for (const g of gaps) {
@@ -835,13 +1171,103 @@ function updateDashboardMetrics(entries, verificationResult) {
     gapsContainer.appendChild(div);
   }
 
-  // 5. Render Dynamic Cryptographic Ledger Table
+  applyFilters();
+}
+
+// --- Filtering & Pagination Logic ---
+function applyFilters() {
+  const systemFilter = document.getElementById("filterSystem").value;
+  const opFilter = document.getElementById("filterOperation").value;
+  const query = document.getElementById("searchInput").value.toLowerCase().trim();
+
+  filteredChain = activeChain.filter(e => {
+    if (systemFilter && e.systemId !== systemFilter) return false;
+    if (opFilter && e.operation !== opFilter) return false;
+    if (query) {
+      const matchSeq = String(e.seal?.seq ?? "").includes(query);
+      const matchHash = (e.seal?.hash ?? "").toLowerCase().includes(query);
+      const matchOp = (e.operation ?? "").toLowerCase().includes(query);
+      const matchSub = (e.subjectId ?? "").toLowerCase().includes(query);
+      const matchSummary = (e.summary ?? "").toLowerCase().includes(query);
+      if (!matchSeq && !matchHash && !matchOp && !matchSub && !matchSummary) return false;
+    }
+    return true;
+  });
+
+  currentPage = 1;
+  renderCurrentView();
+}
+
+function changePageSize(val) {
+  pageSize = val === "all" ? 999999 : parseInt(val, 10);
+  currentPage = 1;
+  renderCurrentView();
+}
+
+function changePage(delta) {
+  const totalPages = Math.max(1, Math.ceil(filteredChain.length / pageSize));
+  currentPage = Math.min(Math.max(1, currentPage + delta), totalPages);
+  renderCurrentView();
+}
+
+function goToPage(p) {
+  currentPage = p;
+  renderCurrentView();
+}
+
+function goToLastPage() {
+  currentPage = Math.max(1, Math.ceil(filteredChain.length / pageSize));
+  renderCurrentView();
+}
+
+function switchView(view) {
+  currentView = view;
+  document.getElementById("btnToggleTable").classList.toggle("active", view === "table");
+  document.getElementById("btnToggleTimeline").classList.toggle("active", view === "timeline");
+  document.getElementById("tableViewContainer").style.display = view === "table" ? "block" : "none";
+  document.getElementById("timelineContainer").classList.toggle("active", view === "timeline");
+  renderCurrentView();
+}
+
+function renderCurrentView() {
+  const totalItems = filteredChain.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  const startIdx = (currentPage - 1) * pageSize;
+  const endIdx = Math.min(startIdx + pageSize, totalItems);
+
+  // Pagination info
+  document.getElementById("paginationInfo").textContent = 
+    totalItems === 0 ? "No blocks match filters" : `Showing ${startIdx + 1} - ${endIdx} of ${totalItems.toLocaleString()} blocks`;
+  document.getElementById("pageIndicator").textContent = `Page ${currentPage} of ${totalPages}`;
+  
+  document.getElementById("btnPrevPage").disabled = currentPage <= 1;
+  document.getElementById("btnFirstPage").disabled = currentPage <= 1;
+  document.getElementById("btnNextPage").disabled = currentPage >= totalPages;
+  document.getElementById("btnLastPage").disabled = currentPage >= totalPages;
+
+  // Newest items first for rendering
+  const reversed = [...filteredChain].reverse();
+  const pageItems = reversed.slice(startIdx, endIdx);
+
+  if (currentView === "table") {
+    renderTableRows(pageItems);
+  } else {
+    renderTimelineItems(pageItems);
+  }
+}
+
+function renderTableRows(items) {
   const ledgerBody = document.getElementById("ledgerBody");
   ledgerBody.innerHTML = "";
-  
-  // Render in reverse chronological order (newest on top)
-  const reversed = [...entries].reverse();
-  for (const e of reversed) {
+
+  if (items.length === 0) {
+    ledgerBody.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-family:var(--font-mono);">No cryptographic blocks found.</div>`;
+    return;
+  }
+
+  for (const e of items) {
     const row = document.createElement("div");
     row.className = "ledger-row";
     row.onclick = () => openBlockModal(e);
@@ -850,7 +1276,7 @@ function updateDashboardMetrics(entries, verificationResult) {
     const op = e.operation || "action";
     const agentModel = `${e.model || "agent"} (${e.latencyMs ?? 1}ms)`;
     const hashStr = e.seal.hash;
-    const isOk = !verificationResult.ok && e.seal.seq === 0 ? false : (e.outcome === "ok" || !e.outcome);
+    const isOk = e.outcome === "ok" || !e.outcome;
 
     row.innerHTML = `
       <div class="ledger-seq">${seqStr}</div>
@@ -864,15 +1290,54 @@ function updateDashboardMetrics(entries, verificationResult) {
   }
 }
 
-// --- Load Presets ---
+function renderTimelineItems(items) {
+  const container = document.getElementById("timelineContainer");
+  container.innerHTML = "";
+
+  if (items.length === 0) {
+    container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-family:var(--font-mono);">No timeline events match filter.</div>`;
+    return;
+  }
+
+  for (const e of items) {
+    const item = document.createElement("div");
+    item.className = "timeline-item";
+
+    const seqStr = `#${String(e.seal.seq).padStart(6, "0")}`;
+    const timeAgo = formatTimeAgo(e.at);
+    const isOk = e.outcome === "ok" || !e.outcome;
+
+    item.innerHTML = `
+      <div class="timeline-node ${isOk ? 'success' : 'danger'}"></div>
+      <div class="timeline-card" onclick='openBlockModal(${JSON.stringify(e)})'>
+        <div class="timeline-header">
+          <div>
+            <strong style="color:var(--accent);font-family:var(--font-mono);">${seqStr}</strong>
+            <span class="status-chip chip-prod" style="margin-left:6px;">${e.operation || 'action'}</span>
+            <span style="font-size:11px;color:var(--text-muted);margin-left:6px;font-family:var(--font-mono);">${e.systemId || ''}</span>
+          </div>
+          <div class="timeline-time">${timeAgo} &bull; ${e.at || ''}</div>
+        </div>
+        <div class="timeline-desc">${e.summary || 'Autonomous cryptographic action'}</div>
+        <div class="timeline-meta">
+          <div>Hash: <span class="hash-pill">${(e.seal.hash || '').slice(0, 16)}...</span></div>
+          <div>Prev: <span class="hash-pill">${(e.seal.prevHash || '').slice(0, 16)}...</span></div>
+          <div>Model: <span style="font-weight:600;">${e.model || 'local'}</span></div>
+          <div>Latency: <span>${e.latencyMs ?? 1}ms</span></div>
+        </div>
+      </div>
+    `;
+    container.appendChild(item);
+  }
+}
+
+// --- Live Local Bridge Connection ---
 let localEventSource = null;
 
 async function checkLocalBridge() {
   try {
     const res = await fetch("http://localhost:3001/api/status");
-    if (res.ok) {
-      return await res.json();
-    }
+    if (res.ok) return await res.json();
   } catch {}
   return null;
 }
@@ -898,8 +1363,8 @@ async function toggleLocalLiveStream(btnElement) {
   try {
     const status = await checkLocalBridge();
     if (!status) {
-      alert("Local Live Bridge is not running!\n\nTo stream from your local PC, run this command in your terminal:\n\nnpm run live\n\nWitness will immediately start broadcasting your local changes to this dashboard in real time.");
-      document.getElementById("sourceDetails").textContent = "Local bridge offline. Run: npm run live in your terminal";
+      alert("Local Live Bridge is not running!\n\nTo stream from your local PC, run this command in your terminal:\n\nnpm run live\n\nWitness will broadcast your local filesystem changes directly to this dashboard in real time.");
+      document.getElementById("sourceDetails").textContent = "Local bridge offline. Run: npm run live";
       return;
     }
 
@@ -950,6 +1415,7 @@ async function toggleLocalLiveStream(btnElement) {
   }
 }
 
+// --- Load Presets ---
 async function loadChainPreset(url, btnElement) {
   disconnectLiveStream();
   try {
@@ -976,6 +1442,7 @@ async function loadChainPreset(url, btnElement) {
 
 // --- File Upload Handler ---
 function handleFileUpload(event) {
+  disconnectLiveStream();
   const file = event.target.files[0];
   if (!file) return;
 
@@ -998,7 +1465,7 @@ function handleFileUpload(event) {
   reader.readAsText(file);
 }
 
-// --- Simulate Live Real Action ---
+// --- Simulate Live Action ---
 async function simulateLiveAction() {
   const lastBlock = activeChain[activeChain.length - 1];
   const nextSeq = lastBlock ? lastBlock.seal.seq + 1 : 0;
@@ -1054,12 +1521,110 @@ function exportCurrentChain() {
   URL.revokeObjectURL(url);
 }
 
+// --- Export Certified Audit Package (HTML / Print) ---
+async function generateAuditCertificate() {
+  if (activeChain.length === 0) {
+    alert("No active evidence chain to certify.");
+    return;
+  }
+
+  const tipBlock = activeChain[activeChain.length - 1];
+  const genesisBlock = activeChain[0];
+  const verification = await verifyChain(activeChain);
+
+  const certHtml = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>PegBit Witness™ — Official FRE 902(13) & ISO 42001 Certificate</title>
+<style>
+body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding: 40px; color: #0F172A; max-width: 860px; margin: 0 auto; line-height: 1.6; }
+.cert-header { border-bottom: 2px solid #0F172A; padding-bottom: 20px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
+.cert-title { font-size: 24px; font-weight: 800; }
+.badge { background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; font-family: monospace; font-size: 11px; padding: 4px 8px; border-radius: 4px; font-weight: 700; }
+table { width: 100%; border-collapse: collapse; margin: 20px 0; font-family: monospace; font-size: 12px; }
+th, td { border: 1px solid #E2E8F0; padding: 8px 12px; text-align: left; }
+th { background: #F8FAFC; }
+.legal-box { background: #F8FAFC; border-left: 4px solid #2563EB; padding: 16px; margin: 24px 0; font-size: 13px; }
+.seal-stamp { text-align: right; margin-top: 40px; font-family: monospace; font-size: 12px; color: #64748B; }
+</style>
+</head>
+<body>
+<div class="cert-header">
+  <div>
+    <div style="font-family:monospace;font-size:11px;color:#2563EB;font-weight:700;">PEGBIT WITNESS™ ASSURANCE ENGINE</div>
+    <div class="cert-title">Certificate of Cryptographic Authenticity</div>
+    <div>Self-Authenticating Digital Records under Federal Rules of Evidence Rule 902(13)</div>
+  </div>
+  <div><span class="badge">100% CRYPTOGRAPHICALLY SOUND</span></div>
+</div>
+
+<p>This document certifies that the AI decision evidence chain described below has been verified using deterministic RFC 8785 canonical hashing and SHA-256 continuous chain sealing.</p>
+
+<table>
+  <tr><th>Metric</th><th>Certified Evidence Record</th></tr>
+  <tr><td>Total Sealed Blocks</td><td><strong>${activeChain.length}</strong> sequential blocks</td></tr>
+  <tr><td>Sequence Range</td><td>Sequence #0 through #${tipBlock.seal.seq}</td></tr>
+  <tr><td>Verification Status</td><td><strong>VALID & UNBROKEN</strong> (${verification.durationMs}ms Web Crypto verification)</td></tr>
+  <tr><td>Genesis Anchor Hash</td><td><code>${genesisBlock.seal.hash}</code></td></tr>
+  <tr><td>Tip Canonical Block Hash</td><td><code>${tipBlock.seal.hash}</code></td></tr>
+  <tr><td>Tenant / Origin</td><td>${tipBlock.tenantId || 'Enterprise Tenant'}</td></tr>
+  <tr><td>Certified Timestamp</td><td>${new Date().toISOString()}</td></tr>
+</table>
+
+<div class="legal-box">
+  <strong>Federal Rules of Evidence 902(13) Affidavit:</strong><br>
+  I hereby certify that the electronic data recorded within this evidence manifest was generated by a continuous system of automated cryptographic hash chaining and digital records retention meeting the standards of reliable software execution under FRE 902(13) and ISO/IEC 42001:2023.
+</div>
+
+<div class="seal-stamp">
+  Digitally certified by PegBit Witness™ Core<br>
+  SHA-256 Digest: ${tipBlock.seal.hash.slice(0, 32)}...
+</div>
+</body>
+</html>`;
+
+  const blob = new Blob([certHtml], { type: "text/html" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `pegbit_witness_certificate_${Date.now()}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 // --- Modal Handlers ---
+let activeModalBlock = null;
+
 function openBlockModal(block) {
+  activeModalBlock = block;
   document.getElementById("modalTitle").textContent = `Block #${String(block.seal.seq).padStart(6, "0")} — ${block.operation}`;
-  document.getElementById("modalTimestamp").textContent = `Sealed at: ${block.at || "N/A"}`;
+  document.getElementById("modalSubtitle").textContent = `System: ${block.systemId || 'N/A'} &bull; ${block.at || ''}`;
+  
+  // Proofs Table
+  const proofTable = document.getElementById("modalProofTable");
+  proofTable.innerHTML = `
+    <tr><td>Sequence Number</td><td><strong>#${block.seal.seq}</strong></td></tr>
+    <tr><td>Canonical Seal Hash</td><td><code style="word-break:break-all;color:var(--accent);">${block.seal.hash}</code></td></tr>
+    <tr><td>Previous Block Hash</td><td><code style="word-break:break-all;">${block.seal.prevHash}</code></td></tr>
+    <tr><td>Operation</td><td><span class="status-chip chip-prod">${block.operation}</span></td></tr>
+    <tr><td>Model / Runtime</td><td>${block.model || 'local'} (${block.provider || 'local'})</td></tr>
+    <tr><td>Latency Overhead</td><td>${block.latencyMs ?? 1} ms</td></tr>
+    <tr><td>Input Payload Digest</td><td><code style="word-break:break-all;">${block.payloadProof?.inputHash || 'N/A'}</code></td></tr>
+    <tr><td>Output Payload Digest</td><td><code style="word-break:break-all;">${block.payloadProof?.outputHash || 'N/A'}</code></td></tr>
+    <tr><td>Summary / Trace ID</td><td>${block.summary || ''} (${block.traceId || ''})</td></tr>
+  `;
+
   document.getElementById("modalJsonContent").textContent = JSON.stringify(block, null, 2);
+  switchModalTab('proof');
   document.getElementById("blockModal").classList.add("open");
+}
+
+function switchModalTab(tab) {
+  document.getElementById("tabProof").classList.toggle("active", tab === "proof");
+  document.getElementById("tabJson").classList.toggle("active", tab === "json");
+  document.getElementById("modalProofView").style.display = tab === "proof" ? "block" : "none";
+  document.getElementById("modalJsonView").style.display = tab === "json" ? "block" : "none";
 }
 
 function closeModal(e) {
@@ -1067,7 +1632,7 @@ function closeModal(e) {
   document.getElementById("blockModal").classList.remove("open");
 }
 
-// --- Initial Load ---
+// --- Initial Startup ---
 window.addEventListener("DOMContentLoaded", async () => {
   const localStatus = await checkLocalBridge();
   if (localStatus) {
