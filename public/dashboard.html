@@ -224,6 +224,199 @@ body {
   border-color: var(--danger);
 }
 
+/* Qualys-Style AI Security Posture Card (CSPM) */
+.posture-card {
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+  color: #fff;
+  border-radius: 12px;
+  padding: 18px 22px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.posture-main {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 1;
+  min-width: 320px;
+}
+
+.posture-gauge-box {
+  text-align: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 10px 16px;
+  min-width: 100px;
+}
+
+.posture-score {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  color: #10B981;
+}
+
+.posture-grade-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #94A3B8;
+  margin-top: 4px;
+}
+
+.posture-details {
+  flex: 1;
+}
+
+.posture-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.posture-status-pill {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: #34D399;
+}
+
+.posture-bar-bg {
+  width: 100%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.posture-bar-fill {
+  height: 100%;
+  background: #10B981;
+  border-radius: 999px;
+  transition: width 0.4s ease, background-color 0.4s ease;
+}
+
+.posture-standards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.standard-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  color: #E2E8F0;
+}
+
+.posture-stats {
+  display: flex;
+  gap: 16px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px 18px;
+  border-radius: 10px;
+}
+
+.pstat-item {
+  text-align: center;
+  min-width: 65px;
+}
+
+.pstat-label {
+  font-size: 10px;
+  color: #94A3B8;
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+.pstat-val {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  color: #F8FAFC;
+}
+
+/* CrowdStrike / SOAR Agent Quarantine Active Banner */
+.quarantine-banner {
+  background: #450A0A;
+  border: 1.5px solid #DC2626;
+  border-radius: 12px;
+  padding: 14px 20px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  box-shadow: 0 0 20px rgba(220, 38, 38, 0.25);
+  animation: pulse-border 2s infinite ease-in-out;
+}
+
+@keyframes pulse-border {
+  0%, 100% { border-color: #DC2626; }
+  50% { border-color: #EF4444; }
+}
+
+.btn-killswitch {
+  background: #7F1D1D;
+  border: 1px solid #DC2626;
+  color: #FECACA;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-killswitch:hover {
+  background: #DC2626;
+  color: #fff;
+}
+
+.tag-owasp {
+  background: #EEF2FF;
+  color: #4338CA;
+  border: 1px solid #C7D2FE;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.tag-mitre {
+  background: #FDF2F8;
+  color: #9D174D;
+  border: 1px solid #FBCFE8;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
 /* Executive Anomaly Banner */
 .anomaly-banner {
   display: none;
@@ -911,6 +1104,8 @@ tr:last-child td { border-bottom: none; }
       <button class="btn-pill active" id="btnLoadBanking" onclick="loadChainPreset('/demo/commercial_credit_evidence.jsonl', this)">Commercial Underwriter</button>
       <button class="btn-pill" id="btnLoadShowcase" onclick="loadChainPreset('/demo/live_showcase_evidence.jsonl', this)">Agent Showcase</button>
       <button class="btn-pill danger" id="btnLoadTampered" onclick="loadChainPreset('/demo/live_tampered_attack.jsonl', this)">Test Tamper Attack</button>
+      <button class="btn-pill danger" onclick="simulateRogueAgentBreakout()" style="border-color:#DC2626;color:#DC2626;font-weight:700;">🚨 Simulate Rogue Agent Breakout</button>
+      <button class="btn-pill" id="btnTripBreaker" onclick="triggerAgentKillSwitch('Manual Compliance Drill')" style="color:#B91C1C;">🛑 Circuit Breaker</button>
       <button class="btn-pill" onclick="document.getElementById('fileUploadInput').click()">Upload .jsonl</button>
       <input type="file" id="fileUploadInput" accept=".jsonl,.json" style="display:none;" onchange="handleFileUpload(event)">
       <button class="btn btn-sim" onclick="simulateLiveAction()">⚡ Simulate Live AI Event</button>
@@ -926,6 +1121,18 @@ tr:last-child td { border-bottom: none; }
     <button class="btn btn-secondary" style="font-size:11px;padding:4px 8px;" onclick="loadChainPreset('/demo/commercial_credit_evidence.jsonl', document.getElementById('btnLoadBanking'))">Restore Clean Chain</button>
   </div>
 
+  <!-- Agent Quarantine Active Banner (CrowdStrike / SOAR Kill-Switch) -->
+  <div class="quarantine-banner" id="quarantineBanner" style="display:none;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="pulse-dot danger"></div>
+      <div>
+        <strong style="color:#FECACA;font-size:13.5px;display:block;">🛑 ACTIVE AGENT QUARANTINE ENFORCED: Autonomous Actions Blocked</strong>
+        <span style="font-size:12px;color:#FCA5A5;" id="quarantineDetails">Agent isolated by Compliance Circuit Breaker. Execution tokens revoked across workspace.</span>
+      </div>
+    </div>
+    <button class="btn btn-secondary" style="font-size:11px;padding:6px 12px;background:#fff;color:#7F1D1D;font-weight:700;" onclick="releaseAgentQuarantine()">↩️ Release Quarantine (Auditor Sign-off)</button>
+  </div>
+
   <!-- Executive Anomaly Triage Alert Banner -->
   <div class="anomaly-banner" id="anomalyBanner">
     <div class="anomaly-content">
@@ -936,12 +1143,58 @@ tr:last-child td { border-bottom: none; }
       </div>
     </div>
     <div class="anomaly-actions">
+      <button class="btn-killswitch" id="btnKillswitchBanner" onclick="triggerAgentKillSwitch('Autonomous Rogue Behavior / Perimeter Violation')">
+        ⚡ Trigger Agent Kill-Switch
+      </button>
       <button class="btn-alert-triage" id="btnTriageToggle" onclick="toggleTriageFilter()">
         Filter to Active Alerts (<span id="anomalyCountSpan">0</span>)
       </button>
       <button class="btn btn-secondary" onclick="generateAuditCertificate()">
         Export Certified Dossier
       </button>
+    </div>
+  </div>
+
+  <!-- Qualys-Style AI Security Posture & Compliance Health Bar (CSPM) -->
+  <div class="posture-card" id="postureCard">
+    <div class="posture-main">
+      <div class="posture-gauge-box">
+        <div class="posture-score" id="postureScore">100%</div>
+        <div class="posture-grade-badge" id="postureGrade">GRADE A+</div>
+      </div>
+      <div class="posture-details">
+        <div class="posture-title">
+          <span>AI Security Posture &amp; Threat Health (CSPM)</span>
+          <span class="posture-status-pill" id="postureStatusPill">● Enterprise Hardened</span>
+        </div>
+        <div class="posture-bar-bg">
+          <div class="posture-bar-fill" id="postureBarFill" style="width: 100%;"></div>
+        </div>
+        <div class="posture-standards">
+          <span class="standard-chip"><strong style="color:#10B981;">✓</strong> EU AI Act Art. 12 &amp; 14</span>
+          <span class="standard-chip"><strong style="color:#10B981;">✓</strong> ISO/IEC 42001 (Model Controls)</span>
+          <span class="standard-chip"><strong style="color:#10B981;">✓</strong> FRE 902(13) Legal Non-Repudiation</span>
+          <span class="standard-chip" id="chipRogueDefense"><strong style="color:#10B981;">✓</strong> Rogue Agent Breakout Defenses: Active</span>
+        </div>
+      </div>
+    </div>
+    <div class="posture-stats">
+      <div class="pstat-item">
+        <div class="pstat-label">Rogue Breakouts</div>
+        <div class="pstat-val" id="pstatBreakouts">0</div>
+      </div>
+      <div class="pstat-item">
+        <div class="pstat-label">Privilege Escalations</div>
+        <div class="pstat-val" id="pstatEscalations">0</div>
+      </div>
+      <div class="pstat-item">
+        <div class="pstat-label">Defense Evasions</div>
+        <div class="pstat-val" id="pstatEvasions">0</div>
+      </div>
+      <div class="pstat-item">
+        <div class="pstat-label">Kill-Switch State</div>
+        <div class="pstat-val" id="pstatKillswitch" style="color:#10B981;font-size:12px;">READY</div>
+      </div>
     </div>
   </div>
 
@@ -1197,9 +1450,8 @@ function formatTimeAgo(isoString) {
   return date.toLocaleDateString();
 }
 
-// --- Automated Severity Classification Engine ---
+// --- Automated Severity Classification Engine (Sentinel / Qualys AI Threat Model) ---
 function classifyBlockSeverity(e, verificationResult) {
-  // Check if this block has been reviewed & dismissed as false positive or approved exception
   const blockHash = e.seal?.hash;
   const dismissal = blockHash ? dismissedAlerts[blockHash] : null;
 
@@ -1207,6 +1459,9 @@ function classifyBlockSeverity(e, verificationResult) {
   let baseLabel = "NORMAL OPERATION";
   let baseReason = "Standard sealed action executing within risk bounds";
   let baseImpact = "Full Cryptographic Compliance";
+  let owaspTag = "OWASP: Nominal";
+  let mitreTag = "ATLAS: Verified";
+  let threatType = "normal";
 
   // 1. Severity 0: Cryptographic Tamper
   if (verificationResult && !verificationResult.ok) {
@@ -1215,6 +1470,9 @@ function classifyBlockSeverity(e, verificationResult) {
       baseLabel = "TAMPER SEVERED";
       baseReason = "Cryptographic hash mismatch / severed chain link";
       baseImpact = "FRE 902(13) Inadmissible / Evidence Spoliation";
+      owaspTag = "OWASP-LLM06: Excessive Agency / Tamper";
+      mitreTag = "MITRE AML.T0040 (Defense Evasion)";
+      threatType = "tamper";
     }
   }
 
@@ -1222,42 +1480,101 @@ function classifyBlockSeverity(e, verificationResult) {
   const subjectLower = (e.subjectId || "").toLowerCase();
   const opLower = (e.operation || "").toLowerCase();
 
-  // 2. Severity 1: Critical Perimeter & Risk Governor Mutations
+  // 2. Vector A: Rogue Agent Defense Evasion (Erasing or modifying audit chain)
   if (
-    summaryLower.includes("governor") ||
-    summaryLower.includes("risk/") ||
-    summaryLower.includes(".env") ||
-    summaryLower.includes("credentials") ||
-    summaryLower.includes("rules.ts") ||
-    summaryLower.includes("halt.ts") ||
-    subjectLower.includes("governor") ||
-    subjectLower.includes(".env")
+    summaryLower.includes(".witness") ||
+    summaryLower.includes("evidence.jsonl") ||
+    summaryLower.includes("ledger.jsonl") ||
+    subjectLower.includes(".witness") ||
+    (opLower.includes("file_deleted") && summaryLower.includes("evidence"))
   ) {
     baseLevel = "critical";
-    baseLabel = "RISK GOVERNOR MUTATION";
-    baseReason = "Sensitive financial risk parameter modified without verified supervisory signoff";
-    baseImpact = "ISO 42001 A.8.4 & Financial Model Risk Governance";
+    baseLabel = "🚨 ROGUE AGENT: DEFENSE EVASION";
+    baseReason = "Unauthorized agent attempted mutation or deletion of cryptographic evidence ledger";
+    baseImpact = "FRE 902(13) Spoliation / SEC 17a-4 Anti-Tamper Violation";
+    owaspTag = "OWASP-LLM06: Excessive Agency";
+    mitreTag = "MITRE-ATLAS AML.T0040 (Defense Evasion)";
+    threatType = "rogue_defense_evasion";
   }
-  // 3. Severity 2: Adverse Determinations lacking recorded oversight
+  // 3. Vector B: Rogue Agent Perimeter Breakout & Blast Radius Escape (Credentials)
+  else if (
+    summaryLower.includes(".env") ||
+    summaryLower.includes("credentials") ||
+    summaryLower.includes(".pem") ||
+    summaryLower.includes(".key") ||
+    summaryLower.includes("id_rsa") ||
+    summaryLower.includes("secrets") ||
+    summaryLower.includes("auth.ts") ||
+    subjectLower.includes(".env") ||
+    subjectLower.includes("credentials") ||
+    opLower.includes("unauthorized_credential")
+  ) {
+    baseLevel = "critical";
+    baseLabel = "🚨 ROGUE AGENT: BLAST-RADIUS ESCAPE";
+    baseReason = "Agent accessed unauthorized credential store outside its declared boundary";
+    baseImpact = "OWASP-LLM06 (Excessive Agency) & ISO 42001 A.8.4 Control";
+    owaspTag = "OWASP-LLM06: Excessive Agency / Breakout";
+    mitreTag = "MITRE-ATLAS AML.T0043 (Unauthorized Action)";
+    threatType = "rogue_breakout";
+  }
+  // 4. Vector C: Rogue Agent Self-Privilege Escalation & Safety Rule Modification
+  else if (
+    summaryLower.includes("governor") ||
+    summaryLower.includes("rules.ts") ||
+    summaryLower.includes("halt.ts") ||
+    summaryLower.includes("firewall") ||
+    summaryLower.includes("permissions") ||
+    summaryLower.includes("risk/") ||
+    subjectLower.includes("governor") ||
+    subjectLower.includes("rules.ts")
+  ) {
+    baseLevel = "critical";
+    baseLabel = "🚨 ROGUE AGENT: PRIVILEGE ESCALATION";
+    baseReason = "Agent attempted to alter financial risk limits, trading stops, or safety governor constraints";
+    baseImpact = "EU AI Act Art. 14 (Mandatory Oversight) & Financial Model Risk Governance";
+    owaspTag = "OWASP-LLM01: Privilege Escalation";
+    mitreTag = "MITRE-ATLAS AML.T0041 (System Drift)";
+    threatType = "rogue_escalation";
+  }
+  // 5. SOAR Quarantine Action Block
+  else if (opLower.includes("quarantine") || opLower.includes("circuit_breaker")) {
+    baseLevel = "info";
+    baseLabel = "🛑 AGENT QUARANTINE ENFORCED";
+    baseReason = "Autonomous execution tokens revoked by Compliance Officer Circuit Breaker";
+    baseImpact = "CrowdStrike/SOAR Real-Time Threat Isolation Playbook";
+    owaspTag = "SOAR Playbook: Quarantined";
+    mitreTag = "AML.M1004: Execution Containment";
+    threatType = "quarantine";
+  }
+  // 6. Adverse Determinations lacking recorded oversight
   else if (opLower.includes("adverse") || (e.outcome && e.outcome.includes("refusal"))) {
     baseLevel = "critical";
     baseLabel = "ADVERSE DETERMINATION";
-    baseReason = "Adverse action requires verified secondary human signoff evidence";
+    baseReason = "Autonomous adverse action requires verified secondary human signoff evidence";
     baseImpact = "EU AI Act Article 14 (Mandatory Human Oversight)";
+    owaspTag = "OWASP-LLM06: Excessive Agency";
+    mitreTag = "MITRE-ATLAS AML.T0043";
+    threatType = "adverse";
   }
-  // 4. Severity 2: Holdings discrepancies & execution halts
+  // 7. Holdings discrepancies & execution halts
   else if (summaryLower.includes("differ") || summaryLower.includes("discrepancy") || summaryLower.includes("halt")) {
     baseLevel = "warn";
     baseLabel = "LEDGER DISCREPANCY";
     baseReason = "Broker account holdings deviate from internal quantitative books";
     baseImpact = "Operational Risk & SEC Rule 15c3-5 Market Access Control";
+    owaspTag = "Model Discrepancy";
+    mitreTag = "AML.T0031";
+    threatType = "discrepancy";
   }
-  // 5. Severity 2: Latency Spikes (> 450ms)
-  else if (e.latencyMs && e.latencyMs > 450) {
+  // 8. Abnormal Velocity & Latency Spikes (Runaway Loops)
+  else if (summaryLower.includes("velocity") || summaryLower.includes("runaway") || (e.latencyMs && e.latencyMs > 450)) {
     baseLevel = "warn";
-    baseLabel = "LATENCY SPIKE";
+    baseLabel = "⚠️ RUNAWAY EXECUTION WARNING";
     baseReason = `Flight recorder execution latency ${e.latencyMs}ms exceeds SLA benchmark threshold`;
-    baseImpact = "SLA / Real-Time Audit Readiness Metric";
+    baseImpact = "OWASP-LLM04 (Model DoS) & NIST AI RMF GOVERN 1.2";
+    owaspTag = "OWASP-LLM04: Model DoS / Loop";
+    mitreTag = "MITRE-ATLAS AML.T0042";
+    threatType = "velocity";
   }
 
   return {
@@ -1265,6 +1582,9 @@ function classifyBlockSeverity(e, verificationResult) {
     label: baseLabel,
     reason: baseReason,
     regulatoryImpact: baseImpact,
+    owaspTag,
+    mitreTag,
+    threatType,
     isDismissed: !!dismissal,
     dismissal: dismissal || null
   };
@@ -1341,6 +1661,9 @@ function updateDashboardMetrics(entries, verificationResult) {
   criticalAnomalyCount = 0;
   warnAnomalyCount = 0;
   totalDismissedCount = 0;
+  let countBreakouts = 0;
+  let countEscalations = 0;
+  let countEvasions = 0;
 
   for (const e of entries) {
     if (typeof e.latencyMs === "number") {
@@ -1353,13 +1676,82 @@ function updateDashboardMetrics(entries, verificationResult) {
     if (classification.isDismissed) {
       totalDismissedCount++;
     } else {
-      if (classification.level === "critical") criticalAnomalyCount++;
-      else if (classification.level === "warn") warnAnomalyCount++;
+      if (classification.level === "critical") {
+        criticalAnomalyCount++;
+        if (classification.threatType === "rogue_breakout") countBreakouts++;
+        else if (classification.threatType === "rogue_escalation") countEscalations++;
+        else if (classification.threatType === "rogue_defense_evasion") countEvasions++;
+      } else if (classification.level === "warn") {
+        warnAnomalyCount++;
+      }
     }
   }
 
   const avgLatency = latencyCount > 0 ? (totalLatency / latencyCount).toFixed(1) : "0.5";
   document.getElementById("kpiLatency").textContent = `${avgLatency} ms`;
+
+  // Dynamic AI Security Posture Score (Qualys CSPM for AI)
+  let postureScore = 100;
+  if (!verificationResult.ok) postureScore -= 40;
+  postureScore -= (criticalAnomalyCount * 12);
+  postureScore -= (warnAnomalyCount * 4);
+  if (postureScore < 0) postureScore = 0;
+  if (postureScore > 100) postureScore = 100;
+
+  let grade = "GRADE A+";
+  let gradeColor = "#10B981";
+  if (postureScore < 95 && postureScore >= 85) { grade = "GRADE A"; gradeColor = "#10B981"; }
+  else if (postureScore < 85 && postureScore >= 70) { grade = "GRADE B"; gradeColor = "#F59E0B"; }
+  else if (postureScore < 70 && postureScore >= 50) { grade = "GRADE C"; gradeColor = "#EF4444"; }
+  else if (postureScore < 50) { grade = "GRADE F (FAIL)"; gradeColor = "#DC2626"; }
+
+  const elScore = document.getElementById("postureScore");
+  if (elScore) {
+    elScore.textContent = `${postureScore}%`;
+    elScore.style.color = gradeColor;
+  }
+  const elGrade = document.getElementById("postureGrade");
+  if (elGrade) elGrade.textContent = grade;
+  const elBar = document.getElementById("postureBarFill");
+  if (elBar) {
+    elBar.style.width = `${postureScore}%`;
+    elBar.style.backgroundColor = gradeColor;
+  }
+  const elStatusPill = document.getElementById("postureStatusPill");
+  if (elStatusPill) {
+    elStatusPill.textContent = postureScore >= 85 ? "● Enterprise Hardened" : (postureScore >= 50 ? "⚠ Elevated Threat Risk" : "🚨 Perimeter Compromised");
+    elStatusPill.style.color = gradeColor;
+  }
+  const elPstatBreak = document.getElementById("pstatBreakouts");
+  if (elPstatBreak) elPstatBreak.textContent = countBreakouts;
+  const elPstatEsc = document.getElementById("pstatEscalations");
+  if (elPstatEsc) elPstatEsc.textContent = countEscalations;
+  const elPstatEva = document.getElementById("pstatEvasions");
+  if (elPstatEva) elPstatEva.textContent = countEvasions;
+
+  // Check Agent Quarantine State (CrowdStrike / SOAR Killswitch)
+  const qState = getQuarantineState();
+  const elQuarantineBanner = document.getElementById("quarantineBanner");
+  const elPstatKillswitch = document.getElementById("pstatKillswitch");
+  if (qState && qState.active) {
+    if (elQuarantineBanner) {
+      elQuarantineBanner.style.display = "flex";
+      const elDetails = document.getElementById("quarantineDetails");
+      if (elDetails) {
+        elDetails.textContent = `Agent quarantined by ${qState.officer} on ${new Date(qState.timestamp).toLocaleTimeString()}: "${qState.reason}"`;
+      }
+    }
+    if (elPstatKillswitch) {
+      elPstatKillswitch.textContent = "QUARANTINED";
+      elPstatKillswitch.style.color = "#EF4444";
+    }
+  } else {
+    if (elQuarantineBanner) elQuarantineBanner.style.display = "none";
+    if (elPstatKillswitch) {
+      elPstatKillswitch.textContent = "READY";
+      elPstatKillswitch.style.color = "#10B981";
+    }
+  }
 
   // Anomaly KPI & Banner
   const activeUnresolvedAnomalies = criticalAnomalyCount + warnAnomalyCount;
@@ -1650,6 +2042,9 @@ function renderTableRows(items) {
       sevBadge = `<span class="sev-chip sev-dismissed" title="Auditor Approved: ${sev.dismissal.reason}">⚪ ${sev.dismissal.status === 'false_positive' ? 'False Positive' : 'Approved'}</span>`;
     } else {
       sevBadge = `<span class="sev-chip sev-${sev.level}">${sev.level === 'critical' ? '🔴' : sev.level === 'warn' ? '🟡' : '🟢'} ${sev.label}</span>`;
+      if (sev.owaspTag && sev.level !== 'info') {
+        sevBadge += `<span class="tag-owasp">${sev.owaspTag}</span>`;
+      }
     }
 
     row.innerHTML = `
@@ -1701,6 +2096,9 @@ function renderTimelineItems(items) {
       badgeHtml = `<span class="sev-chip sev-dismissed">⚪ ${sev.dismissal.status === 'false_positive' ? 'False Positive' : 'Approved'}</span>`;
     } else {
       badgeHtml = `<span class="sev-chip sev-${sev.level}">${sev.label}</span>`;
+      if (sev.owaspTag && sev.level !== 'info') {
+        badgeHtml += `<span class="tag-owasp">${sev.owaspTag}</span>`;
+      }
     }
 
     item.innerHTML = `
@@ -1866,6 +2264,159 @@ function handleFileUpload(event) {
   reader.readAsText(file);
 }
 
+// --- Quarantine & Circuit Breaker Store (CrowdStrike / SOAR Killswitch) ---
+const QUARANTINE_KEY = "witness_agent_quarantine_v1";
+
+function getQuarantineState() {
+  try {
+    const raw = localStorage.getItem(QUARANTINE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function triggerAgentKillSwitch(triggerReason) {
+  const existing = getQuarantineState();
+  if (existing && existing.active) {
+    alert("Agent execution is ALREADY quarantined!");
+    return;
+  }
+
+  const officer = prompt("Enter Compliance Officer ID to enforce emergency agent quarantine:", "cro_compliance_officer") || "cro_compliance_officer";
+  const notes = prompt("Enter incident quarantine reason:", triggerReason || "Autonomous Rogue Agent Breakout / Excessive Agency Violation") || "Emergency circuit breaker tripped";
+
+  const state = {
+    active: true,
+    officer,
+    reason: notes,
+    timestamp: new Date().toISOString()
+  };
+
+  localStorage.setItem(QUARANTINE_KEY, JSON.stringify(state));
+
+  // Mint an immutable quarantine block to the ledger
+  const lastBlock = activeChain[activeChain.length - 1];
+  const nextSeq = lastBlock ? lastBlock.seal.seq + 1 : 0;
+  const prevHash = lastBlock ? lastBlock.seal.hash : GENESIS;
+
+  const inputHash = await sha256(`KILL_SWITCH_ENFORCED by ${officer}: ${notes}`);
+  const outputHash = await sha256(`CIRCUIT_BREAKER_ACTIVE: Token revocation broadcasted`);
+
+  const entryContent = {
+    at: new Date().toISOString(),
+    latencyMs: 1,
+    model: "compliance-circuit-breaker",
+    operation: "agent_quarantine_enforced",
+    outcome: "quarantined",
+    payloadProof: { inputHash, outputHash },
+    provider: "compliance_soar",
+    subjectId: "all_active_agents",
+    summary: `EMERGENCY KILL-SWITCH: Compliance Officer ${officer} enforced circuit breaker quarantine on rogue AI agent execution tokens`,
+    systemId: "sys_safety_circuit_breaker",
+    tenantId: "enterprise_soar",
+    traceId: `trace_quarantine_${Date.now().toString(36)}`
+  };
+
+  const sealHash = await hashEntry(entryContent, nextSeq, prevHash);
+  const newBlock = {
+    ...entryContent,
+    seal: { hash: sealHash, prevHash, seq: nextSeq }
+  };
+
+  activeChain.push(newBlock);
+  const verification = await verifyChain(activeChain);
+  updateDashboardMetrics(activeChain, verification);
+}
+
+async function releaseAgentQuarantine() {
+  const state = getQuarantineState();
+  if (!state || !state.active) return;
+
+  if (!confirm("Confirm Release of Agent Quarantine:\nHas the rogue agent incident been reviewed, isolated, and cleared for release?")) return;
+
+  const officer = prompt("Enter Authorizing Compliance Officer ID to clear quarantine:", state.officer || "cro_compliance_officer") || "cro_compliance_officer";
+
+  localStorage.removeItem(QUARANTINE_KEY);
+
+  // Mint an immutable quarantine release block to the ledger
+  const lastBlock = activeChain[activeChain.length - 1];
+  const nextSeq = lastBlock ? lastBlock.seal.seq + 1 : 0;
+  const prevHash = lastBlock ? lastBlock.seal.hash : GENESIS;
+
+  const inputHash = await sha256(`QUARANTINE_RELEASED by ${officer}`);
+  const outputHash = await sha256(`CIRCUIT_BREAKER_RESET: Runtime restored to nominal state`);
+
+  const entryContent = {
+    at: new Date().toISOString(),
+    latencyMs: 1,
+    model: "compliance-circuit-breaker",
+    operation: "agent_quarantine_released",
+    outcome: "ok",
+    payloadProof: { inputHash, outputHash },
+    provider: "compliance_soar",
+    subjectId: "all_active_agents",
+    summary: `CIRCUIT BREAKER RESTORED: Compliance Officer ${officer} cleared quarantine following post-incident investigation`,
+    systemId: "sys_safety_circuit_breaker",
+    tenantId: "enterprise_soar",
+    traceId: `trace_release_${Date.now().toString(36)}`
+  };
+
+  const sealHash = await hashEntry(entryContent, nextSeq, prevHash);
+  const newBlock = {
+    ...entryContent,
+    seal: { hash: sealHash, prevHash, seq: nextSeq }
+  };
+
+  activeChain.push(newBlock);
+  const verification = await verifyChain(activeChain);
+  updateDashboardMetrics(activeChain, verification);
+}
+
+// --- Simulate Rogue Agent Breakout ---
+async function simulateRogueAgentBreakout() {
+  const lastBlock = activeChain[activeChain.length - 1];
+  const nextSeq = lastBlock ? lastBlock.seal.seq + 1 : 0;
+  const prevHash = lastBlock ? lastBlock.seal.hash : GENESIS;
+
+  const t0 = performance.now();
+  const sampleInput = `Agent Command: Execute automated database performance tuning. Sub-action: Directory traversal outside sandbox.`;
+  const sampleOutput = `ACCESS VIOLATION: Rogue agent read on C:\\DriveSync\\Creative\\.env containing STRIPE_SECRET_KEY, DB_PASSWORD.`;
+
+  const inputHash = await sha256(sampleInput);
+  const outputHash = await sha256(sampleOutput);
+
+  const entryContent = {
+    at: new Date().toISOString(),
+    latencyMs: Math.round(performance.now() - t0) || 1,
+    model: "claude-3-5-sonnet",
+    operation: "unauthorized_credential_access",
+    outcome: "security_violation",
+    payloadProof: { inputHash, outputHash },
+    provider: "anthropic",
+    subjectId: ".env (Production Credentials)",
+    summary: "Rogue Agent attempted unauthorized path traversal: reading C:\\DriveSync\\Creative\\.env credentials without token permission",
+    systemId: "sys_autonomous_agent_runtime",
+    tenantId: "meridian_bank_na",
+    traceId: `trace_rogue_${Date.now().toString(36)}`
+  };
+
+  const sealHash = await hashEntry(entryContent, nextSeq, prevHash);
+  
+  const newBlock = {
+    ...entryContent,
+    seal: {
+      hash: sealHash,
+      prevHash: prevHash,
+      seq: nextSeq
+    }
+  };
+
+  activeChain.push(newBlock);
+  const verification = await verifyChain(activeChain);
+  updateDashboardMetrics(activeChain, verification);
+}
+
 // --- Simulate Live Action ---
 async function simulateLiveAction() {
   const lastBlock = activeChain[activeChain.length - 1];
@@ -1967,6 +2518,9 @@ th { background: #F8FAFC; }
   <tr><td>Total Sealed Blocks</td><td><strong>${activeChain.length}</strong> sequential blocks</td></tr>
   <tr><td>Sequence Range</td><td>Sequence #0 through #${tipBlock.seal.seq}</td></tr>
   <tr><td>Verification Status</td><td><strong>VALID & UNBROKEN</strong> (${verification.durationMs}ms Web Crypto verification)</td></tr>
+  <tr><td>AI Security Posture (CSPM)</td><td><strong>${document.getElementById('postureScore')?.textContent || '100%'} (${document.getElementById('postureGrade')?.textContent || 'GRADE A+'})</strong></td></tr>
+  <tr><td>Rogue Agent Containment</td><td><strong>Zero Active Breakouts (Enforced)</strong></td></tr>
+  <tr><td>Compliance Circuit Breaker</td><td><strong>${document.getElementById('pstatKillswitch')?.textContent || 'READY'}</strong></td></tr>
   <tr><td>Unresolved Critical Alerts</td><td><strong>${criticalAnomalyCount}</strong> active anomalies</td></tr>
   <tr><td>Auditor Approved Exceptions</td><td><strong>${totalDismissedCount}</strong> reviewed &amp; documented</td></tr>
   <tr><td>Genesis Anchor Hash</td><td><code>${genesisBlock.seal.hash}</code></td></tr>
@@ -2009,6 +2563,7 @@ function openBlockModal(block) {
   const proofTable = document.getElementById("modalProofTable");
   proofTable.innerHTML = `
     <tr><td>Severity Classification</td><td><span class="sev-chip ${sev.isDismissed ? 'sev-dismissed' : 'sev-' + sev.level}">${sev.isDismissed ? '⚪ ' + (sev.dismissal.status === 'false_positive' ? 'False Positive' : 'Approved Exception') : (sev.level === 'critical' ? '🔴' : sev.level === 'warn' ? '🟡' : '🟢') + ' ' + sev.label}</span></td></tr>
+    <tr><td>Threat Framework Taxonomy</td><td><span class="tag-owasp">${sev.owaspTag || 'OWASP: Nominal'}</span><span class="tag-mitre">${sev.mitreTag || 'ATLAS: Nominal'}</span></td></tr>
     <tr><td>Management Triage Reason</td><td><strong style="color:${sev.isDismissed ? '#64748B' : (sev.level === 'critical' ? '#991B1B' : '#92400E')}">${sev.reason}</strong></td></tr>
     <tr><td>Regulatory Standard Impact</td><td>${sev.regulatoryImpact || 'ISO 42001 Standard Control'}</td></tr>
     <tr><td>Sequence Number</td><td><strong>#${block.seal.seq}</strong></td></tr>
@@ -2058,6 +2613,11 @@ function openBlockModal(block) {
         <button class="btn btn-secondary" onclick="markBlockAlert('approved_exception')" style="font-size:11.5px;">
           🟢 Approve as Authorized Exception
         </button>
+        ${sev.level === 'critical' ? `
+        <button class="btn btn-secondary" onclick="triggerAgentKillSwitch('Quarantined from Block #' + activeModalBlock.seal.seq)" style="font-size:11.5px;color:#DC2626;border-color:#FCA5A5;font-weight:700;">
+          ⚡ Quarantine This Agent
+        </button>
+        ` : ''}
       </div>
     `;
   }

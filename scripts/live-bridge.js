@@ -210,7 +210,12 @@ async function processFileMutation(relativePath) {
   };
 
   fs.appendFileSync(evidenceFile, JSON.stringify(newBlock) + "\n", "utf-8");
-  console.log(`[Sentinel] 🛡️ Sealed ${action} in [${rootProjectFolder}] ${path.basename(relativePath)} (Block #${nextSeq})`);
+  const isRogueAlert = relativePath.includes(".env") || relativePath.includes("credentials") || relativePath.includes("governor") || relativePath.includes("rules.ts");
+  if (isRogueAlert) {
+    console.log(`[Sentinel] 🚨 CRITICAL ROGUE ALERT: Perimeter mutation in [${rootProjectFolder}] ${path.basename(relativePath)} (Block #${nextSeq})`);
+  } else {
+    console.log(`[Sentinel] 🛡️ Sealed ${action} in [${rootProjectFolder}] ${path.basename(relativePath)} (Block #${nextSeq})`);
+  }
   broadcast({ type: "append", block: newBlock });
 }
 
