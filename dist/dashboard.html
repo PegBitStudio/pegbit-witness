@@ -224,7 +224,7 @@ body {
   border-color: var(--danger);
 }
 
-/* Qualys-Style AI Security Posture Card (CSPM) */
+/* AI Security Posture Card (CSPM) */
 .posture-card {
   background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
   color: #fff;
@@ -1220,7 +1220,7 @@ tr:last-child td { border-bottom: none; }
     <a href="/brief" class="btn btn-secondary">Executive Brief</a>
     <a href="/proposal" class="btn btn-secondary">Technical Proposal</a>
     <button class="btn btn-secondary" onclick="exportCurrentChain()">Export JSONL</button>
-    <button class="btn btn-cert" onclick="generateAuditCertificate()">📜 Export Certified Audit Pack</button>
+    <button class="btn btn-cert" onclick="generateAuditCertificate()">📜 Export Verified Audit Pack</button>
     <button class="btn btn-primary" onclick="window.print()">Print Audit Report</button>
   </div>
 </div>
@@ -1299,12 +1299,12 @@ tr:last-child td { border-bottom: none; }
         Filter to Active Alerts (<span id="anomalyCountSpan">0</span>)
       </button>
       <button class="btn btn-secondary" onclick="generateAuditCertificate()">
-        Export Certified Dossier
+        Export Verified Dossier
       </button>
     </div>
   </div>
 
-  <!-- Qualys-Style AI Security Posture & Compliance Health Bar (CSPM) -->
+  <!-- AI Security Posture & Compliance Health Bar (CSPM) -->
   <div class="posture-card" id="postureCard">
     <div class="posture-main">
       <div class="posture-gauge-box">
@@ -1717,7 +1717,7 @@ function formatTimeAgo(isoString) {
   return date.toLocaleDateString();
 }
 
-// --- Automated Severity Classification Engine (Sentinel / Qualys AI Threat Model) ---
+// --- Automated Severity Classification Engine (Sentinel AI Threat Model) ---
 function classifyBlockSeverity(e, verificationResult) {
   const blockHash = e.seal?.hash;
   const dismissal = blockHash ? dismissedAlerts[blockHash] : null;
@@ -1957,7 +1957,7 @@ function updateDashboardMetrics(entries, verificationResult) {
   const avgLatency = latencyCount > 0 ? (totalLatency / latencyCount).toFixed(1) : "0.5";
   document.getElementById("kpiLatency").textContent = `${avgLatency} ms`;
 
-  // Dynamic AI Security Posture Score (Qualys CSPM for AI)
+  // Dynamic AI Security Posture Score (posture score for AI)
   let postureScore = 100;
   if (!verificationResult.ok) postureScore -= 40;
   postureScore -= (criticalAnomalyCount * 12);
@@ -2767,10 +2767,10 @@ function exportCurrentChain() {
   URL.revokeObjectURL(url);
 }
 
-// --- Export Certified Audit Package ---
+// --- Export Verified Audit Package ---
 async function generateAuditCertificate() {
   if (activeChain.length === 0) {
-    alert("No active evidence chain to certify.");
+    alert("No active evidence chain to report on.");
     return;
   }
 
@@ -2782,7 +2782,7 @@ async function generateAuditCertificate() {
 <html>
 <head>
 <meta charset="utf-8">
-<title>PegBit Witness™ — Official FRE 902(13) & ISO 42001 Certificate</title>
+<title>PegBit Witness™ — Evidence Integrity Report</title>
 <style>
 body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding: 40px; color: #0F172A; max-width: 860px; margin: 0 auto; line-height: 1.6; }
 .cert-header { border-bottom: 2px solid #0F172A; padding-bottom: 20px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
@@ -2799,16 +2799,16 @@ th { background: #F8FAFC; }
 <div class="cert-header">
   <div>
     <div style="font-family:monospace;font-size:11px;color:#2563EB;font-weight:700;">PEGBIT WITNESS™ ASSURANCE ENGINE</div>
-    <div class="cert-title">Certificate of Cryptographic Authenticity</div>
-    <div>Self-Authenticating Digital Records under Federal Rules of Evidence Rule 902(13)</div>
+    <div class="cert-title">Evidence Integrity Report</div>
+    <div>Supporting evidence for FRE 902(13) and ISO/IEC 42001:2023 reviews</div>
   </div>
-  <div><span class="badge">100% CRYPTOGRAPHICALLY SOUND</span></div>
+  <div><span class="badge">CHAIN VERIFIED</span></div>
 </div>
 
-<p>This document certifies that the AI decision evidence chain described below has been verified using deterministic RFC 8785 canonical hashing and SHA-256 continuous chain sealing.</p>
+<p>The AI decision evidence chain described below was verified using deterministic RFC 8785 canonical hashing and SHA-256 continuous chain sealing.</p>
 
 <table>
-  <tr><th>Metric</th><th>Certified Evidence Record</th></tr>
+  <tr><th>Metric</th><th>Verified Evidence Record</th></tr>
   <tr><td>Total Sealed Blocks</td><td><strong>${activeChain.length}</strong> sequential blocks</td></tr>
   <tr><td>Sequence Range</td><td>Sequence #0 through #${tipBlock.seal.seq}</td></tr>
   <tr><td>Verification Status</td><td><strong>VALID & UNBROKEN</strong> (${verification.durationMs}ms Web Crypto verification)</td></tr>
@@ -2820,16 +2820,16 @@ th { background: #F8FAFC; }
   <tr><td>Genesis Anchor Hash</td><td><code>${genesisBlock.seal.hash}</code></td></tr>
   <tr><td>Tip Canonical Block Hash</td><td><code>${tipBlock.seal.hash}</code></td></tr>
   <tr><td>Tenant / Origin</td><td>${tipBlock.tenantId || 'Enterprise Tenant'}</td></tr>
-  <tr><td>Certified Timestamp</td><td>${new Date().toISOString()}</td></tr>
+  <tr><td>Report Generated At</td><td>${new Date().toISOString()}</td></tr>
 </table>
 
 <div class="legal-box">
-  <strong>Federal Rules of Evidence 902(13) Affidavit:</strong><br>
-  I hereby certify that the electronic data recorded within this evidence manifest was generated by a continuous system of automated cryptographic hash chaining and digital records retention meeting the standards of reliable software execution under FRE 902(13) and ISO/IEC 42001:2023.
+  <strong>Scope of this report:</strong><br>
+  This report shows that the evidence chain above has not been altered, removed or reordered since it was sealed. It is supporting evidence for an FRE 902(13) certification or an ISO/IEC 42001:2023 review. It is not itself a legal certification, legal advice, or a conformity determination; an FRE 902(13) certification must be signed by a qualified person at your organization.
 </div>
 
 <div class="seal-stamp">
-  Digitally certified by PegBit Witness™ Core<br>
+  Generated and integrity-checked by PegBit Witness™ Core<br>
   SHA-256 Digest: ${tipBlock.seal.hash.slice(0, 32)}...
 </div>
 </body>
@@ -2839,7 +2839,7 @@ th { background: #F8FAFC; }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `pegbit_witness_certificate_${Date.now()}.html`;
+  a.download = `pegbit_witness_integrity_report_${Date.now()}.html`;
   a.click();
   URL.revokeObjectURL(url);
 }

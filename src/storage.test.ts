@@ -158,4 +158,22 @@ describe("2. External RFC 3161 & Ed25519 Anchoring", () => {
     assert.equal(check.ok, false);
     assert.match(check.reason!, /Receipt hash mismatch/i);
   });
+
+  it("rejects a receipt checked against different entries of the same count", async () => {
+    const entries: SealedEntry[] = [];
+    for (let i = 0; i < 3; i++) {
+      const prev = entries.length > 0 ? entries[entries.length - 1]! : null;
+      entries.push(await seal(createEntry(i), prev));
+    }
+    const { receipt } = await anchorBatch("batch_swap_test", entries, new LocalMockTSA());
+
+    const others: SealedEntry[] = [];
+    for (let i = 10; i < 13; i++) {
+      const prev = others.length > 0 ? others[others.length - 1]! : null;
+      others.push(await seal(createEntry(i), prev));
+    }
+    const check = await verifyAnchorReceipt(receipt, others);
+    assert.equal(check.ok, false);
+    assert.match(check.reason!, /Merkle root mismatch/i);
+  });
 });

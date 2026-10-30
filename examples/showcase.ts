@@ -16,7 +16,7 @@
 import path from "node:path";
 import fsp from "node:fs/promises";
 import fs from "node:fs";
-import { anchorBatch, generateEnterpriseKeyPair, LocalMockTSA } from "../src/anchor.ts";
+import { anchorBatch, generateEnterpriseKeyPair, HttpRFC3161Client, LocalMockTSA } from "../src/anchor.ts";
 import { WitnessClient } from "../src/client.ts";
 import { FileAppendSink } from "../src/storage.ts";
 import { verifyStreamingEvidenceFile, verifyEvidencePackage } from "../src/verifier.ts";
@@ -196,15 +196,26 @@ async function runLiveShowcase() {
   console.log(`\n${BOLD}${BLUE}▶ [ACT 3/5] RFC 6962 MERKLE BATCHING & RFC 3161 PUBLIC TSA ANCHORING${RESET}`);
   console.log(`${DIM}  Produces mathematical proof of existence and non-repudiation under FRE 902(13).${RESET}\n`);
 
-  // Anchor batch with Ed25519 signature and mock TSA
+  // Anchor with the public DigiCert TSA; fall back to the local mock offline.
   const enterpriseKeys = generateEnterpriseKeyPair();
-  const mockTSA = new LocalMockTSA();
-  const { batch, receipt: anchorReceipt } = await anchorBatch(
-    "batch_2026_q4_apex_underwrite",
-    [lastEntry!],
-    mockTSA,
-    enterpriseKeys
-  );
+  let anchored;
+  try {
+    anchored = await anchorBatch(
+      "batch_2026_q4_apex_underwrite",
+      [lastEntry!],
+      new HttpRFC3161Client("http://timestamp.digicert.com", "DigiCert Public TSA (RFC 3161)"),
+      enterpriseKeys
+    );
+  } catch {
+    console.log(`  ${YELLOW}! Public TSA unreachable, using local development TSA (not third-party proof)${RESET}`);
+    anchored = await anchorBatch(
+      "batch_2026_q4_apex_underwrite",
+      [lastEntry!],
+      new LocalMockTSA("PegBit Local Dev TSA (mock)"),
+      enterpriseKeys
+    );
+  }
+  const { batch, receipt: anchorReceipt } = anchored;
 
   console.log(`  ${GREEN}✔ RFC 6962 Merkle Tree Built:${RESET}`);
   console.log(`     Merkle Root:       ${CYAN}${batch.rootHash}${RESET}`);
@@ -213,7 +224,7 @@ async function runLiveShowcase() {
   console.log(`     Digital Signature: ${anchorReceipt.enterpriseSignature?.slice(0, 48)}...`);
   console.log(`     Signer Algorithm:  Ed25519 (FIPS 186-5 compliant)`);
   console.log(`  ${GREEN}✔ RFC 3161 Public TSA Notarization:${RESET}`);
-  console.log(`     Certified TSA:     ${anchorReceipt.tsaAuthority}`);
+  console.log(`     Timestamp Authority: ${anchorReceipt.tsaAuthority}`);
   console.log(`     Notarized Time:    ${anchorReceipt.anchoredAt}`);
   console.log(`     Token Signature:   ${anchorReceipt.timestampToken.slice(0, 40)}...`);
 

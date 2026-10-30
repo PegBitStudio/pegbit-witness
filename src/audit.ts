@@ -1,10 +1,10 @@
 /**
  * AUDIT — the record, and why it is not a log.
  *
- * Every product built on Omos already logs. Logs answer "what happened"; they
- * do not answer "has anyone changed what happened", and in the settings Omos is
- * sold into — money, members, safeguarding — the second question is the one
- * being asked. A log an administrator can quietly edit is not evidence.
+ * Every AI deployment already logs. Logs answer "what happened"; they do not
+ * answer "has anyone changed what happened", and in the regulated settings
+ * Witness is sold into — banking, insurance, healthcare — the second question
+ * is the one being asked. A log an administrator can quietly edit is not evidence.
  *
  * So entries are sealed into a chain. Each carries the hash of the one before
  * it, and its own hash covers both its content and that link. Alter an entry,
@@ -22,8 +22,7 @@
  *
  * WHERE IT IS STORED IS THE HOST'S PROBLEM
  *
- * Same shape as retrieval and the model call: the core owns the guarantee, the
- * host owns the storage. A sink that appends and reads back is all that is
+ * The core owns the guarantee, the host owns the storage. A sink that appends and reads back is all that is
  * required, so this works over Postgres, S3, or an append-only file without
  * the core knowing which.
  */
@@ -185,15 +184,13 @@ export interface AuditSink {
 /**
  * Write one entry, sealed onto whatever is already there.
  *
- * Deliberately NOT swallowing failures. Elsewhere in this library a failed
- * side-effect degrades the answer rather than losing it, because an unindexed
- * document is better than lost writing. This is the opposite case: an
- * operation that completed without being recorded is exactly what an audit
- * trail exists to make impossible, so the caller is told and decides.
+ * Deliberately NOT swallowing failures. An operation that completed without
+ * being recorded is exactly what an audit trail exists to make impossible, so
+ * the caller is told and decides.
  *
  * For a regulated deployment the correct handling is to fail the operation.
  * The library cannot make that choice on a host's behalf — refusing to answer
- * because a log server blinked is wrong in a church hall and right in a bank.
+ * because a log server blinked is wrong in a low-stakes chatbot and right in a bank.
  */
 export async function record(sink: AuditSink, entry: AuditEntry): Promise<SealedEntry> {
   const sealed = await seal(entry, await sink.last());
@@ -252,10 +249,9 @@ export function memorySink(): AuditSink & { entries: readonly SealedEntry[] } {
 /**
  * The audit operation, bound to a host's store.
  *
- * Same division as `createAsk`: the core owns the guarantee — sealing,
- * chaining, verification — and the host owns where the bytes live. `record`
- * is called for you by `createAsk` when a sink is supplied; `query` and
- * `verify` are what an auditor uses afterwards.
+ * The core owns the guarantee — sealing, chaining, verification — and the
+ * host owns where the bytes live. `record` is called for you by WitnessClient
+ * and the integrations; `query` and `verify` are what an auditor uses afterwards.
  */
 export interface Audit {
   /** Append one entry, sealed onto the chain. */

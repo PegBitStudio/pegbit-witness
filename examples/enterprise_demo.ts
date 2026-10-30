@@ -128,7 +128,7 @@ async function runDemo() {
   // 4. Anchor Batch to External RFC 3161 Timestamp Authority
   console.log("\n▶ [Step 4] Anchoring Merkle Root to External Timestamp Authority (RFC 3161)...");
   const storedAudit = await sink.query({ limit: 100 });
-  const { batch, receipt } = await anchorBatch("meridian_bank_batch_q4_001", storedAudit.entries, new LocalMockTSA("DigiCert Verified Global TSA"));
+  const { batch, receipt } = await anchorBatch("meridian_bank_batch_q4_001", storedAudit.entries, new LocalMockTSA("PegBit Local Dev TSA (mock)"));
   console.log(`  ✔ Merkle Root:    ${receipt.merkleRoot}`);
   console.log(`  ✔ Authority:      ${receipt.tsaAuthority}`);
   console.log(`  ✔ Anchored At:    ${receipt.anchoredAt}`);

@@ -12,7 +12,7 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 
 1. **AI Accountability is Legal, Not Just Technical:** Regulated industries (financial services, healthcare, defense, insurance, legal) cannot rely on mutable database logs. If an admin or database engineer can modify a log entry, it is inadmissible as legal evidence.
 2. **Zero-Trust Split-Plane Privacy:** Sensitive customer PII, banking records, and trade secrets remain inside the client's private VPC. Witness seals only canonical SHA-256 hashes, sequence numbers, and cryptographic proofs.
-3. **Anti-Truncation via RFC 3161 Merkle Anchoring:** Continuous SHA-256 chains are batched into Merkle trees and notarized by public Hardware Security Module (HSM) Timestamp Authorities (DigiCert / Sectigo).
+3. **Anti-Truncation via RFC 3161 Merkle Anchoring:** Continuous SHA-256 chains are batched into Merkle trees and notarized by a public RFC 3161 Timestamp Authority (tested against DigiCert's public TSA; a local mock is used for offline development).
 4. **Independent Offline Verifiability:** Auditors from PwC, EY, Deloitte, or regulators can verify evidence bundles offline in an air-gapped browser without relying on PegBit servers.
 5. **AI Audit Readiness (ISO 42001 & NIST AI RMF):** Directly connects operational evidence to formal GRC control objectives, automatically flagging evidence gaps.
 
@@ -22,11 +22,11 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 
 | Rung | Product Tier | Purpose | Status |
 |---|---|---|---|
-| **1. Record** | **Witness Record** | Sealed account of what the AI did, beside whatever AI they already run | **Live / Built** |
-| **2. Test** | **Witness Assured** | Build a test suite from real traffic and score AI drift/hallucinations | **Live / Built** |
-| **3. Ground** | **Witness Ground** | Inject deterministic citations & verified knowledge for weak areas | **Live / Built** |
-| **4. Route** | **Witness Route** | Model routing, fallback, and cost/latency balancing | **Live / Built** |
-| **5. Contain** | **Witness Sovereign** | Fully isolated BYOC (Bring Your Own Cloud) inside enterprise walls | **Live / Built** |
+| **1. Record** | **Witness Record** | Sealed account of what the AI did, beside whatever AI they already run | **Built — demo ready** |
+| **2. Test** | **Witness Assured** | Build a test suite from real traffic and score AI drift/hallucinations | **Prototype** |
+| **3. Ground** | **Witness Ground** | Inject deterministic citations & verified knowledge for weak areas | **Prototype** |
+| **4. Route** | **Witness Route** | Model routing, fallback, and cost/latency balancing | **Prototype** |
+| **5. Contain** | **Witness Sovereign** | Fully isolated BYOC (Bring Your Own Cloud) inside enterprise walls | **Deployment templates only** |
 
 ---
 
@@ -41,7 +41,7 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 │   ├── verifier.ts            # Independent offline verifier engine & streaming log auditor
 │   ├── readiness.ts           # AI Audit Readiness Service (.kiro requirements)
 │   ├── client.ts              # TypeScript/Node.js drop-in client wrapper
-│   ├── proxy.ts               # Zero-code streaming reverse proxy gateway (<2ms latency, O(1) RAM)
+│   ├── proxy.ts               # Zero-code streaming reverse proxy gateway
 │   ├── storage.ts             # Append-only durable JSONL storage sink (fdatasync + mutex)
 │   ├── anchor.ts              # RFC 3161 Timestamping & Ed25519 digital signatures (FRE 902(13))
 │   ├── assured.ts             # Rung 2: Witness Assured (Traffic synthesis & drift scoring)
