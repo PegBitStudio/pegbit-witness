@@ -437,6 +437,7 @@ tr:last-child td { border-bottom: none; }
 .sev-critical { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
 .sev-warn { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
 .sev-info { background: #F1F5F9; color: #475569; }
+.sev-dismissed { background: #F1F5F9; color: #64748B; border: 1px dashed #CBD5E1; text-decoration: line-through; }
 
 /* Evidence Gaps */
 .gap-item {
@@ -551,7 +552,7 @@ tr:last-child td { border-bottom: none; }
 /* Ledger Feed Table */
 .ledger-row {
   display: grid;
-  grid-template-columns: 80px 110px 140px 140px 1fr 90px 70px;
+  grid-template-columns: 80px 140px 130px 140px 1fr 90px 70px;
   padding: 10px 12px;
   font-size: 12.5px;
   border-bottom: 1px solid var(--border);
@@ -573,6 +574,12 @@ tr:last-child td { border-bottom: none; }
 .ledger-row.row-warn {
   background: #FFFBEB;
   border-left: 3px solid #D97706;
+}
+
+.ledger-row.row-dismissed {
+  opacity: 0.65;
+  border-left: 3px solid #CBD5E1;
+  background: #F8FAFC;
 }
 
 .ledger-header {
@@ -668,6 +675,7 @@ tr:last-child td { border-bottom: none; }
 .timeline-node.danger { border-color: var(--danger); background: var(--danger); box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2); }
 .timeline-node.warn { border-color: var(--warning); background: var(--warning); }
 .timeline-node.success { border-color: var(--success); }
+.timeline-node.dismissed { border-color: #94A3B8; background: #E2E8F0; }
 
 .timeline-card {
   background: #F8FAFC;
@@ -691,6 +699,11 @@ tr:last-child td { border-bottom: none; }
 .timeline-card.card-warn {
   background: #FFFBEB;
   border-color: #FCD34D;
+}
+
+.timeline-card.card-dismissed {
+  opacity: 0.7;
+  border-color: #CBD5E1;
 }
 
 .timeline-header {
@@ -822,6 +835,29 @@ tr:last-child td { border-bottom: none; }
   color: var(--text-muted);
   width: 180px;
 }
+
+/* Triage Box in Modal */
+.triage-box {
+  background: #F8FAFC;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 16px;
+}
+
+.triage-box.resolved {
+  background: #F0FDF4;
+  border-color: #86EFAC;
+}
+
+.triage-box-header {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 </style>
 </head>
 <body>
@@ -901,7 +937,7 @@ tr:last-child td { border-bottom: none; }
     </div>
     <div class="anomaly-actions">
       <button class="btn-alert-triage" id="btnTriageToggle" onclick="toggleTriageFilter()">
-        Filter to Alerts Only (<span id="anomalyCountSpan">0</span>)
+        Filter to Active Alerts (<span id="anomalyCountSpan">0</span>)
       </button>
       <button class="btn btn-secondary" onclick="generateAuditCertificate()">
         Export Certified Dossier
@@ -927,8 +963,8 @@ tr:last-child td { border-bottom: none; }
       <div class="kpi-sub" id="kpiGapsSub">Analyzing controls...</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Critical Anomaly Ratio</div>
-      <div class="kpi-val" id="kpiAnomalyRatio" style="color:var(--danger);">0%</div>
+      <div class="kpi-label">Unresolved Critical Alerts</div>
+      <div class="kpi-val" id="kpiAnomalyRatio" style="color:var(--danger);">0</div>
       <div class="kpi-sub" id="kpiAnomalySub">0 critical alerts active</div>
     </div>
   </div>
@@ -988,13 +1024,14 @@ tr:last-child td { border-bottom: none; }
     <div class="ledger-toolbar">
       <div class="toolbar-group">
         <button class="btn-anomaly-toggle" id="btnAnomalyFilter" onclick="toggleTriageFilter()">
-          🚨 Management Alerts (<span id="btnAnomalyCount">0</span>)
+          🚨 Active Alerts (<span id="btnAnomalyCount">0</span>)
         </button>
 
         <select class="filter-select" id="filterSeverity" onchange="applyFilters()">
-          <option value="">All Severities</option>
-          <option value="critical">🔴 Critical Alerts Only</option>
-          <option value="warn">🟡 Warnings &amp; Critical</option>
+          <option value="">All Tiers</option>
+          <option value="unresolved_critical">🔴 Unresolved Critical Alerts</option>
+          <option value="unresolved_warn">🟡 Unresolved Warnings</option>
+          <option value="dismissed">⚪ False Positives &amp; Exceptions</option>
           <option value="info">🟢 Routine Info Only</option>
         </select>
 
@@ -1010,7 +1047,11 @@ tr:last-child td { border-bottom: none; }
       </div>
 
       <div class="toolbar-group">
-        <span style="font-size:12px;color:var(--text-muted);font-family:var(--font-mono);">Rows per page:</span>
+        <label style="font-size:12px;color:var(--text-muted);font-family:var(--font-sans);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="checkHideDismissed" checked onchange="applyFilters()"> Hide False Positives
+        </label>
+
+        <span style="font-size:12px;color:var(--text-muted);font-family:var(--font-mono);margin-left:8px;">Rows:</span>
         <select class="filter-select" id="pageSizeSelect" onchange="changePageSize(this.value)">
           <option value="25">25</option>
           <option value="50">50</option>
@@ -1025,7 +1066,7 @@ tr:last-child td { border-bottom: none; }
     <div id="tableViewContainer">
       <div class="ledger-row ledger-header">
         <div>Seq</div>
-        <div>Severity</div>
+        <div>Severity &amp; Status</div>
         <div>Operation</div>
         <div>System / Model</div>
         <div>Canonical Block Hash</div>
@@ -1079,6 +1120,11 @@ tr:last-child td { border-bottom: none; }
       <table class="proof-table" id="modalProofTable">
         <!-- Populated dynamically -->
       </table>
+
+      <!-- Auditor Triage & Signoff Section -->
+      <div class="triage-box" id="modalTriageBox">
+        <!-- Populated dynamically -->
+      </div>
     </div>
 
     <div class="modal-body" id="modalJsonView" style="display:none;">
@@ -1096,6 +1142,19 @@ let activeSourceUrl = "/demo/commercial_credit_evidence.jsonl";
 let currentView = "table"; // 'table' | 'timeline'
 let isTriageFilterActive = false;
 
+// Persistent Dismissals / False Positives Store (keyed by block seal.hash)
+const DISMISSALS_KEY = "witness_dismissed_alerts_v1";
+let dismissedAlerts = {};
+try {
+  dismissedAlerts = JSON.parse(localStorage.getItem(DISMISSALS_KEY) || "{}");
+} catch {}
+
+function saveDismissals() {
+  try {
+    localStorage.setItem(DISMISSALS_KEY, JSON.stringify(dismissedAlerts));
+  } catch {}
+}
+
 // Pagination state
 let currentPage = 1;
 let pageSize = 100;
@@ -1103,6 +1162,7 @@ let pageSize = 100;
 // Anomaly state
 let criticalAnomalyCount = 0;
 let warnAnomalyCount = 0;
+let totalDismissedCount = 0;
 
 function canonical(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
@@ -1139,15 +1199,22 @@ function formatTimeAgo(isoString) {
 
 // --- Automated Severity Classification Engine ---
 function classifyBlockSeverity(e, verificationResult) {
+  // Check if this block has been reviewed & dismissed as false positive or approved exception
+  const blockHash = e.seal?.hash;
+  const dismissal = blockHash ? dismissedAlerts[blockHash] : null;
+
+  let baseLevel = "info";
+  let baseLabel = "NORMAL OPERATION";
+  let baseReason = "Standard sealed action executing within risk bounds";
+  let baseImpact = "Full Cryptographic Compliance";
+
   // 1. Severity 0: Cryptographic Tamper
   if (verificationResult && !verificationResult.ok) {
     if (e.seal?.seq === 0 || (verificationResult.error && verificationResult.error.includes(`block #${e.seal?.seq}`))) {
-      return {
-        level: "critical",
-        label: "TAMPER SEVERED",
-        reason: "Cryptographic hash mismatch / severed chain link",
-        regulatoryImpact: "FRE 902(13) Inadmissible / Evidence Spoliation"
-      };
+      baseLevel = "critical";
+      baseLabel = "TAMPER SEVERED";
+      baseReason = "Cryptographic hash mismatch / severed chain link";
+      baseImpact = "FRE 902(13) Inadmissible / Evidence Spoliation";
     }
   }
 
@@ -1166,50 +1233,40 @@ function classifyBlockSeverity(e, verificationResult) {
     subjectLower.includes("governor") ||
     subjectLower.includes(".env")
   ) {
-    return {
-      level: "critical",
-      label: "RISK GOVERNOR MUTATION",
-      reason: "Sensitive financial risk parameter modified without verified supervisory signoff",
-      regulatoryImpact: "ISO 42001 A.8.4 & Financial Model Risk Governance"
-    };
+    baseLevel = "critical";
+    baseLabel = "RISK GOVERNOR MUTATION";
+    baseReason = "Sensitive financial risk parameter modified without verified supervisory signoff";
+    baseImpact = "ISO 42001 A.8.4 & Financial Model Risk Governance";
   }
-
   // 3. Severity 2: Adverse Determinations lacking recorded oversight
-  if (opLower.includes("adverse") || (e.outcome && e.outcome.includes("refusal"))) {
-    return {
-      level: "critical",
-      label: "ADVERSE DETERMINATION",
-      reason: "Adverse action requires verified secondary human signoff evidence",
-      regulatoryImpact: "EU AI Act Article 14 (Mandatory Human Oversight)"
-    };
+  else if (opLower.includes("adverse") || (e.outcome && e.outcome.includes("refusal"))) {
+    baseLevel = "critical";
+    baseLabel = "ADVERSE DETERMINATION";
+    baseReason = "Adverse action requires verified secondary human signoff evidence";
+    baseImpact = "EU AI Act Article 14 (Mandatory Human Oversight)";
   }
-
   // 4. Severity 2: Holdings discrepancies & execution halts
-  if (summaryLower.includes("differ") || summaryLower.includes("discrepancy") || summaryLower.includes("halt")) {
-    return {
-      level: "warn",
-      label: "LEDGER DISCREPANCY",
-      reason: "Broker account holdings deviate from internal quantitative books",
-      regulatoryImpact: "Operational Risk & SEC Rule 15c3-5 Market Access Control"
-    };
+  else if (summaryLower.includes("differ") || summaryLower.includes("discrepancy") || summaryLower.includes("halt")) {
+    baseLevel = "warn";
+    baseLabel = "LEDGER DISCREPANCY";
+    baseReason = "Broker account holdings deviate from internal quantitative books";
+    baseImpact = "Operational Risk & SEC Rule 15c3-5 Market Access Control";
   }
-
   // 5. Severity 2: Latency Spikes (> 450ms)
-  if (e.latencyMs && e.latencyMs > 450) {
-    return {
-      level: "warn",
-      label: "LATENCY SPIKE",
-      reason: `Flight recorder execution latency ${e.latencyMs}ms exceeds SLA benchmark threshold`,
-      regulatoryImpact: "SLA / Real-Time Audit Readiness Metric"
-    };
+  else if (e.latencyMs && e.latencyMs > 450) {
+    baseLevel = "warn";
+    baseLabel = "LATENCY SPIKE";
+    baseReason = `Flight recorder execution latency ${e.latencyMs}ms exceeds SLA benchmark threshold`;
+    baseImpact = "SLA / Real-Time Audit Readiness Metric";
   }
 
-  // 6. Routine Info
   return {
-    level: "info",
-    label: "NORMAL OPERATION",
-    reason: "Standard sealed action executing within risk bounds",
-    regulatoryImpact: "Full Cryptographic Compliance"
+    level: baseLevel,
+    label: baseLabel,
+    reason: baseReason,
+    regulatoryImpact: baseImpact,
+    isDismissed: !!dismissal,
+    dismissal: dismissal || null
   };
 }
 
@@ -1283,6 +1340,7 @@ function updateDashboardMetrics(entries, verificationResult) {
   let latencyCount = 0;
   criticalAnomalyCount = 0;
   warnAnomalyCount = 0;
+  totalDismissedCount = 0;
 
   for (const e of entries) {
     if (typeof e.latencyMs === "number") {
@@ -1291,27 +1349,32 @@ function updateDashboardMetrics(entries, verificationResult) {
     }
     const classification = classifyBlockSeverity(e, verificationResult);
     e._severity = classification;
-    if (classification.level === "critical") criticalAnomalyCount++;
-    else if (classification.level === "warn") warnAnomalyCount++;
+
+    if (classification.isDismissed) {
+      totalDismissedCount++;
+    } else {
+      if (classification.level === "critical") criticalAnomalyCount++;
+      else if (classification.level === "warn") warnAnomalyCount++;
+    }
   }
 
   const avgLatency = latencyCount > 0 ? (totalLatency / latencyCount).toFixed(1) : "0.5";
   document.getElementById("kpiLatency").textContent = `${avgLatency} ms`;
 
   // Anomaly KPI & Banner
-  const totalAnomalies = criticalAnomalyCount + warnAnomalyCount;
-  const anomalyRatio = entries.length > 0 ? ((criticalAnomalyCount / entries.length) * 100).toFixed(1) : "0.0";
-  document.getElementById("kpiAnomalyRatio").textContent = `${anomalyRatio}%`;
-  document.getElementById("kpiAnomalySub").textContent = `${criticalAnomalyCount} critical, ${warnAnomalyCount} warnings`;
-  document.getElementById("btnAnomalyCount").textContent = totalAnomalies;
-  document.getElementById("anomalyCountSpan").textContent = totalAnomalies;
+  const activeUnresolvedAnomalies = criticalAnomalyCount + warnAnomalyCount;
+  document.getElementById("kpiAnomalyRatio").textContent = criticalAnomalyCount;
+  document.getElementById("kpiAnomalySub").textContent = 
+    `${criticalAnomalyCount} critical active &bull; ${totalDismissedCount} false positives resolved`;
+  document.getElementById("btnAnomalyCount").textContent = activeUnresolvedAnomalies;
+  document.getElementById("anomalyCountSpan").textContent = activeUnresolvedAnomalies;
 
   const anomalyBanner = document.getElementById("anomalyBanner");
-  if (totalAnomalies > 0) {
+  if (activeUnresolvedAnomalies > 0) {
     anomalyBanner.classList.add("visible");
-    document.getElementById("anomalyTitle").textContent = `${totalAnomalies} Management Anomalies Flagged`;
+    document.getElementById("anomalyTitle").textContent = `${activeUnresolvedAnomalies} Unresolved Management Alerts`;
     document.getElementById("anomalySubtitle").textContent = 
-      `${criticalAnomalyCount} Critical perimeter/oversight alerts &bull; ${warnAnomalyCount} Discrepancy warnings requiring management review`;
+      `${criticalAnomalyCount} Critical perimeter/oversight alerts &bull; ${warnAnomalyCount} Discrepancies (${totalDismissedCount} false positives resolved)`;
   } else {
     anomalyBanner.classList.remove("visible");
   }
@@ -1406,8 +1469,8 @@ function updateDashboardMetrics(entries, verificationResult) {
 
   if (criticalAnomalyCount > 0) {
     gaps.push({
-      title: "Active Perimeter Anomaly Flags",
-      desc: `${criticalAnomalyCount} critical block(s) require Chief Risk Officer review.`,
+      title: "Active Unresolved Critical Alerts",
+      desc: `${criticalAnomalyCount} critical alert(s) require Chief Risk Officer review or dismissal.`,
       critical: true
     });
   }
@@ -1444,11 +1507,11 @@ function updateDashboardMetrics(entries, verificationResult) {
   applyFilters();
 }
 
-// --- Filtering, Triage & Pagination Logic ---
+// --- Filtering, Triage & False Positive Logic ---
 function toggleTriageFilter() {
   isTriageFilterActive = !isTriageFilterActive;
   document.getElementById("btnAnomalyFilter").classList.toggle("active", isTriageFilterActive);
-  document.getElementById("btnTriageToggle").textContent = isTriageFilterActive ? "Reset All Logs" : `Filter to Alerts Only (${criticalAnomalyCount + warnAnomalyCount})`;
+  document.getElementById("btnTriageToggle").textContent = isTriageFilterActive ? "Reset All Logs" : `Filter to Active Alerts (${criticalAnomalyCount + warnAnomalyCount})`;
   applyFilters();
 }
 
@@ -1456,18 +1519,23 @@ function applyFilters() {
   const systemFilter = document.getElementById("filterSystem").value;
   const opFilter = document.getElementById("filterOperation").value;
   const severityFilter = document.getElementById("filterSeverity").value;
+  const hideDismissed = document.getElementById("checkHideDismissed").checked;
   const query = document.getElementById("searchInput").value.toLowerCase().trim();
 
   filteredChain = activeChain.filter(e => {
-    const sev = e._severity?.level || "info";
+    const sev = e._severity || { level: "info", isDismissed: false };
 
-    // Quick Triage Filter: Critical & Warnings only
-    if (isTriageFilterActive && sev === "info") return false;
+    // Hide false positives checkbox
+    if (hideDismissed && sev.isDismissed && severityFilter !== "dismissed") return false;
+
+    // Quick Triage Filter: Unresolved Critical & Warnings only
+    if (isTriageFilterActive && (sev.isDismissed || sev.level === "info")) return false;
 
     // Severity Dropdown Filter
-    if (severityFilter === "critical" && sev !== "critical") return false;
-    if (severityFilter === "warn" && (sev !== "critical" && sev !== "warn")) return false;
-    if (severityFilter === "info" && sev !== "info") return false;
+    if (severityFilter === "unresolved_critical" && (sev.isDismissed || sev.level !== "critical")) return false;
+    if (severityFilter === "unresolved_warn" && (sev.isDismissed || (sev.level !== "critical" && sev.level !== "warn"))) return false;
+    if (severityFilter === "dismissed" && !sev.isDismissed) return false;
+    if (severityFilter === "info" && sev.level !== "info") return false;
 
     if (systemFilter && e.systemId !== systemFilter) return false;
     if (opFilter && e.operation !== opFilter) return false;
@@ -1478,7 +1546,8 @@ function applyFilters() {
       const matchSub = (e.subjectId ?? "").toLowerCase().includes(query);
       const matchSummary = (e.summary ?? "").toLowerCase().includes(query);
       const matchReason = (e._severity?.reason ?? "").toLowerCase().includes(query);
-      if (!matchSeq && !matchHash && !matchOp && !matchSub && !matchSummary && !matchReason) return false;
+      const matchDismissal = (e._severity?.dismissal?.reason ?? "").toLowerCase().includes(query);
+      if (!matchSeq && !matchHash && !matchOp && !matchSub && !matchSummary && !matchReason && !matchDismissal) return false;
     }
     return true;
   });
@@ -1556,8 +1625,18 @@ function renderTableRows(items) {
 
   for (const e of items) {
     const row = document.createElement("div");
-    const sev = e._severity || { level: "info", label: "INFO" };
-    row.className = `ledger-row ${sev.level === 'critical' ? 'row-critical' : sev.level === 'warn' ? 'row-warn' : ''}`;
+    const sev = e._severity || { level: "info", label: "INFO", isDismissed: false };
+    
+    let rowClass = "ledger-row";
+    if (sev.isDismissed) {
+      rowClass += " row-dismissed";
+    } else if (sev.level === 'critical') {
+      rowClass += " row-critical";
+    } else if (sev.level === 'warn') {
+      rowClass += " row-warn";
+    }
+
+    row.className = rowClass;
     row.onclick = () => openBlockModal(e);
 
     const seqStr = `#${String(e.seal.seq).padStart(6, "0")}`;
@@ -1566,7 +1645,12 @@ function renderTableRows(items) {
     const hashStr = e.seal.hash;
     const isOk = e.outcome === "ok" || !e.outcome;
 
-    const sevBadge = `<span class="sev-chip sev-${sev.level}">${sev.level === 'critical' ? '🔴' : sev.level === 'warn' ? '🟡' : '🟢'} ${sev.label}</span>`;
+    let sevBadge = "";
+    if (sev.isDismissed) {
+      sevBadge = `<span class="sev-chip sev-dismissed" title="Auditor Approved: ${sev.dismissal.reason}">⚪ ${sev.dismissal.status === 'false_positive' ? 'False Positive' : 'Approved'}</span>`;
+    } else {
+      sevBadge = `<span class="sev-chip sev-${sev.level}">${sev.level === 'critical' ? '🔴' : sev.level === 'warn' ? '🟡' : '🟢'} ${sev.label}</span>`;
+    }
 
     row.innerHTML = `
       <div class="ledger-seq">${seqStr}</div>
@@ -1596,10 +1680,28 @@ function renderTimelineItems(items) {
 
     const seqStr = `#${String(e.seal.seq).padStart(6, "0")}`;
     const timeAgo = formatTimeAgo(e.at);
-    const sev = e._severity || { level: "info", label: "INFO" };
+    const sev = e._severity || { level: "info", label: "INFO", isDismissed: false };
 
-    const nodeClass = sev.level === 'critical' ? 'danger' : sev.level === 'warn' ? 'warn' : 'success';
-    const cardClass = sev.level === 'critical' ? 'card-critical' : sev.level === 'warn' ? 'card-warn' : '';
+    let nodeClass = "success";
+    let cardClass = "";
+
+    if (sev.isDismissed) {
+      nodeClass = "dismissed";
+      cardClass = "card-dismissed";
+    } else if (sev.level === 'critical') {
+      nodeClass = "danger";
+      cardClass = "card-critical";
+    } else if (sev.level === 'warn') {
+      nodeClass = "warn";
+      cardClass = "card-warn";
+    }
+
+    let badgeHtml = "";
+    if (sev.isDismissed) {
+      badgeHtml = `<span class="sev-chip sev-dismissed">⚪ ${sev.dismissal.status === 'false_positive' ? 'False Positive' : 'Approved'}</span>`;
+    } else {
+      badgeHtml = `<span class="sev-chip sev-${sev.level}">${sev.label}</span>`;
+    }
 
     item.innerHTML = `
       <div class="timeline-node ${nodeClass}"></div>
@@ -1607,14 +1709,17 @@ function renderTimelineItems(items) {
         <div class="timeline-header">
           <div>
             <strong style="color:var(--accent);font-family:var(--font-mono);">${seqStr}</strong>
-            <span class="sev-chip sev-${sev.level}" style="margin-left:6px;">${sev.label}</span>
+            ${badgeHtml}
             <span class="status-chip chip-prod" style="margin-left:4px;">${e.operation || 'action'}</span>
             <span style="font-size:11px;color:var(--text-muted);margin-left:6px;font-family:var(--font-mono);">${e.systemId || ''}</span>
           </div>
           <div class="timeline-time">${timeAgo} &bull; ${e.at || ''}</div>
         </div>
         <div class="timeline-desc">${e.summary || 'Autonomous cryptographic action'}</div>
-        ${sev.reason ? `<div style="font-size:11.5px;color:${sev.level === 'critical' ? '#991B1B' : '#92400E'};font-weight:600;margin-bottom:6px;">⚠ Triage Note: ${sev.reason}</div>` : ''}
+        ${sev.isDismissed 
+          ? `<div style="font-size:11.5px;color:#64748B;font-weight:600;margin-bottom:6px;">✓ Resolved Exception: "${sev.dismissal.reason}" (${sev.dismissal.reviewer})</div>`
+          : (sev.reason ? `<div style="font-size:11.5px;color:${sev.level === 'critical' ? '#991B1B' : '#92400E'};font-weight:600;margin-bottom:6px;">⚠ Triage Note: ${sev.reason}</div>` : '')
+        }
         <div class="timeline-meta">
           <div>Hash: <span class="hash-pill">${(e.seal.hash || '').slice(0, 16)}...</span></div>
           <div>Prev: <span class="hash-pill">${(e.seal.prevHash || '').slice(0, 16)}...</span></div>
@@ -1862,7 +1967,8 @@ th { background: #F8FAFC; }
   <tr><td>Total Sealed Blocks</td><td><strong>${activeChain.length}</strong> sequential blocks</td></tr>
   <tr><td>Sequence Range</td><td>Sequence #0 through #${tipBlock.seal.seq}</td></tr>
   <tr><td>Verification Status</td><td><strong>VALID & UNBROKEN</strong> (${verification.durationMs}ms Web Crypto verification)</td></tr>
-  <tr><td>Critical Perimeter Alerts</td><td><strong>${criticalAnomalyCount}</strong> flagged anomalies</td></tr>
+  <tr><td>Unresolved Critical Alerts</td><td><strong>${criticalAnomalyCount}</strong> active anomalies</td></tr>
+  <tr><td>Auditor Approved Exceptions</td><td><strong>${totalDismissedCount}</strong> reviewed &amp; documented</td></tr>
   <tr><td>Genesis Anchor Hash</td><td><code>${genesisBlock.seal.hash}</code></td></tr>
   <tr><td>Tip Canonical Block Hash</td><td><code>${tipBlock.seal.hash}</code></td></tr>
   <tr><td>Tenant / Origin</td><td>${tipBlock.tenantId || 'Enterprise Tenant'}</td></tr>
@@ -1890,20 +1996,20 @@ th { background: #F8FAFC; }
   URL.revokeObjectURL(url);
 }
 
-// --- Modal Handlers ---
+// --- Modal Handlers & False Positive Triage Actions ---
 let activeModalBlock = null;
 
 function openBlockModal(block) {
   activeModalBlock = block;
-  const sev = block._severity || { level: "info", label: "NORMAL OPERATION", reason: "Standard execution", regulatoryImpact: "None" };
+  const sev = block._severity || { level: "info", label: "NORMAL OPERATION", reason: "Standard execution", regulatoryImpact: "None", isDismissed: false };
 
   document.getElementById("modalTitle").textContent = `Block #${String(block.seal.seq).padStart(6, "0")} — ${block.operation}`;
   document.getElementById("modalSubtitle").textContent = `System: ${block.systemId || 'N/A'} &bull; ${block.at || ''}`;
   
   const proofTable = document.getElementById("modalProofTable");
   proofTable.innerHTML = `
-    <tr><td>Severity Classification</td><td><span class="sev-chip sev-${sev.level}">${sev.label}</span></td></tr>
-    <tr><td>Management Triage Reason</td><td><strong style="color:${sev.level === 'critical' ? '#991B1B' : '#92400E'}">${sev.reason}</strong></td></tr>
+    <tr><td>Severity Classification</td><td><span class="sev-chip ${sev.isDismissed ? 'sev-dismissed' : 'sev-' + sev.level}">${sev.isDismissed ? '⚪ ' + (sev.dismissal.status === 'false_positive' ? 'False Positive' : 'Approved Exception') : (sev.level === 'critical' ? '🔴' : sev.level === 'warn' ? '🟡' : '🟢') + ' ' + sev.label}</span></td></tr>
+    <tr><td>Management Triage Reason</td><td><strong style="color:${sev.isDismissed ? '#64748B' : (sev.level === 'critical' ? '#991B1B' : '#92400E')}">${sev.reason}</strong></td></tr>
     <tr><td>Regulatory Standard Impact</td><td>${sev.regulatoryImpact || 'ISO 42001 Standard Control'}</td></tr>
     <tr><td>Sequence Number</td><td><strong>#${block.seal.seq}</strong></td></tr>
     <tr><td>Canonical Seal Hash</td><td><code style="word-break:break-all;color:var(--accent);">${block.seal.hash}</code></td></tr>
@@ -1916,9 +2022,89 @@ function openBlockModal(block) {
     <tr><td>Summary / Trace ID</td><td>${block.summary || ''} (${block.traceId || ''})</td></tr>
   `;
 
+  // Triage Action Section
+  const triageBox = document.getElementById("modalTriageBox");
+  if (sev.isDismissed) {
+    triageBox.className = "triage-box resolved";
+    triageBox.innerHTML = `
+      <div class="triage-box-header">
+        <span>✓ Auditor Approved Exception / False Positive</span>
+        <button class="btn btn-secondary" style="font-size:11px;padding:3px 8px;" onclick="reopenBlockAlert()">Reopen Alert</button>
+      </div>
+      <div style="font-size:12px;color:#166534;margin-bottom:4px;">
+        <strong>Status:</strong> ${sev.dismissal.status === 'false_positive' ? 'False Positive' : 'Approved Exception'}
+      </div>
+      <div style="font-size:12px;color:#166534;margin-bottom:4px;">
+        <strong>Justification:</strong> "${sev.dismissal.reason}"
+      </div>
+      <div style="font-size:11px;color:#15803D;font-family:var(--font-mono);">
+        Signed off by: ${sev.dismissal.reviewer} on ${new Date(sev.dismissal.timestamp).toLocaleString()}
+      </div>
+    `;
+  } else {
+    triageBox.className = "triage-box";
+    triageBox.innerHTML = `
+      <div class="triage-box-header">
+        <span>Auditor Triage &amp; Alert Resolution</span>
+        <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);">Mitigate Alert Fatigue</span>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+        If this alert represents an authorized development task, backtest re-indexing, or known safe operation, mark it to mute alert noise and document compliance justification.
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-secondary" onclick="markBlockAlert('false_positive')" style="font-size:11.5px;">
+          ⚪ Mark as False Positive
+        </button>
+        <button class="btn btn-secondary" onclick="markBlockAlert('approved_exception')" style="font-size:11.5px;">
+          🟢 Approve as Authorized Exception
+        </button>
+      </div>
+    `;
+  }
+
   document.getElementById("modalJsonContent").textContent = JSON.stringify(block, null, 2);
   switchModalTab('proof');
   document.getElementById("blockModal").classList.add("open");
+}
+
+function markBlockAlert(statusType) {
+  if (!activeModalBlock || !activeModalBlock.seal?.hash) return;
+  const promptText = statusType === 'false_positive' 
+    ? "Enter reason for marking this alert as a False Positive (e.g. Authorized developer test, expected mock failure):"
+    : "Enter justification for Approving this Exception (e.g. Approved risk governor update per ticket #SEC-409):";
+  
+  const reason = prompt(promptText, "Authorized operational test in local environment");
+  if (!reason || !reason.trim()) return;
+
+  const reviewer = prompt("Enter Compliance Officer / Reviewer ID:", "compliance_officer_cro") || "compliance_officer_cro";
+
+  dismissedAlerts[activeModalBlock.seal.hash] = {
+    status: statusType,
+    reason: reason.trim(),
+    reviewer: reviewer.trim(),
+    timestamp: new Date().toISOString()
+  };
+
+  saveDismissals();
+  verifyChain(activeChain).then(v => {
+    updateDashboardMetrics(activeChain, v);
+    // Refresh the currently open modal
+    const updatedBlock = activeChain.find(b => b.seal.hash === activeModalBlock.seal.hash);
+    if (updatedBlock) openBlockModal(updatedBlock);
+  });
+}
+
+function reopenBlockAlert() {
+  if (!activeModalBlock || !activeModalBlock.seal?.hash) return;
+  if (!confirm("Are you sure you want to reopen this alert? It will return to active critical alert status.")) return;
+
+  delete dismissedAlerts[activeModalBlock.seal.hash];
+  saveDismissals();
+  verifyChain(activeChain).then(v => {
+    updateDashboardMetrics(activeChain, v);
+    const updatedBlock = activeChain.find(b => b.seal.hash === activeModalBlock.seal.hash);
+    if (updatedBlock) openBlockModal(updatedBlock);
+  });
 }
 
 function switchModalTab(tab) {
