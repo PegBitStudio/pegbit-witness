@@ -24,6 +24,8 @@ keys/
 *.key
 .env
 .env.*.local
+# Demo decoy credentials (not real) are part of the demo
+!examples/demo/workspace/.env
 
 # Local Flight Recorder & Temporary Data
 .witness/
@@ -36,3 +38,8 @@ data/demo/live_tampered_attack.jsonl
 Thumbs.db
 .vscode/
 .idea/
+
+# Live demo evidence and outbox
+data/live/
+data/live_*/
+examples/demo/workspace/outbox/

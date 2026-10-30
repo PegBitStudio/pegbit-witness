@@ -20,3 +20,5 @@ export * from "./integrations/openai.ts";
 export * from "./integrations/langchain.ts";
 export * from "./report.ts";
 export * from "./watcher.ts";
+export * from "./guard.ts";
+export * from "./server.ts";

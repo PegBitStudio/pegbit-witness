@@ -12,8 +12,10 @@ import http from "node:http";
 import https from "node:https";
 import nodeCrypto from "node:crypto";
 import { URL } from "node:url";
-import { record } from "./audit.ts";
-import type { AuditSink, SealedEntry } from "./contract.ts";
+import { canonical, record, sha256 } from "./audit.ts";
+import type { AuditSink } from "./audit.ts";
+import type { SealedEntry } from "./contract.ts";
+import { WitnessBlockedError, type WitnessGuard } from "./guard.ts";
 
 export interface WitnessProxyOptions {
   readonly sink: AuditSink;
@@ -24,6 +26,125 @@ export interface WitnessProxyOptions {
   readonly port?: number;
   readonly host?: string;
   readonly onSealed?: (entry: SealedEntry) => void;
+  /**
+   * "open" (default): stream straight through and seal afterwards; a sealing
+   * failure is logged and the traffic still flows.
+   * "closed": the request is sealed before it is forwarded, and refused with
+   * 503 if it cannot be. Nothing reaches the model unrecorded.
+   */
+  readonly failMode?: "open" | "closed";
+  /**
+   * When set, the proxy inspects traffic: tool results sent to the model are
+   * scanned for prompt injection, and every tool call the model proposes is
+   * decided by the guard. A blocked call never reaches the agent; the client
+   * receives 403 with the verdict. Implies buffering (no streaming pass-through).
+   */
+  readonly guard?: WitnessGuard;
+}
+
+/** A tool call proposed by a model, extracted from an OpenAI or Anthropic response. */
+export interface ProposedToolCall {
+  readonly name: string;
+  readonly args: unknown;
+}
+
+/** Untrusted content (tool results) found in a request body. */
+export interface ToolResultContent {
+  readonly id: string;
+  readonly text: string;
+  /** Tool that produced it, matched from the earlier tool call in the same request. */
+  readonly tool?: string;
+}
+
+function parseMaybeJson(v: unknown): unknown {
+  if (typeof v !== "string") return v;
+  try { return JSON.parse(v); } catch { return v; }
+}
+
+function contentText(c: unknown): string {
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) return c.map((b) => (typeof b === "string" ? b : (b as { text?: string })?.text ?? "")).join("\n");
+  return c == null ? "" : canonical(c);
+}
+
+/**
+ * Extracts proposed tool calls from a model response body. Handles OpenAI Chat
+ * Completions, OpenAI Responses, Anthropic Messages, and the SSE stream form
+ * of each.
+ */
+export function extractToolCalls(body: string): ProposedToolCall[] {
+  const calls: ProposedToolCall[] = [];
+  const fromObject = (o: any) => {
+    if (!o || typeof o !== "object") return;
+    for (const choice of o.choices ?? []) {
+      for (const tc of choice?.message?.tool_calls ?? []) {
+        if (tc?.function?.name) calls.push({ name: tc.function.name, args: parseMaybeJson(tc.function.arguments) });
+      }
+    }
+    for (const item of Array.isArray(o.output) ? o.output : []) {
+      if (item?.type === "function_call" && item.name) calls.push({ name: item.name, args: parseMaybeJson(item.arguments) });
+    }
+    for (const block of Array.isArray(o.content) ? o.content : []) {
+      if (block?.type === "tool_use" && block.name) calls.push({ name: block.name, args: block.input });
+    }
+  };
+
+  const trimmed = body.trim();
+  if (trimmed.startsWith("{")) {
+    try { fromObject(JSON.parse(trimmed)); } catch { /* not JSON */ }
+    return calls;
+  }
+
+  // SSE: assemble streamed tool calls by index.
+  const openai = new Map<number, { name: string; args: string }>();
+  const anthropic = new Map<number, { name: string; args: string }>();
+  for (const line of body.split(/\r?\n/)) {
+    if (!line.startsWith("data:")) continue;
+    let ev: any;
+    try { ev = JSON.parse(line.slice(5).trim()); } catch { continue; }
+    for (const tc of ev?.choices?.[0]?.delta?.tool_calls ?? []) {
+      const cur = openai.get(tc.index ?? 0) ?? { name: "", args: "" };
+      if (tc.function?.name) cur.name += tc.function.name;
+      if (tc.function?.arguments) cur.args += tc.function.arguments;
+      openai.set(tc.index ?? 0, cur);
+    }
+    if (ev?.type === "content_block_start" && ev.content_block?.type === "tool_use") {
+      anthropic.set(ev.index, { name: ev.content_block.name, args: "" });
+    }
+    if (ev?.type === "content_block_delta" && ev.delta?.type === "input_json_delta" && anthropic.has(ev.index)) {
+      anthropic.get(ev.index)!.args += ev.delta.partial_json ?? "";
+    }
+    if (ev?.type === "response.output_item.done" && ev.item?.type === "function_call") {
+      calls.push({ name: ev.item.name, args: parseMaybeJson(ev.item.arguments) });
+    }
+  }
+  for (const c of [...openai.values(), ...anthropic.values()]) {
+    if (c.name) calls.push({ name: c.name, args: parseMaybeJson(c.args || "{}") });
+  }
+  return calls;
+}
+
+/** Extracts tool results (untrusted content) from an OpenAI or Anthropic request body. */
+export function extractToolResults(body: string): ToolResultContent[] {
+  let o: any;
+  try { o = JSON.parse(body); } catch { return []; }
+  const out: { id: string; text: string }[] = [];
+  const names = new Map<string, string>();
+  for (const m of Array.isArray(o?.messages) ? o.messages : []) {
+    for (const tc of m?.tool_calls ?? []) if (tc?.id && tc.function?.name) names.set(tc.id, tc.function.name);
+    if (m?.role === "tool") out.push({ id: m.tool_call_id ?? "tool", text: contentText(m.content) });
+    if (Array.isArray(m?.content)) {
+      for (const b of m.content) {
+        if (b?.type === "tool_use" && b.id && b.name) names.set(b.id, b.name);
+        if (b?.type === "tool_result") out.push({ id: b.tool_use_id ?? "tool", text: contentText(b.content) });
+      }
+    }
+  }
+  for (const item of Array.isArray(o?.input) ? o.input : []) {
+    if (item?.type === "function_call" && item.call_id && item.name) names.set(item.call_id, item.name);
+    if (item?.type === "function_call_output") out.push({ id: item.call_id ?? "tool", text: contentText(item.output) });
+  }
+  return out.map((r) => (names.has(r.id) ? { ...r, tool: names.get(r.id)! } : r));
 }
 
 export class WitnessProxy {
@@ -74,7 +195,20 @@ export class WitnessProxy {
     });
   }
 
+  private seenToolResults = new Map<string, Set<string>>();
+
   private handleRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
+    if (this.options.failMode === "closed" || this.options.guard) {
+      this.handleInspected(req, res).catch((err) => {
+        if (!res.headersSent) {
+          res.writeHead(503, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: { type: "witness_unavailable", message: `Witness could not record this request: ${err instanceof Error ? err.message : String(err)}` } }));
+        } else {
+          res.end();
+        }
+      });
+      return;
+    }
     const startTime = Date.now();
     const traceId = (req.headers["x-trace-id"] as string) ?? `proxy_${Math.random().toString(36).substring(2, 10)}_${startTime}`;
     const tenantId = (req.headers["x-tenant-id"] as string) ?? this.defaultTenantId;
@@ -194,5 +328,137 @@ export class WitnessProxy {
     req.on("end", () => {
       upstreamReq.end();
     });
+  }
+
+  /**
+   * Buffered path: seal before forwarding (fail-closed), scan tool results,
+   * and decide every proposed tool call before the agent sees it.
+   */
+  private async handleInspected(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const startTime = Date.now();
+    const traceId = (req.headers["x-trace-id"] as string) ?? `proxy_${nodeCrypto.randomUUID()}`;
+    const sessionId = (req.headers["x-witness-session"] as string) ?? traceId;
+    const tenantId = (req.headers["x-tenant-id"] as string) ?? this.defaultTenantId;
+    const systemId = (req.headers["x-system-id"] as string) ?? this.defaultSystemId;
+    const subjectId = (req.headers["x-subject-id"] as string) ?? "proxy_client";
+    const guard = this.options.guard;
+
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length;
+      if (size > this.maxBodyBytes) {
+        res.writeHead(413, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Payload Too Large", maxBytes: this.maxBodyBytes }));
+        return;
+      }
+      chunks.push(chunk as Buffer);
+    }
+    const body = Buffer.concat(chunks);
+    const bodyText = body.toString("utf-8");
+    const modelName = /"model"\s*:\s*"([^"]+)"/.exec(bodyText.slice(0, 4096))?.[1] ?? "unknown_model";
+    const inputHash = nodeCrypto.createHash("sha256").update(body).digest("hex");
+
+    // Scan tool results the agent is passing back to the model (once each).
+    if (guard) {
+      const seen = this.seenToolResults.get(sessionId) ?? new Set<string>();
+      this.seenToolResults.set(sessionId, seen);
+      for (const tr of extractToolResults(bodyText)) {
+        const h = await sha256(tr.text);
+        if (seen.has(h)) continue;
+        seen.add(h);
+        const { record: r } = await guard.ingest(tr.text, {
+          agentId: subjectId,
+          sessionId,
+          source: "tool_output",
+          origin: tr.tool ? `${tr.tool} (${tr.id})` : tr.id,
+          trusted: guard.isTrustedToolOutput(tr.tool),
+        });
+        this.onSealed?.(r);
+      }
+    }
+
+    // Fail-closed: the request is on the record before it leaves.
+    const intent = await record(this.sink, {
+      traceId,
+      at: new Date(startTime).toISOString(),
+      subjectId,
+      tenantId,
+      ...(systemId ? { systemId } : {}),
+      operation: "model_request",
+      summary: `${req.method ?? "POST"} ${req.url ?? "/"} (${modelName}) [${body.length} bytes]`,
+      outcome: "ok",
+      provider: this.upstreamUrl.hostname,
+      model: modelName,
+      payloadProof: { inputHash, outputHash: "" },
+    });
+    this.onSealed?.(intent);
+
+    const targetUrl = new URL(req.url ?? "/", this.upstreamUrl);
+    const headers: Record<string, string | string[] | undefined> = { ...req.headers, host: targetUrl.host, "content-length": String(body.length) };
+    for (const h of ["x-trace-id", "x-tenant-id", "x-system-id", "x-subject-id", "x-witness-session", "accept-encoding"]) delete headers[h];
+
+    const upstream = await new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+      const requester = targetUrl.protocol === "https:" ? https.request : http.request;
+      const up = requester(targetUrl, { method: req.method, headers }, (r) => {
+        const parts: Buffer[] = [];
+        r.on("data", (c: Buffer) => parts.push(c));
+        r.on("end", () => resolve({ status: r.statusCode ?? 502, headers: r.headers, body: Buffer.concat(parts) }));
+        r.on("error", reject);
+      });
+      up.on("error", reject);
+      up.end(body);
+    });
+
+    const responseText = upstream.body.toString("utf-8");
+    const toolCalls = extractToolCalls(responseText);
+    // The model that actually answered, which can differ from the one requested (fallbacks, routing).
+    const answeredBy = /"model"\s*:\s*"([^"]+)"/.exec(responseText.slice(0, 4096))?.[1] ?? modelName;
+    const outputHash = nodeCrypto.createHash("sha256").update(upstream.body).digest("hex");
+
+    const sealedResponse = await record(this.sink, {
+      traceId,
+      at: new Date().toISOString(),
+      subjectId,
+      tenantId,
+      ...(systemId ? { systemId } : {}),
+      operation: "model_response",
+      summary: `${upstream.status} from ${answeredBy}${toolCalls.length ? ` proposing ${toolCalls.map((t) => t.name).join(", ")}` : ""}`,
+      outcome: upstream.status < 400 ? "ok" : "failed",
+      provider: this.upstreamUrl.hostname,
+      model: answeredBy,
+      latencyMs: Date.now() - startTime,
+      payloadProof: { inputHash, outputHash },
+    });
+    this.onSealed?.(sealedResponse);
+
+    if (guard) {
+      for (const call of toolCalls) {
+        try {
+          await guard.decide(subjectId, sessionId, call.name, call.args);
+        } catch (err) {
+          if (!(err instanceof WitnessBlockedError)) throw err;
+          if (err.record) this.onSealed?.(err.record);
+          res.writeHead(403, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({
+            error: {
+              type: "witness_blocked",
+              message: err.message,
+              tool: call.name,
+              verdict: err.verdict,
+              evidence: err.record ? { seq: err.record.seal.seq, hash: err.record.seal.hash } : undefined,
+            },
+          }));
+          return;
+        }
+      }
+    }
+
+    const outHeaders = { ...upstream.headers };
+    delete outHeaders["content-length"];
+    delete outHeaders["transfer-encoding"];
+    delete outHeaders["content-encoding"];
+    res.writeHead(upstream.status, { ...outHeaders, "content-length": String(upstream.body.length) });
+    res.end(upstream.body);
   }
 }

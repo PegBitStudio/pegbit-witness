@@ -8,7 +8,8 @@
  */
 
 import { canonical, record, sha256 } from "./audit.ts";
-import type { AuditEntry, AuditSink, SealedEntry } from "./contract.ts";
+import type { AuditSink } from "./audit.ts";
+import type { AuditEntry, SealedEntry } from "./contract.ts";
 
 export interface WitnessClientOptions {
   readonly sink: AuditSink;

@@ -18,7 +18,8 @@
  */
 
 import { canonical, record, sha256 } from "../audit.ts";
-import type { AuditSink, SealedEntry } from "../contract.ts";
+import type { AuditSink } from "../audit.ts";
+import type { SealedEntry } from "../contract.ts";
 
 export interface WrapOpenAIOptions {
   readonly sink: AuditSink;

@@ -193,10 +193,20 @@ export interface AuditSink {
  * because a log server blinked is wrong in a low-stakes chatbot and right in a bank.
  */
 export async function record(sink: AuditSink, entry: AuditEntry): Promise<SealedEntry> {
-  const sealed = await seal(entry, await sink.last());
-  await sink.append(sealed);
-  return sealed;
+  // Reading the tip and appending must be one step per sink, or two concurrent
+  // records (parallel tool calls, say) both seal onto the same tip and the
+  // second is rejected.
+  const previous = recordQueues.get(sink) ?? Promise.resolve();
+  const run = previous.then(async () => {
+    const sealed = await seal(entry, await sink.last());
+    await sink.append(sealed);
+    return sealed;
+  });
+  recordQueues.set(sink, run.then(() => undefined, () => undefined));
+  return run;
 }
+
+const recordQueues = new WeakMap<AuditSink, Promise<void>>();
 
 // ─────────────────────────────────────────────────────────────────────────────
 // IN MEMORY — for tests, and for a host that has not chosen a store yet

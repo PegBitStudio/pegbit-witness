@@ -72,6 +72,38 @@ export interface AuditEntry {
   // Zero-Trust Split-Plane Proofs
   readonly payloadProof?: PayloadProof;
   readonly actionMetadata?: ActionMetadata;
+
+  /** Detection and enforcement result, written by WitnessGuard. */
+  readonly security?: SecurityVerdict;
+}
+
+export type GuardDecision = "allow" | "review" | "block";
+export type Severity = "info" | "low" | "medium" | "high" | "critical";
+
+export interface SecurityFinding {
+  /** Stable rule identifier, e.g. "injection.instruction_override" */
+  readonly rule: string;
+  readonly severity: Severity;
+  readonly description: string;
+  /** OWASP Top 10 for LLM Applications (2025) category, e.g. "LLM01" */
+  readonly owasp?: string;
+  /** MITRE ATLAS technique, e.g. "AML.T0051.001" */
+  readonly atlas?: string;
+  /** Short excerpt of the matched text, when evidence capture is enabled */
+  readonly excerpt?: string;
+}
+
+export interface SecurityVerdict {
+  readonly agentId: string;
+  readonly sessionId: string;
+  readonly decision: GuardDecision;
+  /** 0-100 */
+  readonly riskScore: number;
+  readonly findings: readonly SecurityFinding[];
+  /** Session trust state when the verdict was made */
+  readonly sessionTrust: "trusted" | "untrusted" | "hostile";
+  /** Capabilities the guarded action would exercise */
+  readonly capabilities?: readonly string[];
 }
 
 export interface Seal {

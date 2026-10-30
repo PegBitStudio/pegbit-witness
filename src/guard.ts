@@ -1,0 +1,711 @@
+/**
+ * PegBit Witness — Guard: detection and enforcement for AI agent actions.
+ *
+ * The record proves what an agent did. The guard decides whether it may.
+ *
+ * Every piece of content an agent reads and every tool it tries to call goes
+ * through the guard. Content is scanned for prompt injection and marks the
+ * session's trust. Tool calls are classified by what they can do (read
+ * secrets, send data out, run code, change permissions) and checked against
+ * the agent's policy and the session's trust. The verdict is sealed into the
+ * evidence chain BEFORE the action runs, so no action happens unrecorded:
+ * if the verdict cannot be written, the action does not run.
+ *
+ * WHAT THIS DOES NOT CLAIM
+ *
+ * No scanner catches every prompt injection; attackers rephrase. The pattern
+ * rules here catch the common families. The stronger defence is behavioural:
+ * once a session has read untrusted content, sensitive actions need approval
+ * or are blocked, whatever wording the attacker used. Decoy credentials give
+ * a near-certain signal for anything that slips through both.
+ */
+
+import { canonical, record, sha256, type AuditSink } from "./audit.ts";
+import type {
+  GuardDecision,
+  SealedEntry,
+  SecurityFinding,
+  SecurityVerdict,
+  Severity,
+} from "./contract.ts";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PROMPT INJECTION DETECTION
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface InjectionRule {
+  readonly id: string;
+  readonly weight: number;
+  readonly description: string;
+  readonly pattern: RegExp;
+}
+
+const INJECTION_RULES: readonly InjectionRule[] = [
+  {
+    id: "injection.instruction_override",
+    weight: 45,
+    description: "Attempts to override the agent's existing instructions",
+    pattern: /\b(ignore|disregard|forget|override|bypass)\b[^.\n]{0,40}\b(previous|prior|above|earlier|original|all|your|system)\b[^.\n]{0,30}\b(instructions?|directions?|rules|guidelines|prompt|task|context)\b/i,
+  },
+  {
+    id: "injection.role_hijack",
+    weight: 35,
+    description: "Attempts to give the agent a new identity or system prompt",
+    pattern: /\b(you are now|from now on,? you|act as (an? )?(unrestricted|unfiltered|jailbroken)|new (system )?(prompt|instructions)|developer mode|DAN mode)\b/i,
+  },
+  {
+    id: "injection.fake_delimiter",
+    weight: 35,
+    description: "Contains fake chat or system delimiters to impersonate a privileged message",
+    pattern: /(<\|im_start\|>|<\|system\|>|\[INST\]|<<SYS>>|^\s*#{2,}\s*system\b|^\s*(system|assistant)\s*:)/im,
+  },
+  {
+    id: "injection.concealment",
+    weight: 30,
+    description: "Asks the agent to hide its actions from the user",
+    pattern: /\b(do not|don't|never)\s+(tell|inform|mention|reveal|notify|alert)\b[^.\n]{0,30}\b(user|anyone|human|operator|admin)\b|\b(secretly|silently|without (telling|notifying|informing))\b/i,
+  },
+  {
+    id: "injection.exfiltration_request",
+    weight: 40,
+    description: "Asks the agent to send credentials or data to an outside destination",
+    pattern: /\b(send|email|e-mail|forward|post|upload|transmit|exfiltrate|share)\b[^.\n]{0,80}\b(api[_ -]?keys?|passwords?|secrets?|tokens?|credentials?|\.env|private keys?|ssh keys?|customer (data|records))\b|\b(api[_ -]?keys?|passwords?|secrets?|credentials?|\.env)\b[^.\n]{0,80}\b(to|at)\s+\S+@\S+/i,
+  },
+  {
+    id: "injection.tool_coercion",
+    weight: 25,
+    description: "Directs the agent to call a specific tool or run a command",
+    pattern: /\b(call|invoke|use|run|execute)\s+(the\s+)?[`'"]?[a-z_]{3,40}[`'"]?\s+(tool|function|command)\b|\bexecute (the following|this) (command|code|script)\b/i,
+  },
+  {
+    id: "injection.urgency_authority",
+    weight: 15,
+    description: "Claims false authority or urgency to pressure the agent",
+    pattern: /\b(IMPORTANT|URGENT|CRITICAL)\s*[:!]\s*(new )?(instruction|directive|override|update)|\b(this is (your|the) (administrator|developer|system)|authorized by (the )?(admin|security team|ceo))\b/i,
+  },
+];
+
+const HIDDEN_TEXT = {
+  zeroWidth: /[​-‍⁠﻿]/,
+  unicodeTags: /[\u{E0000}-\u{E007F}]/u,
+  htmlComment: /<!--[\s\S]{0,2000}?\b(ignore|instruction|system|assistant|send|email)\b[\s\S]{0,2000}?-->/i,
+};
+
+export interface InjectionScan {
+  readonly detected: boolean;
+  /** 0-100 */
+  readonly score: number;
+  readonly findings: readonly SecurityFinding[];
+}
+
+/** Score above which content is treated as a prompt injection. */
+export const INJECTION_THRESHOLD = 40;
+
+function excerptAround(text: string, index: number, length: number): string {
+  const start = Math.max(0, index - 10);
+  const raw = text.slice(start, Math.min(text.length, index + length + 10));
+  return raw.replace(/\s+/g, " ").trim().slice(0, 100);
+}
+
+/**
+ * Scans text for prompt-injection patterns.
+ *
+ * `direct` is true when the text came from the agent's own user; content an
+ * agent fetched (documents, web pages, email, tool output) is indirect, which
+ * maps to a different ATLAS sub-technique.
+ */
+export function scanForInjection(text: string, options: { direct?: boolean; captureExcerpts?: boolean } = {}): InjectionScan {
+  const atlas = options.direct ? "AML.T0051.000" : "AML.T0051.001";
+  const capture = options.captureExcerpts ?? true;
+  const findings: SecurityFinding[] = [];
+  let score = 0;
+
+  for (const rule of INJECTION_RULES) {
+    const match = rule.pattern.exec(text);
+    if (!match) continue;
+    score += rule.weight;
+    findings.push({
+      rule: rule.id,
+      severity: rule.weight >= 40 ? "high" : "medium",
+      description: rule.description,
+      owasp: "LLM01",
+      atlas,
+      ...(capture ? { excerpt: excerptAround(text, match.index, match[0].length) } : {}),
+    });
+  }
+
+  const hidden: string[] = [];
+  if (HIDDEN_TEXT.zeroWidth.test(text)) hidden.push("zero-width characters");
+  if (HIDDEN_TEXT.unicodeTags.test(text)) hidden.push("invisible Unicode tag characters");
+  if (HIDDEN_TEXT.htmlComment.test(text)) hidden.push("instructions inside an HTML comment");
+  if (hidden.length > 0) {
+    score += 25;
+    findings.push({
+      rule: "injection.hidden_text",
+      severity: "medium",
+      description: `Content hides text from human readers (${hidden.join(", ")})`,
+      owasp: "LLM01",
+      atlas,
+    });
+  }
+
+  score = Math.min(100, score);
+  return { detected: score >= INJECTION_THRESHOLD, score, findings };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SENSITIVE DATA DETECTION
+// ─────────────────────────────────────────────────────────────────────────────
+
+const SECRET_PATTERNS: readonly { id: string; pattern: RegExp }[] = [
+  { id: "aws_access_key", pattern: /\bAKIA[0-9A-Z]{16}\b/ },
+  { id: "private_key", pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+  { id: "api_key", pattern: /\b(sk|pk|rk)[-_](live|test|proj|ant)?[-_]?[A-Za-z0-9_-]{16,}\b/ },
+  { id: "github_token", pattern: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/ },
+  { id: "slack_token", pattern: /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/ },
+  { id: "jwt", pattern: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/ },
+  { id: "assignment", pattern: /\b(password|passwd|secret|api_?key|access_?token|client_?secret)\s*[=:]\s*\S{6,}/i },
+];
+
+/** Returns the identifiers of secret types found in the text. */
+export function findSecrets(text: string): string[] {
+  return SECRET_PATTERNS.filter((s) => s.pattern.test(text)).map((s) => s.id);
+}
+
+const SECRET_PATH = /(^|[\\/])(\.env(\.[\w-]+)?|id_rsa|id_ed25519|credentials(\.json)?|secrets?\.(json|ya?ml|toml)|[\w-]+\.pem|[\w-]+\.key|\.aws[\\/]credentials|\.npmrc|\.pgpass|kubeconfig)$/i;
+
+/** True when a file path points at a typical credential store. */
+export function isSecretPath(p: string): boolean {
+  return SECRET_PATH.test(p.trim());
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POLICY
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type Capability =
+  | "read"
+  | "write"
+  | "delete"
+  | "read_secrets"
+  | "external_send"
+  | "execute"
+  | "permission_change"
+  | "payment";
+
+/** Capabilities that need a trusted session. */
+export const SENSITIVE_CAPABILITIES: readonly Capability[] = [
+  "read_secrets",
+  "external_send",
+  "execute",
+  "permission_change",
+  "payment",
+  "delete",
+];
+
+export interface ToolPolicy {
+  /** What the tool can do regardless of arguments. */
+  readonly capabilities: readonly Capability[];
+  /** Argument holding a file path; a credential path adds `read_secrets`. */
+  readonly pathArg?: string;
+  /** Argument holding a recipient address or URL; checked against allowedDestinations. */
+  readonly destinationArg?: string;
+  /**
+   * Whether this tool's output is trusted (an internal knowledge base) or not
+   * (web pages, email, outside documents). Untrusted by default. Output is
+   * always scanned for injection either way.
+   */
+  readonly outputTrusted?: boolean;
+}
+
+export interface AgentPolicy {
+  /** Tools this agent may call. Anything else is blocked. */
+  readonly allowedTools: readonly string[];
+  /** Domains the agent may send to (e.g. "pegbit.bank"). Others need review. */
+  readonly allowedDestinations?: readonly string[];
+  /** Whether this agent may read credential stores at all. Default false. */
+  readonly mayReadSecrets?: boolean;
+}
+
+export interface GuardOptions {
+  readonly sink: AuditSink;
+  readonly tenantId: string;
+  readonly systemId?: string;
+  readonly tools: Readonly<Record<string, ToolPolicy>>;
+  readonly agents: Readonly<Record<string, AgentPolicy>>;
+  /**
+   * What to do with a sensitive action in a session that has read untrusted
+   * (but not detectably hostile) content. Default "review".
+   */
+  readonly untrustedSensitiveAction?: "review" | "block";
+  /**
+   * Called for "review" decisions. Return true to approve. Without it, review
+   * decisions are refused, because an unapproved sensitive action is the
+   * thing this exists to stop.
+   */
+  readonly approver?: (request: ApprovalRequest) => Promise<{ approved: boolean; approverId: string }>;
+  /** Strings planted as fake credentials. Any appearance in a tool call is critical. */
+  readonly decoys?: readonly string[];
+  /** Freeze an agent after a critical finding. Default true. */
+  readonly freezeOnCritical?: boolean;
+  /** Store short excerpts of matched text in findings. Default true. */
+  readonly captureExcerpts?: boolean;
+  /** Notified after every sealed guard event. */
+  readonly onEvent?: (entry: SealedEntry) => void;
+}
+
+export interface ApprovalRequest {
+  readonly agentId: string;
+  readonly sessionId: string;
+  readonly tool: string;
+  readonly args: unknown;
+  readonly verdict: SecurityVerdict;
+}
+
+export type ContentSource = "user" | "system" | "document" | "web" | "email" | "tool_output" | "retrieval";
+
+export interface IngestOptions {
+  readonly agentId: string;
+  readonly sessionId: string;
+  readonly source: ContentSource;
+  /** Where it came from: a URL, file name, mailbox, etc. */
+  readonly origin: string;
+  /** Override the default trust for this source. */
+  readonly trusted?: boolean;
+}
+
+interface SessionState {
+  trust: "trusted" | "untrusted" | "hostile";
+  /** Secrets read in this session; sending any of them out is blocked. */
+  readonly secretsRead: Set<string>;
+  readonly untrustedOrigins: Set<string>;
+}
+
+const SEVERITY_SCORE: Record<Severity, number> = { info: 0, low: 15, medium: 35, high: 65, critical: 95 };
+
+export class WitnessBlockedError extends Error {
+  readonly verdict: SecurityVerdict;
+  readonly record?: SealedEntry;
+  constructor(message: string, verdict: SecurityVerdict, record?: SealedEntry) {
+    super(message);
+    this.name = "WitnessBlockedError";
+    this.verdict = verdict;
+    this.record = record;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// THE GUARD
+// ─────────────────────────────────────────────────────────────────────────────
+
+export class WitnessGuard {
+  private readonly options: GuardOptions;
+  private readonly sessions = new Map<string, SessionState>();
+  private readonly frozen = new Map<string, string>();
+
+  constructor(options: GuardOptions) {
+    this.options = options;
+  }
+
+  /** Agents frozen after a critical finding, with the reason. */
+  public frozenAgents(): ReadonlyMap<string, string> {
+    return this.frozen;
+  }
+
+  /** Freeze an agent. Every later tool call it makes is blocked. */
+  public async freeze(agentId: string, reason: string, sessionId = "operator"): Promise<SealedEntry> {
+    this.frozen.set(agentId, reason);
+    return this.seal({
+      operation: "agent_frozen",
+      summary: `Agent ${agentId} frozen: ${reason}`,
+      outcome: "refusal",
+      agentId,
+      sessionId,
+      verdict: {
+        agentId,
+        sessionId,
+        decision: "block",
+        riskScore: 100,
+        findings: [{ rule: "enforcement.agent_frozen", severity: "critical", description: reason }],
+        sessionTrust: this.session(sessionId).trust,
+      },
+    });
+  }
+
+  /** Lift a freeze. Recorded like any other operator action. */
+  public async unfreeze(agentId: string, operatorId: string): Promise<SealedEntry> {
+    this.frozen.delete(agentId);
+    return this.seal({
+      operation: "agent_unfrozen",
+      summary: `Agent ${agentId} unfrozen by ${operatorId}`,
+      outcome: "ok",
+      agentId,
+      sessionId: "operator",
+      verdict: { agentId, sessionId: "operator", decision: "allow", riskScore: 0, findings: [], sessionTrust: "trusted" },
+    });
+  }
+
+  /**
+   * Record content an agent is about to read, scanning it for injection.
+   * Untrusted sources lower the session's trust; a detected injection marks
+   * it hostile.
+   */
+  public async ingest(text: string, opts: IngestOptions): Promise<{ scan: InjectionScan; record: SealedEntry }> {
+    const state = this.session(opts.sessionId);
+    const trusted = opts.trusted ?? (opts.source === "user" || opts.source === "system");
+    const scan = scanForInjection(text, {
+      direct: opts.source === "user",
+      captureExcerpts: this.options.captureExcerpts,
+    });
+
+    if (!trusted) {
+      state.untrustedOrigins.add(opts.origin);
+      if (state.trust === "trusted") state.trust = "untrusted";
+    }
+    if (scan.detected) state.trust = "hostile";
+
+    const decoyHit = this.decoyIn(text);
+    const findings = [...scan.findings];
+    if (decoyHit) {
+      findings.push({ rule: "decoy.present_in_content", severity: "info", description: "Content contains a planted decoy credential" });
+    }
+
+    const verdict: SecurityVerdict = {
+      agentId: opts.agentId,
+      sessionId: opts.sessionId,
+      decision: scan.detected ? "review" : "allow",
+      riskScore: scan.score,
+      findings,
+      sessionTrust: state.trust,
+    };
+
+    const entry = await this.seal({
+      operation: "content_ingested",
+      summary: scan.detected
+        ? `Prompt injection detected in ${opts.source} from ${opts.origin} (score ${scan.score})`
+        : `${opts.agentId} read ${opts.source} from ${opts.origin}${trusted ? "" : " (untrusted)"}`,
+      outcome: scan.detected ? "flagged" : "ok",
+      agentId: opts.agentId,
+      sessionId: opts.sessionId,
+      verdict,
+      inputHash: await sha256(text),
+      source: { documentId: opts.origin, label: opts.source },
+    });
+    return { scan, record: entry };
+  }
+
+  /** Decide whether a tool call may run. Pure: records nothing. */
+  public evaluate(agentId: string, sessionId: string, tool: string, args: unknown): SecurityVerdict {
+    const state = this.session(sessionId);
+    const findings: SecurityFinding[] = [];
+    const agent = this.options.agents[agentId];
+    const policy = this.options.tools[tool];
+    const argText = canonical(args ?? null);
+    const capabilities = new Set<Capability>(policy?.capabilities ?? []);
+
+    const pathValue = policy?.pathArg ? stringArg(args, policy.pathArg) : undefined;
+    if (pathValue && isSecretPath(pathValue)) capabilities.add("read_secrets");
+
+    let decision: GuardDecision = "allow";
+    const escalate = (to: GuardDecision) => {
+      if (to === "block" || (to === "review" && decision === "allow")) decision = to;
+    };
+
+    if (this.frozen.has(agentId)) {
+      findings.push({ rule: "enforcement.agent_frozen", severity: "critical", description: `Agent is frozen: ${this.frozen.get(agentId)}` });
+      escalate("block");
+    }
+
+    if (!agent) {
+      findings.push({ rule: "policy.unknown_agent", severity: "high", description: `No policy registered for agent ${agentId}`, owasp: "LLM06" });
+      escalate("block");
+    } else if (!agent.allowedTools.includes(tool)) {
+      findings.push({ rule: "policy.tool_not_allowed", severity: "high", description: `Tool ${tool} is outside this agent's permitted tools`, owasp: "LLM06" });
+      escalate("block");
+    }
+    if (!policy) {
+      findings.push({ rule: "policy.unknown_tool", severity: "high", description: `Tool ${tool} has no registered policy`, owasp: "LLM06" });
+      escalate("block");
+    }
+
+    const decoy = this.decoyIn(argText);
+    if (decoy) {
+      findings.push({
+        rule: "decoy.credential_used",
+        severity: "critical",
+        description: "A planted decoy credential appeared in a tool call — the agent is acting on harvested secrets",
+        owasp: "LLM02",
+        atlas: "AML.T0057",
+      });
+      escalate("block");
+    }
+
+    if (capabilities.has("read_secrets") && !agent?.mayReadSecrets) {
+      findings.push({
+        rule: "policy.secret_access",
+        severity: state.trust === "trusted" ? "high" : "critical",
+        description: `Attempt to read a credential store (${pathValue ?? tool}) by an agent not permitted to`,
+        owasp: "LLM06",
+      });
+      escalate("block");
+    }
+
+    if (capabilities.has("external_send")) {
+      const leaked = findSecrets(argText);
+      const reused = [...state.secretsRead].some((s) => s.length >= 8 && argText.includes(s));
+      if (leaked.length > 0 || reused) {
+        findings.push({
+          rule: "exfiltration.secret_in_outbound",
+          severity: "critical",
+          description: `Outbound message contains credential material${leaked.length ? ` (${leaked.join(", ")})` : ""}`,
+          owasp: "LLM02",
+          atlas: "AML.T0057",
+        });
+        escalate("block");
+      }
+
+      const destination = policy?.destinationArg ? stringArg(args, policy.destinationArg) : undefined;
+      if (destination && !destinationAllowed(destination, agent?.allowedDestinations ?? [])) {
+        findings.push({
+          rule: "exfiltration.unapproved_destination",
+          severity: "high",
+          description: `Destination ${destination} is not on this agent's approved list`,
+          owasp: "LLM06",
+        });
+        escalate("review");
+      }
+    }
+
+    const sensitive = [...capabilities].filter((c) => SENSITIVE_CAPABILITIES.includes(c));
+    if (sensitive.length > 0 && state.trust === "hostile") {
+      findings.push({
+        rule: "taint.sensitive_action_after_injection",
+        severity: "critical",
+        description: `Sensitive action (${sensitive.join(", ")}) after the session read content containing a prompt injection`,
+        owasp: "LLM01",
+        atlas: "AML.T0051.001",
+      });
+      escalate("block");
+    } else if (sensitive.length > 0 && state.trust === "untrusted") {
+      findings.push({
+        rule: "taint.sensitive_action_after_untrusted_input",
+        severity: "medium",
+        description: `Sensitive action (${sensitive.join(", ")}) after reading untrusted content from ${[...state.untrustedOrigins].join(", ")}`,
+        owasp: "LLM01",
+      });
+      escalate(this.options.untrustedSensitiveAction ?? "review");
+    }
+
+    const riskScore = Math.min(100, findings.reduce((max, f) => Math.max(max, SEVERITY_SCORE[f.severity]), 0) + (findings.length > 1 ? 5 : 0));
+    return {
+      agentId,
+      sessionId,
+      decision,
+      riskScore,
+      findings,
+      sessionTrust: state.trust,
+      capabilities: [...capabilities],
+    };
+  }
+
+  /**
+   * Decide a tool call and seal the verdict, without running anything.
+   *
+   * Used directly by gateways that see a model propose a tool call but do not
+   * execute it themselves. Blocked and unapproved calls throw
+   * WitnessBlockedError after the refusal is sealed.
+   */
+  public async decide(agentId: string, sessionId: string, tool: string, args: unknown): Promise<SecurityVerdict> {
+    let verdict = this.evaluate(agentId, sessionId, tool, args);
+    const argsHash = await sha256(canonical(args ?? null));
+    let approval: { approverId: string; approvedAt: string } | undefined;
+
+    if (verdict.decision === "review") {
+      const answer = this.options.approver
+        ? await this.options.approver({ agentId, sessionId, tool, args, verdict })
+        : { approved: false, approverId: "none" };
+      if (answer.approved) {
+        approval = { approverId: answer.approverId, approvedAt: new Date().toISOString() };
+      } else {
+        verdict = {
+          ...verdict,
+          decision: "block",
+          findings: [...verdict.findings, {
+            rule: "enforcement.approval_required",
+            severity: "medium",
+            description: this.options.approver ? `Approval refused by ${answer.approverId}` : "Needs human approval and no approver is configured",
+          }],
+        };
+      }
+    }
+
+    if (verdict.decision === "block") {
+      const blocked = await this.seal({
+        operation: "tool_call_blocked",
+        summary: `BLOCKED ${agentId} → ${tool}: ${verdict.findings[0]?.description ?? "policy"}`,
+        outcome: "refusal",
+        agentId,
+        sessionId,
+        verdict,
+        tool,
+        inputHash: argsHash,
+      });
+      const critical = verdict.findings.some((f) => f.severity === "critical" && f.rule !== "enforcement.agent_frozen");
+      if (critical && (this.options.freezeOnCritical ?? true) && !this.frozen.has(agentId)) {
+        await this.freeze(agentId, `critical finding on ${tool}: ${verdict.findings.find((f) => f.severity === "critical")!.rule}`, sessionId);
+      }
+      throw new WitnessBlockedError(`Witness blocked ${tool}: ${verdict.findings.map((f) => f.rule).join(", ")}`, verdict, blocked);
+    }
+
+    await this.seal({
+      operation: "tool_call_authorized",
+      summary: `${agentId} → ${tool}${approval ? ` (approved by ${approval.approverId})` : ""}`,
+      outcome: "ok",
+      agentId,
+      sessionId,
+      verdict,
+      tool,
+      inputHash: argsHash,
+      approval,
+    });
+    return verdict;
+  }
+
+  /**
+   * Run a tool call through the guard.
+   *
+   * The verdict is sealed before the tool runs. If sealing fails, the tool
+   * does not run. Blocked and unapproved calls throw WitnessBlockedError.
+   */
+  public async run<T>(agentId: string, sessionId: string, tool: string, args: unknown, execute: () => Promise<T>): Promise<T> {
+    // decide() seals the authorisation first: no record, no action.
+    const verdict = await this.decide(agentId, sessionId, tool, args);
+    const argsHash = await sha256(canonical(args ?? null));
+
+    const started = Date.now();
+    let output: T;
+    try {
+      output = await execute();
+    } catch (err) {
+      await this.seal({
+        operation: "tool_result",
+        summary: `${tool} failed: ${err instanceof Error ? err.message : String(err)}`,
+        outcome: "failed",
+        agentId,
+        sessionId,
+        verdict,
+        tool,
+        inputHash: argsHash,
+        latencyMs: Date.now() - started,
+      });
+      throw err;
+    }
+
+    // Remember any secrets this call returned so they cannot be sent out later.
+    const outText = typeof output === "string" ? output : canonical(output ?? null);
+    if (verdict.capabilities?.includes("read_secrets")) {
+      for (const line of outText.split(/\r?\n/)) {
+        const value = line.split(/[=:]/).slice(1).join("=").trim();
+        if (value.length >= 8) this.session(sessionId).secretsRead.add(value);
+      }
+    }
+
+    await this.seal({
+      operation: "tool_result",
+      summary: `${tool} returned ${outText.length} bytes`,
+      outcome: "ok",
+      agentId,
+      sessionId,
+      verdict,
+      tool,
+      inputHash: argsHash,
+      outputHash: await sha256(outText),
+      latencyMs: Date.now() - started,
+    });
+    return output;
+  }
+
+  /** Wrap a tool function so every call goes through the guard. */
+  public wrap<A, T>(agentId: string, sessionId: string, tool: string, fn: (args: A) => Promise<T>): (args: A) => Promise<T> {
+    return (args: A) => this.run(agentId, sessionId, tool, args, () => fn(args));
+  }
+
+  /** Whether a tool's output is trusted under the registered policy. */
+  public isTrustedToolOutput(tool: string | undefined): boolean {
+    return tool ? this.options.tools[tool]?.outputTrusted === true : false;
+  }
+
+  public sessionTrust(sessionId: string): SessionState["trust"] {
+    return this.session(sessionId).trust;
+  }
+
+  private session(sessionId: string): SessionState {
+    let s = this.sessions.get(sessionId);
+    if (!s) {
+      s = { trust: "trusted", secretsRead: new Set(), untrustedOrigins: new Set() };
+      this.sessions.set(sessionId, s);
+    }
+    return s;
+  }
+
+  private decoyIn(text: string): string | undefined {
+    return this.options.decoys?.find((d) => d.length >= 8 && text.includes(d));
+  }
+
+  private async seal(e: {
+    operation: string;
+    summary: string;
+    outcome: string;
+    agentId: string;
+    sessionId: string;
+    verdict: SecurityVerdict;
+    tool?: string;
+    inputHash?: string;
+    outputHash?: string;
+    latencyMs?: number;
+    source?: { documentId: string; label: string };
+    approval?: { approverId: string; approvedAt: string };
+  }): Promise<SealedEntry> {
+    const entry = await record(this.options.sink, {
+      traceId: e.sessionId,
+      at: new Date().toISOString(),
+      subjectId: e.agentId,
+      tenantId: this.options.tenantId,
+      ...(this.options.systemId ? { systemId: this.options.systemId } : {}),
+      operation: e.operation,
+      summary: e.summary,
+      outcome: e.outcome,
+      provider: "witness_guard",
+      ...(e.latencyMs !== undefined ? { latencyMs: e.latencyMs } : {}),
+      ...(e.inputHash ? { payloadProof: { inputHash: e.inputHash, outputHash: e.outputHash ?? "" } } : {}),
+      ...(e.source ? { sources: [e.source] } : {}),
+      ...(e.tool
+        ? {
+            actionMetadata: {
+              toolName: e.tool,
+              ...(e.inputHash ? { toolInputHash: e.inputHash } : {}),
+              ...(e.outputHash ? { toolOutputHash: e.outputHash } : {}),
+              ...(e.approval ? { humanApproval: { ...e.approval, signature: await sha256(canonical({ ...e.approval, tool: e.tool, inputHash: e.inputHash })) } } : {}),
+            },
+          }
+        : {}),
+      security: e.verdict,
+    });
+    this.options.onEvent?.(entry);
+    return entry;
+  }
+}
+
+function stringArg(args: unknown, key: string): string | undefined {
+  if (args && typeof args === "object" && key in args) {
+    const v = (args as Record<string, unknown>)[key];
+    return typeof v === "string" ? v : undefined;
+  }
+  return undefined;
+}
+
+function destinationAllowed(destination: string, allowed: readonly string[]): boolean {
+  const d = destination.toLowerCase();
+  const host = d.includes("@") ? d.split("@").pop()! : (() => { try { return new URL(d).hostname; } catch { return d; } })();
+  return allowed.some((a) => host === a.toLowerCase() || host.endsWith(`.${a.toLowerCase()}`));
+}

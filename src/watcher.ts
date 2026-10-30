@@ -12,7 +12,8 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { record, sha256, canonical } from "./audit.ts";
 import { FileAppendSink } from "./storage.ts";
-import type { AuditSink, SealedEntry } from "./contract.ts";
+import type { AuditSink } from "./audit.ts";
+import type { SealedEntry } from "./contract.ts";
 
 export interface WatcherOptions {
   /** Directory to monitor */

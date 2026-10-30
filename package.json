@@ -22,7 +22,10 @@
     "watch": "node --experimental-strip-types src/cli.ts watch",
     "demo:live": "node --experimental-strip-types examples/showcase.ts",
     "build": "node scripts/build-static.js",
-    "build:py": "uv build python"
+    "build:py": "uv build python",
+    "demo:server": "node --experimental-strip-types examples/demo/start.ts",
+    "demo:agent": "node --experimental-strip-types examples/demo/agent.ts",
+    "demo:tamper": "node --experimental-strip-types examples/demo/tamper.ts"
   },
   "keywords": [
     "ai-governance",
@@ -39,5 +42,8 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.5.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.3.0"
   }
 }

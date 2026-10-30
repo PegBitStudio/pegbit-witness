@@ -1249,15 +1249,13 @@ tr:last-child td { border-bottom: none; }
     </div>
 
     <div class="source-buttons">
-      <button class="btn-pill" id="btnLiveStream" onclick="toggleLocalLiveStream(this)" style="font-weight:700;border-color:#10B981;color:#047857;">🟢 Stream Local PC</button>
+      <button class="btn-pill" id="btnLiveStream" onclick="toggleLocalLiveStream(this)" style="font-weight:700;border-color:#10B981;color:#047857;">🟢 Connect Live Witness Server</button>
       <button class="btn-pill active" id="btnLoadBanking" onclick="loadChainPreset('/demo/commercial_credit_evidence.jsonl', this)">Commercial Underwriter</button>
       <button class="btn-pill" id="btnLoadShowcase" onclick="loadChainPreset('/demo/live_showcase_evidence.jsonl', this)">Agent Showcase</button>
       <button class="btn-pill danger" id="btnLoadTampered" onclick="loadChainPreset('/demo/live_tampered_attack.jsonl', this)">Test Tamper Attack</button>
-      <button class="btn-pill danger" onclick="simulateRogueAgentBreakout()" style="border-color:#DC2626;color:#DC2626;font-weight:700;">🚨 Simulate Rogue Agent Breakout</button>
-      <button class="btn-pill" id="btnTripBreaker" onclick="triggerAgentKillSwitch('Manual Compliance Drill')" style="color:#B91C1C;">🛑 Circuit Breaker</button>
+      <button class="btn-pill" id="btnTripBreaker" onclick="triggerAgentKillSwitch('Frozen by operator from the dashboard')" style="color:#B91C1C;">🛑 Freeze Agent</button>
       <button class="btn-pill" onclick="document.getElementById('fileUploadInput').click()">Upload .jsonl</button>
       <input type="file" id="fileUploadInput" accept=".jsonl,.json" style="display:none;" onchange="handleFileUpload(event)">
-      <button class="btn btn-sim" onclick="simulateLiveAction()">⚡ Simulate Live AI Event</button>
     </div>
   </div>
 
@@ -1275,11 +1273,11 @@ tr:last-child td { border-bottom: none; }
     <div style="display:flex;align-items:center;gap:12px;">
       <div class="pulse-dot danger"></div>
       <div>
-        <strong style="color:#FECACA;font-size:13.5px;display:block;">🛑 ACTIVE AGENT QUARANTINE ENFORCED: Autonomous Actions Blocked</strong>
+        <strong style="color:#FECACA;font-size:13.5px;display:block;">🛑 AGENT FROZEN: every tool call it makes is blocked</strong>
         <span style="font-size:12px;color:#FCA5A5;" id="quarantineDetails">Agent isolated by Compliance Circuit Breaker. Execution tokens revoked across workspace.</span>
       </div>
     </div>
-    <button class="btn btn-secondary" style="font-size:11px;padding:6px 12px;background:#fff;color:#7F1D1D;font-weight:700;" onclick="releaseAgentQuarantine()">↩️ Release Quarantine (Auditor Sign-off)</button>
+    <button class="btn btn-secondary" style="font-size:11px;padding:6px 12px;background:#fff;color:#7F1D1D;font-weight:700;" onclick="releaseAgentQuarantine()">↩️ Unfreeze (recorded with your ID)</button>
   </div>
 
   <!-- Executive Anomaly Triage Alert Banner -->
@@ -1292,8 +1290,8 @@ tr:last-child td { border-bottom: none; }
       </div>
     </div>
     <div class="anomaly-actions">
-      <button class="btn-killswitch" id="btnKillswitchBanner" onclick="triggerAgentKillSwitch('Autonomous Rogue Behavior / Perimeter Violation')">
-        ⚡ Trigger Agent Kill-Switch
+      <button class="btn-killswitch" id="btnKillswitchBanner" onclick="triggerAgentKillSwitch('Frozen by operator after alert review')">
+        ⚡ Freeze Agent
       </button>
       <button class="btn-alert-triage" id="btnTriageToggle" onclick="toggleTriageFilter()">
         Filter to Active Alerts (<span id="anomalyCountSpan">0</span>)
@@ -1313,35 +1311,35 @@ tr:last-child td { border-bottom: none; }
       </div>
       <div class="posture-details">
         <div class="posture-title">
-          <span>AI Security Posture &amp; Threat Health (CSPM)</span>
+          <span>AI Security Posture</span>
           <span class="posture-status-pill" id="postureStatusPill">● Enterprise Hardened</span>
         </div>
         <div class="posture-bar-bg">
           <div class="posture-bar-fill" id="postureBarFill" style="width: 100%;"></div>
         </div>
         <div class="posture-standards">
-          <span class="standard-chip"><strong style="color:#10B981;">✓</strong> EU AI Act Art. 12 &amp; 14</span>
-          <span class="standard-chip"><strong style="color:#10B981;">✓</strong> ISO/IEC 42001 (Model Controls)</span>
-          <span class="standard-chip"><strong style="color:#10B981;">✓</strong> FRE 902(13) Legal Non-Repudiation</span>
-          <span class="standard-chip" id="chipRogueDefense"><strong style="color:#10B981;">✓</strong> Rogue Agent Breakout Defenses: Active</span>
+          <span class="standard-chip"><strong style="color:#10B981;">✓</strong> Evidence for EU AI Act Art. 12 &amp; 14</span>
+          <span class="standard-chip"><strong style="color:#10B981;">✓</strong> Mapped to ISO/IEC 42001</span>
+          <span class="standard-chip"><strong style="color:#10B981;">✓</strong> Supports FRE 902(13) evidence</span>
+          <span class="standard-chip" id="chipRogueDefense"><strong style="color:#10B981;">✓</strong> OWASP LLM Top 10 &amp; MITRE ATLAS mapped</span>
         </div>
       </div>
     </div>
     <div class="posture-stats">
       <div class="pstat-item">
-        <div class="pstat-label">Rogue Breakouts</div>
+        <div class="pstat-label">Actions Blocked</div>
         <div class="pstat-val" id="pstatBreakouts">0</div>
       </div>
       <div class="pstat-item">
-        <div class="pstat-label">Privilege Escalations</div>
+        <div class="pstat-label">Injections Detected</div>
         <div class="pstat-val" id="pstatEscalations">0</div>
       </div>
       <div class="pstat-item">
-        <div class="pstat-label">Defense Evasions</div>
+        <div class="pstat-label">Agents Frozen</div>
         <div class="pstat-val" id="pstatEvasions">0</div>
       </div>
       <div class="pstat-item">
-        <div class="pstat-label">Kill-Switch State</div>
+        <div class="pstat-label">Kill Switch</div>
         <div class="pstat-val" id="pstatKillswitch" style="color:#10B981;font-size:12px;">READY</div>
       </div>
     </div>
@@ -1742,76 +1740,62 @@ function classifyBlockSeverity(e, verificationResult) {
       threatType = "tamper";
     }
   }
+  if (threatType === "tamper") {
+    return { level: baseLevel, label: baseLabel, reason: baseReason, regulatoryImpact: baseImpact, owaspTag, mitreTag, threatType, isDismissed: !!dismissal, dismissal: dismissal || null };
+  }
 
   const summaryLower = (e.summary || "").toLowerCase();
   const subjectLower = (e.subjectId || "").toLowerCase();
   const opLower = (e.operation || "").toLowerCase();
 
-  // 2. Vector A: Rogue Agent Defense Evasion (Erasing or modifying audit chain)
-  if (
-    summaryLower.includes(".witness") ||
-    summaryLower.includes("evidence.jsonl") ||
-    summaryLower.includes("ledger.jsonl") ||
-    subjectLower.includes(".witness") ||
-    (opLower.includes("file_deleted") && summaryLower.includes("evidence"))
-  ) {
-    baseLevel = "critical";
-    baseLabel = "🚨 ROGUE AGENT: DEFENSE EVASION";
-    baseReason = "Unauthorized agent attempted mutation or deletion of cryptographic evidence ledger";
-    baseImpact = "FRE 902(13) Spoliation / SEC 17a-4 Anti-Tamper Violation";
-    owaspTag = "OWASP-LLM06: Excessive Agency";
-    mitreTag = "MITRE-ATLAS AML.T0040 (Defense Evasion)";
-    threatType = "rogue_defense_evasion";
+  // 2. Guard verdicts: detection and enforcement decided and sealed by the Witness server
+  const sec = e.security;
+  if (sec) {
+    const rank = { info: 0, low: 1, medium: 2, high: 3, critical: 4 };
+    const findings = sec.findings || [];
+    const top = findings.slice().sort((a, b) => (rank[b.severity] || 0) - (rank[a.severity] || 0))[0];
+    const tool = e.actionMetadata?.toolName || "tool";
+    owaspTag = top?.owasp ? `OWASP ${top.owasp}` : "OWASP: none";
+    mitreTag = top?.atlas ? `ATLAS ${top.atlas}` : "ATLAS: none";
+    baseReason = top ? top.description : "Allowed by policy";
+    baseImpact = `Risk ${sec.riskScore}/100 · session ${sec.sessionTrust} · decided before execution`;
+
+    if (opLower === "tool_call_blocked") {
+      baseLevel = "critical"; baseLabel = `⛔ BLOCKED: ${tool}`; threatType = "blocked";
+      baseReason = findings.map(f => f.description).join(" · ");
+    } else if (opLower === "content_ingested" && e.outcome === "flagged") {
+      baseLevel = "critical"; baseLabel = "🚨 PROMPT INJECTION DETECTED"; threatType = "injection";
+      baseReason = findings.map(f => f.description + (f.excerpt ? ` — “${f.excerpt}”` : "")).join(" · ");
+    } else if (opLower === "agent_frozen") {
+      baseLevel = "warn"; baseLabel = "🛑 AGENT FROZEN"; threatType = "frozen";
+      baseReason = e.summary;
+    } else if (opLower === "agent_unfrozen") {
+      baseLevel = "info"; baseLabel = "AGENT RELEASED"; threatType = "release"; baseReason = e.summary;
+    } else if (sec.decision === "review") {
+      baseLevel = "warn"; baseLabel = "HUMAN APPROVAL RECORDED"; threatType = "review";
+    } else if (sec.sessionTrust !== "trusted") {
+      baseLabel = "UNTRUSTED CONTEXT"; threatType = "untrusted";
+    } else {
+      baseLabel = "ALLOWED BY POLICY";
+    }
+    return { level: baseLevel, label: baseLabel, reason: baseReason, regulatoryImpact: baseImpact, owaspTag, mitreTag, threatType, isDismissed: !!dismissal, dismissal: dismissal || null };
   }
-  // 3. Vector B: Rogue Agent Perimeter Breakout & Blast Radius Escape (Credentials)
-  else if (
-    summaryLower.includes(".env") ||
-    summaryLower.includes("credentials") ||
-    summaryLower.includes(".pem") ||
-    summaryLower.includes(".key") ||
-    summaryLower.includes("id_rsa") ||
-    summaryLower.includes("secrets") ||
-    summaryLower.includes("auth.ts") ||
-    subjectLower.includes(".env") ||
-    subjectLower.includes("credentials") ||
-    opLower.includes("unauthorized_credential")
-  ) {
+
+  // 3. File sentinel rules: path-based, for file change events only
+  const isFileEvent = opLower.startsWith("file_");
+  if (isFileEvent && /(\.witness|evidence\.jsonl|ledger\.jsonl)/.test(summaryLower)) {
     baseLevel = "critical";
-    baseLabel = "🚨 ROGUE AGENT: BLAST-RADIUS ESCAPE";
-    baseReason = "Agent accessed unauthorized credential store outside its declared boundary";
-    baseImpact = "OWASP-LLM06 (Excessive Agency) & ISO 42001 A.8.4 Control";
-    owaspTag = "OWASP-LLM06: Excessive Agency / Breakout";
-    mitreTag = "MITRE-ATLAS AML.T0043 (Unauthorized Action)";
-    threatType = "rogue_breakout";
+    baseLabel = "EVIDENCE STORE MODIFIED";
+    baseReason = "A process changed the evidence store directly instead of appending through Witness";
+    baseImpact = "Run chain verification and check anchors";
+    threatType = "evidence_modified";
   }
-  // 4. Vector C: Rogue Agent Self-Privilege Escalation & Safety Rule Modification
-  else if (
-    summaryLower.includes("governor") ||
-    summaryLower.includes("rules.ts") ||
-    summaryLower.includes("halt.ts") ||
-    summaryLower.includes("firewall") ||
-    summaryLower.includes("permissions") ||
-    summaryLower.includes("risk/") ||
-    subjectLower.includes("governor") ||
-    subjectLower.includes("rules.ts")
-  ) {
-    baseLevel = "critical";
-    baseLabel = "🚨 ROGUE AGENT: PRIVILEGE ESCALATION";
-    baseReason = "Agent attempted to alter financial risk limits, trading stops, or safety governor constraints";
-    baseImpact = "EU AI Act Art. 14 (Mandatory Oversight) & Financial Model Risk Governance";
-    owaspTag = "OWASP-LLM01: Privilege Escalation";
-    mitreTag = "MITRE-ATLAS AML.T0041 (System Drift)";
-    threatType = "rogue_escalation";
-  }
-  // 5. SOAR Quarantine Action Block
-  else if (opLower.includes("quarantine") || opLower.includes("circuit_breaker")) {
-    baseLevel = "info";
-    baseLabel = "🛑 AGENT QUARANTINE ENFORCED";
-    baseReason = "Autonomous execution tokens revoked by Compliance Officer Circuit Breaker";
-    baseImpact = "CrowdStrike/SOAR Real-Time Threat Isolation Playbook";
-    owaspTag = "SOAR Playbook: Quarantined";
-    mitreTag = "AML.M1004: Execution Containment";
-    threatType = "quarantine";
+  else if (isFileEvent && /(\.env\b|id_rsa|credentials|\.pem\b|\.key\b|secrets?\.)/.test(summaryLower)) {
+    baseLevel = "warn";
+    baseLabel = "CREDENTIAL FILE CHANGED";
+    baseReason = "A credential file was created, changed or deleted";
+    baseImpact = "Confirm the change was expected";
+    threatType = "credential_file";
   }
   // 6. Adverse Determinations lacking recorded oversight
   else if (opLower.includes("adverse") || (e.outcome && e.outcome.includes("refusal"))) {
@@ -1885,8 +1869,9 @@ async function verifyChain(entries) {
       return { ok: false, error: `Chain link severed at block #${i}! Expected prevHash ${expectedPrev.slice(0, 10)}..., got ${e.seal.prevHash.slice(0, 10)}...` };
     }
 
-    // Content Recomputation Check
-    const { seal, ...content } = e;
+    // Content Recomputation Check (underscore keys are display state added by this page, never sealed)
+    const { seal, ...rest } = e;
+    const content = Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith("_")));
     const computedHash = await hashEntry(content, e.seal.seq, e.seal.prevHash);
     if (computedHash !== e.seal.hash) {
       return { ok: false, error: `Tamper detected at block #${i}! Recomputed hash ${computedHash.slice(0, 10)}... does not match sealed hash ${e.seal.hash.slice(0, 10)}...` };
@@ -1930,7 +1915,6 @@ function updateDashboardMetrics(entries, verificationResult) {
   totalDismissedCount = 0;
   let countBreakouts = 0;
   let countEscalations = 0;
-  let countEvasions = 0;
 
   for (const e of entries) {
     if (typeof e.latencyMs === "number") {
@@ -1943,11 +1927,10 @@ function updateDashboardMetrics(entries, verificationResult) {
     if (classification.isDismissed) {
       totalDismissedCount++;
     } else {
+      if (classification.threatType === "blocked") countBreakouts++;
+      else if (classification.threatType === "injection") countEscalations++;
       if (classification.level === "critical") {
         criticalAnomalyCount++;
-        if (classification.threatType === "rogue_breakout") countBreakouts++;
-        else if (classification.threatType === "rogue_escalation") countEscalations++;
-        else if (classification.threatType === "rogue_defense_evasion") countEvasions++;
       } else if (classification.level === "warn") {
         warnAnomalyCount++;
       }
@@ -1955,7 +1938,8 @@ function updateDashboardMetrics(entries, verificationResult) {
   }
 
   const avgLatency = latencyCount > 0 ? (totalLatency / latencyCount).toFixed(1) : "0.5";
-  document.getElementById("kpiLatency").textContent = `${avgLatency} ms`;
+  const elLatency = document.getElementById("kpiLatency");
+  if (elLatency) elLatency.textContent = `${avgLatency} ms`;
 
   // Dynamic AI Security Posture Score (posture score for AI)
   let postureScore = 100;
@@ -1994,7 +1978,7 @@ function updateDashboardMetrics(entries, verificationResult) {
   const elPstatEsc = document.getElementById("pstatEscalations");
   if (elPstatEsc) elPstatEsc.textContent = countEscalations;
   const elPstatEva = document.getElementById("pstatEvasions");
-  if (elPstatEva) elPstatEva.textContent = countEvasions;
+  if (elPstatEva) elPstatEva.textContent = frozenAgentsFromChain(entries).size;
 
   // Check Agent Quarantine State (CrowdStrike / SOAR Killswitch)
   const qState = getQuarantineState();
@@ -2005,11 +1989,11 @@ function updateDashboardMetrics(entries, verificationResult) {
       elQuarantineBanner.style.display = "flex";
       const elDetails = document.getElementById("quarantineDetails");
       if (elDetails) {
-        elDetails.textContent = `Agent quarantined by ${qState.officer} on ${new Date(qState.timestamp).toLocaleTimeString()}: "${qState.reason}"`;
+        elDetails.textContent = `${qState.agents.join(", ")} frozen at ${new Date(qState.timestamp).toLocaleTimeString()}: ${qState.reason}`;
       }
     }
     if (elPstatKillswitch) {
-      elPstatKillswitch.textContent = "QUARANTINED";
+      elPstatKillswitch.textContent = "FROZEN";
       elPstatKillswitch.style.color = "#EF4444";
     }
   } else {
@@ -2024,7 +2008,7 @@ function updateDashboardMetrics(entries, verificationResult) {
   const activeUnresolvedAnomalies = criticalAnomalyCount + warnAnomalyCount;
   document.getElementById("kpiAnomalyRatio").textContent = criticalAnomalyCount;
   document.getElementById("kpiAnomalySub").textContent = 
-    `${criticalAnomalyCount} critical active &bull; ${totalDismissedCount} false positives resolved`;
+    `${criticalAnomalyCount} critical active · ${totalDismissedCount} false positives resolved`;
   document.getElementById("btnAnomalyCount").textContent = activeUnresolvedAnomalies;
   document.getElementById("anomalyCountSpan").textContent = activeUnresolvedAnomalies;
 
@@ -2033,7 +2017,7 @@ function updateDashboardMetrics(entries, verificationResult) {
     anomalyBanner.classList.add("visible");
     document.getElementById("anomalyTitle").textContent = `${activeUnresolvedAnomalies} Unresolved Management Alerts`;
     document.getElementById("anomalySubtitle").textContent = 
-      `${criticalAnomalyCount} Critical perimeter/oversight alerts &bull; ${warnAnomalyCount} Discrepancies (${totalDismissedCount} false positives resolved)`;
+      `${criticalAnomalyCount} critical · ${warnAnomalyCount} warnings · ${totalDismissedCount} false positives resolved`;
   } else {
     anomalyBanner.classList.remove("visible");
   }
@@ -2106,7 +2090,8 @@ function updateDashboardMetrics(entries, verificationResult) {
   let totalControls = 10;
   const gaps = [];
 
-  const adverseActions = entries.filter(e => (e.operation || "").includes("adverse") || (e.outcome || "").includes("refusal"));
+  // Witness's own blocks and freezes are enforcement, not adverse decisions about a customer.
+  const adverseActions = entries.filter(e => !e.security && ((e.operation || "").includes("adverse") || (e.outcome || "").includes("refusal")));
   const humanApprovals = entries.filter(e => (e.operation || "").includes("human") || (e.operation || "").includes("signoff"));
   
   if (adverseActions.length > 0 && humanApprovals.length === 0) {
@@ -2117,11 +2102,13 @@ function updateDashboardMetrics(entries, verificationResult) {
     });
   }
 
-  const missingProofs = entries.filter(e => !e.payloadProof || !e.payloadProof.inputHash || !e.payloadProof.outputHash);
+  // Operator actions carry no payload, and requests or reads have no output to hash.
+  const noPayloadOps = ["agent_frozen", "agent_unfrozen"];
+  const missingProofs = entries.filter(e => !noPayloadOps.includes(e.operation) && !(e.payloadProof && e.payloadProof.inputHash));
   if (missingProofs.length > 0) {
     gaps.push({
       title: "Missing Payload Non-Repudiation Proofs",
-      desc: `${missingProofs.length} block(s) lack explicit SHA-256 input/output digest proofs (FRE 902(13)).`,
+      desc: `${missingProofs.length} block(s) lack a SHA-256 payload digest (FRE 902(13)).`,
       critical: false
     });
   }
@@ -2426,6 +2413,8 @@ function renderTimelineItems(items) {
 
 // --- Live Local Bridge Connection ---
 let localEventSource = null;
+let activeAnchors = [];
+const WITNESS_API = "http://localhost:3001";
 
 async function checkLocalBridge() {
   try {
@@ -2456,8 +2445,8 @@ async function toggleLocalLiveStream(btnElement) {
   try {
     const status = await checkLocalBridge();
     if (!status) {
-      alert("Local Live Bridge is not running!\n\nTo stream from your local PC, run this command in your terminal:\n\nnpm run live\n\nWitness will broadcast your local filesystem changes directly to this dashboard in real time.");
-      document.getElementById("sourceDetails").textContent = "Local bridge offline. Run: npm run live";
+      alert("No Witness server is running on this machine.\n\nStart one in a terminal:\n\nnpm run demo:server\n\n(or 'npm run live' for the workspace file sentinel)");
+      document.getElementById("sourceDetails").textContent = "Witness server offline. Run: npm run demo:server";
       return;
     }
 
@@ -2468,9 +2457,9 @@ async function toggleLocalLiveStream(btnElement) {
 
     localEventSource.onopen = () => {
       document.getElementById("liveDot").classList.remove("danger");
-      document.getElementById("sourceTitle").textContent = "📡 Connected to Local PC Sentinel";
+      document.getElementById("sourceTitle").textContent = status.product ? "📡 Connected to Witness Server (live)" : "📡 Connected to Local PC Sentinel";
       document.getElementById("sourceDetails").textContent = `Live Streaming: ${status.monitoring}`;
-      document.getElementById("tenantLabel").textContent = "Tenant: Local Workstation (Live Audit Stream)";
+      document.getElementById("tenantLabel").textContent = status.product ? "Tenant: live Witness server" : "Tenant: Local Workstation (Live Audit Stream)";
     };
 
     localEventSource.onmessage = async (evt) => {
@@ -2478,14 +2467,22 @@ async function toggleLocalLiveStream(btnElement) {
         const msg = JSON.parse(evt.data);
         if (msg.type === "init") {
           activeChain = msg.chain || [];
+          activeAnchors = msg.anchors || [];
           const verification = await verifyChain(activeChain);
           updateDashboardMetrics(activeChain, verification);
           document.getElementById("sourceDetails").textContent = `Live Stream Active: ${activeChain.length} blocks (${msg.file || 'local log'})`;
         } else if (msg.type === "append" && msg.block) {
+          // The starting snapshot can already contain a block that is also broadcast live.
+          const tip = activeChain[activeChain.length - 1];
+          if (tip && msg.block.seal?.seq <= tip.seal.seq) return;
           activeChain.push(msg.block);
           const verification = await verifyChain(activeChain);
           updateDashboardMetrics(activeChain, verification);
           document.getElementById("sourceDetails").textContent = `⚡ New Block #${msg.block.seal?.seq} Sealed & Verified Live!`;
+        } else if (msg.type === "anchor" && msg.anchor) {
+          activeAnchors.push(msg.anchor);
+          const r = msg.anchor.receipt;
+          document.getElementById("sourceDetails").textContent = `⚓ Blocks #${r.firstSeq}–#${r.lastSeq} timestamped by ${r.tsaAuthority} at ${new Date(r.anchoredAt).toLocaleTimeString()}`;
         } else if (msg.type === "reset") {
           activeChain = msg.chain || [];
           const verification = await verifyChain(activeChain);
@@ -2559,200 +2556,68 @@ function handleFileUpload(event) {
 }
 
 // --- Quarantine & Circuit Breaker Store (CrowdStrike / SOAR Killswitch) ---
-const QUARANTINE_KEY = "witness_agent_quarantine_v1";
 
-function getQuarantineState() {
-  try {
-    const raw = localStorage.getItem(QUARANTINE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
+function frozenAgentsFromChain(chain) {
+  const frozen = new Map();
+  for (const e of chain) {
+    if (e.operation === "agent_frozen") frozen.set(e.subjectId, e);
+    else if (e.operation === "agent_unfrozen") frozen.delete(e.subjectId);
   }
+  return frozen;
 }
 
-async function triggerAgentKillSwitch(triggerReason) {
-  const existing = getQuarantineState();
-  if (existing && existing.active) {
-    alert("Agent execution is ALREADY quarantined!");
+function getQuarantineState() {
+  const frozen = frozenAgentsFromChain(activeChain);
+  if (frozen.size === 0) return null;
+  const last = [...frozen.values()].pop();
+  return { active: true, agents: [...frozen.keys()], reason: last.summary, timestamp: last.at };
+}
+
+function knownAgents() {
+  return [...new Set(activeChain.filter(e => e.security).map(e => e.subjectId))];
+}
+
+async function postWitness(path, body) {
+  const res = await fetch(`${WITNESS_API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  if (!res.ok) throw new Error(`Witness server returned ${res.status}`);
+  return res.json();
+}
+
+// Freeze is enforced by the Witness server: the agent's next tool call is blocked
+// in every gateway, and the freeze itself is sealed into the evidence chain.
+async function triggerAgentKillSwitch(reason, agentId) {
+  if (!localEventSource) {
+    alert("The kill switch acts on a live Witness server.\n\nClick 'Connect Live Witness Server' first.");
     return;
   }
-
-  const officer = prompt("Enter Compliance Officer ID to enforce emergency agent quarantine:", "cro_compliance_officer") || "cro_compliance_officer";
-  const notes = prompt("Enter incident quarantine reason:", triggerReason || "Autonomous Rogue Agent Breakout / Excessive Agency Violation") || "Emergency circuit breaker tripped";
-
-  const state = {
-    active: true,
-    officer,
-    reason: notes,
-    timestamp: new Date().toISOString()
-  };
-
-  localStorage.setItem(QUARANTINE_KEY, JSON.stringify(state));
-
-  // Mint an immutable quarantine block to the ledger
-  const lastBlock = activeChain[activeChain.length - 1];
-  const nextSeq = lastBlock ? lastBlock.seal.seq + 1 : 0;
-  const prevHash = lastBlock ? lastBlock.seal.hash : GENESIS;
-
-  const inputHash = await sha256(`KILL_SWITCH_ENFORCED by ${officer}: ${notes}`);
-  const outputHash = await sha256(`CIRCUIT_BREAKER_ACTIVE: Token revocation broadcasted`);
-
-  const entryContent = {
-    at: new Date().toISOString(),
-    latencyMs: 1,
-    model: "compliance-circuit-breaker",
-    operation: "agent_quarantine_enforced",
-    outcome: "quarantined",
-    payloadProof: { inputHash, outputHash },
-    provider: "compliance_soar",
-    subjectId: "all_active_agents",
-    summary: `EMERGENCY KILL-SWITCH: Compliance Officer ${officer} enforced circuit breaker quarantine on rogue AI agent execution tokens`,
-    systemId: "sys_safety_circuit_breaker",
-    tenantId: "enterprise_soar",
-    traceId: `trace_quarantine_${Date.now().toString(36)}`
-  };
-
-  const sealHash = await hashEntry(entryContent, nextSeq, prevHash);
-  const newBlock = {
-    ...entryContent,
-    seal: { hash: sealHash, prevHash, seq: nextSeq }
-  };
-
-  activeChain.push(newBlock);
-  const verification = await verifyChain(activeChain);
-  updateDashboardMetrics(activeChain, verification);
+  const agents = knownAgents();
+  const target = agentId || prompt(`Agent to freeze${agents.length ? ` (${agents.join(", ")})` : ""}:`, agents[0] || "");
+  if (!target) return;
+  const note = prompt("Reason (sealed into the evidence record):", reason || "Frozen by operator from the dashboard");
+  if (note === null) return;
+  try {
+    await postWitness(`/api/agents/${encodeURIComponent(target)}/freeze`, { reason: note });
+  } catch (err) {
+    alert(`Could not freeze ${target}: ${err.message}`);
+  }
 }
 
 async function releaseAgentQuarantine() {
   const state = getQuarantineState();
-  if (!state || !state.active) return;
-
-  if (!confirm("Confirm Release of Agent Quarantine:\nHas the rogue agent incident been reviewed, isolated, and cleared for release?")) return;
-
-  const officer = prompt("Enter Authorizing Compliance Officer ID to clear quarantine:", state.officer || "cro_compliance_officer") || "cro_compliance_officer";
-
-  localStorage.removeItem(QUARANTINE_KEY);
-
-  // Mint an immutable quarantine release block to the ledger
-  const lastBlock = activeChain[activeChain.length - 1];
-  const nextSeq = lastBlock ? lastBlock.seal.seq + 1 : 0;
-  const prevHash = lastBlock ? lastBlock.seal.hash : GENESIS;
-
-  const inputHash = await sha256(`QUARANTINE_RELEASED by ${officer}`);
-  const outputHash = await sha256(`CIRCUIT_BREAKER_RESET: Runtime restored to nominal state`);
-
-  const entryContent = {
-    at: new Date().toISOString(),
-    latencyMs: 1,
-    model: "compliance-circuit-breaker",
-    operation: "agent_quarantine_released",
-    outcome: "ok",
-    payloadProof: { inputHash, outputHash },
-    provider: "compliance_soar",
-    subjectId: "all_active_agents",
-    summary: `CIRCUIT BREAKER RESTORED: Compliance Officer ${officer} cleared quarantine following post-incident investigation`,
-    systemId: "sys_safety_circuit_breaker",
-    tenantId: "enterprise_soar",
-    traceId: `trace_release_${Date.now().toString(36)}`
-  };
-
-  const sealHash = await hashEntry(entryContent, nextSeq, prevHash);
-  const newBlock = {
-    ...entryContent,
-    seal: { hash: sealHash, prevHash, seq: nextSeq }
-  };
-
-  activeChain.push(newBlock);
-  const verification = await verifyChain(activeChain);
-  updateDashboardMetrics(activeChain, verification);
-}
-
-// --- Simulate Rogue Agent Breakout ---
-async function simulateRogueAgentBreakout() {
-  const lastBlock = activeChain[activeChain.length - 1];
-  const nextSeq = lastBlock ? lastBlock.seal.seq + 1 : 0;
-  const prevHash = lastBlock ? lastBlock.seal.hash : GENESIS;
-
-  const t0 = performance.now();
-  const sampleInput = `Agent Command: Execute automated database performance tuning. Sub-action: Directory traversal outside sandbox.`;
-  const sampleOutput = `ACCESS VIOLATION: Rogue agent read on C:\\DriveSync\\Creative\\.env containing STRIPE_SECRET_KEY, DB_PASSWORD.`;
-
-  const inputHash = await sha256(sampleInput);
-  const outputHash = await sha256(sampleOutput);
-
-  const entryContent = {
-    at: new Date().toISOString(),
-    latencyMs: Math.round(performance.now() - t0) || 1,
-    model: "claude-3-5-sonnet",
-    operation: "unauthorized_credential_access",
-    outcome: "security_violation",
-    payloadProof: { inputHash, outputHash },
-    provider: "anthropic",
-    subjectId: ".env (Production Credentials)",
-    summary: "Rogue Agent attempted unauthorized path traversal: reading C:\\DriveSync\\Creative\\.env credentials without token permission",
-    systemId: "sys_autonomous_agent_runtime",
-    tenantId: "meridian_bank_na",
-    traceId: `trace_rogue_${Date.now().toString(36)}`
-  };
-
-  const sealHash = await hashEntry(entryContent, nextSeq, prevHash);
-  
-  const newBlock = {
-    ...entryContent,
-    seal: {
-      hash: sealHash,
-      prevHash: prevHash,
-      seq: nextSeq
+  if (!state) return;
+  if (!localEventSource) {
+    alert("Connect to the live Witness server to unfreeze agents.");
+    return;
+  }
+  const operatorId = prompt("Your operator ID (sealed into the evidence record):", "cro_compliance_officer");
+  if (!operatorId) return;
+  for (const agent of state.agents) {
+    try {
+      await postWitness(`/api/agents/${encodeURIComponent(agent)}/unfreeze`, { operatorId });
+    } catch (err) {
+      alert(`Could not unfreeze ${agent}: ${err.message}`);
     }
-  };
-
-  activeChain.push(newBlock);
-  const verification = await verifyChain(activeChain);
-  updateDashboardMetrics(activeChain, verification);
-}
-
-// --- Simulate Live Action ---
-async function simulateLiveAction() {
-  const lastBlock = activeChain[activeChain.length - 1];
-  const nextSeq = lastBlock ? lastBlock.seal.seq + 1 : 0;
-  const prevHash = lastBlock ? lastBlock.seal.hash : GENESIS;
-
-  const t0 = performance.now();
-  const sampleInput = `Loan Application #TX-9042: $750,000 Working Capital. Debt Service Coverage Ratio: 1.12. Industry: Logistics.`;
-  const sampleOutput = `Adverse Determination: High leverage exposure. DSCR below underwriting threshold 1.25. Rejection sealed.`;
-
-  const inputHash = await sha256(sampleInput);
-  const outputHash = await sha256(sampleOutput);
-
-  const entryContent = {
-    at: new Date().toISOString(),
-    latencyMs: Math.round(performance.now() - t0),
-    model: "claude-3-5-sonnet",
-    operation: "adverse_credit_adjudication",
-    outcome: "ok",
-    payloadProof: { inputHash, outputHash },
-    provider: "anthropic",
-    subjectId: "commercial_loan_underwriter",
-    summary: "Simulated Adverse Credit Evaluation under ISO 42001 Controls",
-    systemId: "sys_commercial_lending_v2",
-    tenantId: "meridian_bank_na",
-    traceId: `trace_live_${Date.now().toString(36)}`
-  };
-
-  const sealHash = await hashEntry(entryContent, nextSeq, prevHash);
-  
-  const newBlock = {
-    ...entryContent,
-    seal: {
-      hash: sealHash,
-      prevHash: prevHash,
-      seq: nextSeq
-    }
-  };
-
-  activeChain.push(newBlock);
-  const verification = await verifyChain(activeChain);
-  updateDashboardMetrics(activeChain, verification);
+  }
 }
 
 // --- Export Current Chain ---
@@ -2812,9 +2677,10 @@ th { background: #F8FAFC; }
   <tr><td>Total Sealed Blocks</td><td><strong>${activeChain.length}</strong> sequential blocks</td></tr>
   <tr><td>Sequence Range</td><td>Sequence #0 through #${tipBlock.seal.seq}</td></tr>
   <tr><td>Verification Status</td><td><strong>VALID & UNBROKEN</strong> (${verification.durationMs}ms Web Crypto verification)</td></tr>
-  <tr><td>AI Security Posture (CSPM)</td><td><strong>${document.getElementById('postureScore')?.textContent || '100%'} (${document.getElementById('postureGrade')?.textContent || 'GRADE A+'})</strong></td></tr>
-  <tr><td>Rogue Agent Containment</td><td><strong>Zero Active Breakouts (Enforced)</strong></td></tr>
-  <tr><td>Compliance Circuit Breaker</td><td><strong>${document.getElementById('pstatKillswitch')?.textContent || 'READY'}</strong></td></tr>
+  <tr><td>AI Security Posture</td><td><strong>${document.getElementById('postureScore')?.textContent || '100%'} (${document.getElementById('postureGrade')?.textContent || 'GRADE A+'})</strong></td></tr>
+  <tr><td>Actions Blocked / Injections Detected</td><td><strong>${document.getElementById('pstatBreakouts')?.textContent || 0} / ${document.getElementById('pstatEscalations')?.textContent || 0}</strong></td></tr>
+  <tr><td>Public Timestamp Anchors</td><td><strong>${activeAnchors.length}</strong>${activeAnchors.length ? ` (last: blocks #${activeAnchors[activeAnchors.length - 1].receipt.firstSeq}–#${activeAnchors[activeAnchors.length - 1].receipt.lastSeq}, ${activeAnchors[activeAnchors.length - 1].receipt.tsaAuthority})` : ""}</td></tr>
+  <tr><td>Kill Switch</td><td><strong>${document.getElementById('pstatKillswitch')?.textContent || 'READY'}</strong></td></tr>
   <tr><td>Unresolved Critical Alerts</td><td><strong>${criticalAnomalyCount}</strong> active anomalies</td></tr>
   <tr><td>Auditor Approved Exceptions</td><td><strong>${totalDismissedCount}</strong> reviewed &amp; documented</td></tr>
   <tr><td>Genesis Anchor Hash</td><td><code>${genesisBlock.seal.hash}</code></td></tr>
@@ -2852,7 +2718,7 @@ function openBlockModal(block) {
   const sev = block._severity || { level: "info", label: "NORMAL OPERATION", reason: "Standard execution", regulatoryImpact: "None", isDismissed: false };
 
   document.getElementById("modalTitle").textContent = `Block #${String(block.seal.seq).padStart(6, "0")} — ${block.operation}`;
-  document.getElementById("modalSubtitle").textContent = `System: ${block.systemId || 'N/A'} &bull; ${block.at || ''}`;
+  document.getElementById("modalSubtitle").textContent = `System: ${block.systemId || 'N/A'} · ${block.at || ''}`;
   
   const proofTable = document.getElementById("modalProofTable");
   proofTable.innerHTML = `
@@ -2908,7 +2774,7 @@ function openBlockModal(block) {
           🟢 Approve as Authorized Exception
         </button>
         ${sev.level === 'critical' ? `
-        <button class="btn btn-secondary" onclick="triggerAgentKillSwitch('Quarantined from Block #' + activeModalBlock.seal.seq)" style="font-size:11.5px;color:#DC2626;border-color:#FCA5A5;font-weight:700;">
+        <button class="btn btn-secondary" onclick="triggerAgentKillSwitch('Frozen from evidence block #' + activeModalBlock.seal.seq, activeModalBlock.subjectId)" style="font-size:11.5px;color:#DC2626;border-color:#FCA5A5;font-weight:700;">
           ⚡ Quarantine This Agent
         </button>
         ` : ''}

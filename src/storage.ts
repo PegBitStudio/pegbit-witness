@@ -13,7 +13,8 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { canonical, verifyChain } from "./audit.ts";
-import type { AuditPage, AuditQuery, AuditSink, SealedEntry } from "./contract.ts";
+import type { AuditSink } from "./audit.ts";
+import type { AuditPage, AuditQuery, SealedEntry } from "./contract.ts";
 
 export interface FileSinkOptions {
   readonly filePath: string;

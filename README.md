@@ -41,7 +41,9 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 │   ├── verifier.ts            # Independent offline verifier engine & streaming log auditor
 │   ├── readiness.ts           # AI Audit Readiness Service (.kiro requirements)
 │   ├── client.ts              # TypeScript/Node.js drop-in client wrapper
-│   ├── proxy.ts               # Zero-code streaming reverse proxy gateway
+│   ├── guard.ts               # Detection & enforcement: prompt-injection scan, tool-call policy, decoys, kill switch
+│   ├── server.ts              # Witness server: tool gateway, guarded model gateway, live feed, auto-anchoring
+│   ├── proxy.ts               # Model gateway (fail-open streaming, or fail-closed + guarded)
 │   ├── storage.ts             # Append-only durable JSONL storage sink (fdatasync + mutex)
 │   ├── anchor.ts              # RFC 3161 Timestamping & Ed25519 digital signatures (FRE 902(13))
 │   ├── assured.ts             # Rung 2: Witness Assured (Traffic synthesis & drift scoring)
@@ -87,6 +89,16 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 ---
 
 ## 3. Quickstart & Usage
+
+### Live security demo (detection, blocking, kill switch, DigiCert anchoring)
+```bash
+npm run demo:server -- --scripted --fresh   # terminal 1
+npm start                                   # terminal 2, then open http://localhost:3000/dashboard
+npm run demo:agent -- normal                # terminal 3
+npm run demo:agent -- attack
+npm run demo:tamper -- --rebuild
+```
+See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) for the full script.
 
 ### A. One-Click Interactive Enterprise Demonstration
 Experience an end-to-end commercial underwriting pipeline, live cryptographic sealing, RFC 3161 Merkle notarization, and an adversarial database tampering attack drill in real time:
