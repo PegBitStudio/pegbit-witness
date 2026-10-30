@@ -742,16 +742,26 @@ tr:last-child td { border-bottom: none; }
   color: #fff;
 }
 
-/* Ledger Feed Table */
+/* Ledger Wrapper & Unified Timeline Grid */
+.ledger-wrapper {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
 .ledger-row {
   display: grid;
-  grid-template-columns: 80px 140px 130px 140px 1fr 90px 70px;
+  grid-template-columns: var(--ledger-grid-template, 50px 85px 115px 230px 160px 1.5fr 160px 140px 95px 75px);
   padding: 10px 12px;
-  font-size: 12.5px;
+  font-size: 12px;
   border-bottom: 1px solid var(--border);
   align-items: center;
   font-family: var(--font-mono);
   transition: background 0.1s;
+  min-width: max-content;
+  width: 100%;
 }
 
 .ledger-row:hover:not(.ledger-header) {
@@ -782,10 +792,149 @@ tr:last-child td { border-bottom: none; }
   color: var(--text-muted);
   text-transform: uppercase;
   border-left: none !important;
+  position: sticky;
+  top: 0;
+  z-index: 5;
 }
 
 .ledger-seq { font-weight: 700; color: var(--accent); }
 .ledger-hash { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+
+/* Timeline Track Column Cell in Grid */
+.grid-timeline-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 24px;
+}
+
+.grid-timeline-cell::before {
+  content: '';
+  position: absolute;
+  top: -14px;
+  bottom: -14px;
+  left: 50%;
+  width: 2px;
+  background: #E2E8F0;
+  transform: translateX(-50%);
+  z-index: 1;
+}
+
+.ledger-header .grid-timeline-cell::before {
+  display: none;
+}
+
+.grid-node-dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #10B981;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1.5px #10B981;
+  z-index: 2;
+}
+
+.grid-node-dot.danger {
+  background: #DC2626;
+  box-shadow: 0 0 0 1.5px #DC2626, 0 0 6px rgba(220, 38, 38, 0.5);
+  animation: pulse-node 1.5s infinite;
+}
+
+.grid-node-dot.warn {
+  background: #F59E0B;
+  box-shadow: 0 0 0 1.5px #F59E0B;
+}
+
+.grid-node-dot.dismissed {
+  background: #94A3B8;
+  box-shadow: 0 0 0 1.5px #CBD5E1;
+}
+
+@keyframes pulse-node {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+}
+
+/* Column Selector Popover */
+.col-picker-container {
+  position: relative;
+  display: inline-block;
+}
+
+.btn-col-picker {
+  background: #fff;
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s;
+}
+
+.btn-col-picker:hover {
+  background: #F1F5F9;
+  border-color: #94A3B8;
+}
+
+.col-picker-popover {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+  padding: 12px 14px;
+  z-index: 100;
+  min-width: 230px;
+}
+
+.col-picker-popover.open {
+  display: block;
+}
+
+.col-picker-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.col-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.col-option-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-main);
+  cursor: pointer;
+  user-select: none;
+}
+
+.col-option-label input {
+  cursor: pointer;
+}
 
 /* Pagination Controls Bar */
 .pagination-bar {
@@ -1268,8 +1417,8 @@ tr:last-child td { border-bottom: none; }
         <span style="font-size:11.5px;font-family:var(--font-mono);color:var(--text-muted);margin-left:8px;">RFC 8785 Canonical SHA-256 Hashes</span>
       </div>
       <div class="view-toggle">
-        <button class="btn-toggle active" id="btnToggleTable" onclick="switchView('table')">📑 Table View</button>
-        <button class="btn-toggle" id="btnToggleTimeline" onclick="switchView('timeline')">⏱️ Timeline View</button>
+        <button class="btn-toggle active" id="btnToggleTable" onclick="switchView('table')">📑 Timeline Grid</button>
+        <button class="btn-toggle" id="btnToggleTimeline" onclick="switchView('timeline')">⏱️ Detailed Cards</button>
       </div>
     </div>
 
@@ -1312,23 +1461,34 @@ tr:last-child td { border-bottom: none; }
           <option value="250">250</option>
           <option value="all">All</option>
         </select>
+
+        <!-- Column Customizer Dropdown -->
+        <div class="col-picker-container">
+          <button class="btn-col-picker" id="btnColPicker" onclick="toggleColumnPicker(event)">
+            ⚙️ Columns (<span id="colCountSpan">9</span>) ▾
+          </button>
+          <div class="col-picker-popover" id="colPickerPopover">
+            <div class="col-picker-title">
+              <span>Choose Columns</span>
+              <button class="btn btn-secondary" style="font-size:10px;padding:2px 6px;" onclick="resetDefaultColumns()">Reset</button>
+            </div>
+            <div class="col-option-list" id="colOptionList">
+              <!-- Dynamically populated checkboxes -->
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- Table View Container -->
     <div id="tableViewContainer">
-      <div class="ledger-row ledger-header">
-        <div>Seq</div>
-        <div>Severity &amp; Status</div>
-        <div>Operation</div>
-        <div>System / Model</div>
-        <div>Canonical Block Hash</div>
-        <div>Outcome</div>
-        <div>Detail</div>
-      </div>
-
-      <div id="ledgerBody">
-        <!-- Dynamically generated rows -->
+      <div class="ledger-wrapper">
+        <div class="ledger-row ledger-header" id="ledgerHeaderRow">
+          <!-- Dynamically populated based on active columns -->
+        </div>
+        <div id="ledgerBody">
+          <!-- Dynamically generated rows -->
+        </div>
       </div>
     </div>
 
@@ -1406,6 +1566,113 @@ function saveDismissals() {
   try {
     localStorage.setItem(DISMISSALS_KEY, JSON.stringify(dismissedAlerts));
   } catch {}
+}
+
+// --- Dynamic Column Selection & Customization Engine ---
+const COLUMNS_KEY = "witness_column_prefs_v2";
+
+const ALL_COLUMNS = [
+  { id: "timeline", label: "Timeline Track", width: "50px", header: "Track", default: true },
+  { id: "seq", label: "Sequence #", width: "85px", header: "Seq #", default: true },
+  { id: "time", label: "Time / Age", width: "110px", header: "Time / Age", default: true },
+  { id: "severity", label: "Severity & Threat", width: "230px", header: "Threat & Severity", default: true },
+  { id: "operation", label: "Operation", width: "155px", header: "Operation", default: true },
+  { id: "summary", label: "Summary / Diagnostic", width: "minmax(200px, 1.8fr)", header: "Summary / Diagnostic", default: true },
+  { id: "system", label: "System & Model", width: "150px", header: "System & Model", default: true },
+  { id: "hash", label: "Canonical Hash", width: "140px", header: "Seal Hash", default: true },
+  { id: "outcome", label: "Status", width: "90px", header: "Status", default: true },
+  { id: "latency", label: "Latency", width: "75px", header: "Latency", default: false },
+  { id: "action", label: "Action", width: "75px", header: "Inspect", default: true }
+];
+
+let columnPreferences = {};
+try {
+  columnPreferences = JSON.parse(localStorage.getItem(COLUMNS_KEY) || "{}");
+} catch {}
+
+ALL_COLUMNS.forEach(col => {
+  if (columnPreferences[col.id] === undefined) {
+    columnPreferences[col.id] = col.default;
+  }
+});
+
+function saveColumnPreferences() {
+  try {
+    localStorage.setItem(COLUMNS_KEY, JSON.stringify(columnPreferences));
+  } catch {}
+}
+
+function getActiveColumns() {
+  return ALL_COLUMNS.filter(col => columnPreferences[col.id]);
+}
+
+function updateGridTemplate() {
+  const activeCols = getActiveColumns();
+  const templateStr = activeCols.map(c => c.width).join(" ");
+  document.documentElement.style.setProperty("--ledger-grid-template", templateStr);
+  const countSpan = document.getElementById("colCountSpan");
+  if (countSpan) countSpan.textContent = activeCols.length;
+}
+
+function renderColumnPicker() {
+  const list = document.getElementById("colOptionList");
+  if (!list) return;
+  list.innerHTML = "";
+  ALL_COLUMNS.forEach(col => {
+    const isChecked = !!columnPreferences[col.id];
+    const label = document.createElement("label");
+    label.className = "col-option-label";
+    label.innerHTML = `
+      <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleColumn('${col.id}', this.checked)">
+      <span>${col.label}</span>
+    `;
+    list.appendChild(label);
+  });
+}
+
+function toggleColumnPicker(event) {
+  if (event) event.stopPropagation();
+  const popover = document.getElementById("colPickerPopover");
+  if (!popover) return;
+  popover.classList.toggle("open");
+  if (popover.classList.contains("open")) {
+    renderColumnPicker();
+  }
+}
+
+// Close popover when clicking outside
+window.addEventListener("click", (e) => {
+  const popover = document.getElementById("colPickerPopover");
+  const btn = document.getElementById("btnColPicker");
+  if (popover && popover.classList.contains("open") && !popover.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
+    popover.classList.remove("open");
+  }
+});
+
+function toggleColumn(colId, isEnabled) {
+  columnPreferences[colId] = isEnabled;
+  saveColumnPreferences();
+  updateGridTemplate();
+  renderLedgerHeader();
+  renderCurrentView();
+}
+
+function resetDefaultColumns() {
+  ALL_COLUMNS.forEach(col => {
+    columnPreferences[col.id] = col.default;
+  });
+  saveColumnPreferences();
+  updateGridTemplate();
+  renderColumnPicker();
+  renderLedgerHeader();
+  renderCurrentView();
+}
+
+function renderLedgerHeader() {
+  const header = document.getElementById("ledgerHeaderRow");
+  if (!header) return;
+  const activeCols = getActiveColumns();
+  header.innerHTML = activeCols.map(col => `<div>${col.header}</div>`).join("");
 }
 
 // Pagination state
@@ -2015,6 +2282,8 @@ function renderTableRows(items) {
     return;
   }
 
+  const activeCols = getActiveColumns();
+
   for (const e of items) {
     const row = document.createElement("div");
     const sev = e._severity || { level: "info", label: "INFO", isDismissed: false };
@@ -2033,9 +2302,10 @@ function renderTableRows(items) {
 
     const seqStr = `#${String(e.seal.seq).padStart(6, "0")}`;
     const op = e.operation || "action";
-    const systemModel = `${e.systemId ? e.systemId.replace('sys_', '') : 'system'} (${e.latencyMs ?? 1}ms)`;
-    const hashStr = e.seal.hash;
+    const systemModel = `${e.systemId ? e.systemId.replace('sys_', '') : 'system'} (${e.model || 'local'})`;
+    const hashStr = e.seal?.hash || "";
     const isOk = e.outcome === "ok" || !e.outcome;
+    const timeAgo = formatTimeAgo(e.at);
 
     let sevBadge = "";
     if (sev.isDismissed) {
@@ -2047,15 +2317,39 @@ function renderTableRows(items) {
       }
     }
 
-    row.innerHTML = `
-      <div class="ledger-seq">${seqStr}</div>
-      <div>${sevBadge}</div>
-      <div><strong>${op}</strong></div>
-      <div style="color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${systemModel}</div>
-      <div class="ledger-hash" title="${hashStr}">${hashStr}</div>
-      <div><span class="status-chip ${isOk ? 'chip-prod' : 'chip-fail'}">${isOk ? 'OK' : 'ALTERED'}</span></div>
-      <div><span style="font-size:11px;color:var(--accent);text-decoration:underline;">Inspect</span></div>
-    `;
+    let nodeDotClass = "grid-node-dot";
+    if (sev.isDismissed) nodeDotClass += " dismissed";
+    else if (sev.level === "critical") nodeDotClass += " danger";
+    else if (sev.level === "warn") nodeDotClass += " warn";
+
+    let cellsHtml = "";
+    for (const col of activeCols) {
+      if (col.id === "timeline") {
+        cellsHtml += `<div class="grid-timeline-cell"><div class="${nodeDotClass}"></div></div>`;
+      } else if (col.id === "seq") {
+        cellsHtml += `<div class="ledger-seq">${seqStr}</div>`;
+      } else if (col.id === "time") {
+        cellsHtml += `<div style="color:var(--text-muted);font-size:11.5px;" title="${e.at || ''}">${timeAgo}</div>`;
+      } else if (col.id === "severity") {
+        cellsHtml += `<div>${sevBadge}</div>`;
+      } else if (col.id === "operation") {
+        cellsHtml += `<div><strong>${op}</strong></div>`;
+      } else if (col.id === "summary") {
+        cellsHtml += `<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--text-main);" title="${e.summary || ''}">${e.summary || 'Autonomous cryptographic action'}</div>`;
+      } else if (col.id === "system") {
+        cellsHtml += `<div style="color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;" title="${systemModel}">${systemModel}</div>`;
+      } else if (col.id === "hash") {
+        cellsHtml += `<div class="ledger-hash" title="${hashStr}">${hashStr.slice(0, 14)}...</div>`;
+      } else if (col.id === "outcome") {
+        cellsHtml += `<div><span class="status-chip ${isOk ? 'chip-prod' : 'chip-fail'}">${isOk ? 'OK' : 'ALTERED'}</span></div>`;
+      } else if (col.id === "latency") {
+        cellsHtml += `<div style="font-size:11.5px;color:var(--text-muted);">${e.latencyMs ?? 1}ms</div>`;
+      } else if (col.id === "action") {
+        cellsHtml += `<div><span style="font-size:11px;color:var(--accent);text-decoration:underline;">Inspect</span></div>`;
+      }
+    }
+
+    row.innerHTML = cellsHtml;
     ledgerBody.appendChild(row);
   }
 }
@@ -2681,6 +2975,10 @@ function closeModal(e) {
 
 // --- Initial Startup ---
 window.addEventListener("DOMContentLoaded", async () => {
+  updateGridTemplate();
+  renderColumnPicker();
+  renderLedgerHeader();
+
   const localStatus = await checkLocalBridge();
   if (localStatus) {
     toggleLocalLiveStream(document.getElementById('btnLiveStream'));
