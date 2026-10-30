@@ -122,6 +122,7 @@ function shouldTrack(relPath) {
 
 const fileHashes = new Map();
 const debounceTimers = new Map();
+const WATCHER_START_TIME = Date.now();
 
 async function processFileMutation(relativePath) {
   if (!shouldTrack(relativePath)) return;
@@ -132,6 +133,7 @@ async function processFileMutation(relativePath) {
   let exists = false;
   let newContent = "";
   let afterHash = "deleted";
+  let mtimeMs = 0;
 
   try {
     if (fs.existsSync(fullPath)) {
@@ -139,11 +141,18 @@ async function processFileMutation(relativePath) {
       // Skip files larger than 10MB
       if (stat.isFile() && stat.size < 10 * 1024 * 1024) {
         exists = true;
+        mtimeMs = stat.mtimeMs;
         newContent = await fsp.readFile(fullPath, "utf-8");
         afterHash = sha256(newContent);
       }
     }
   } catch {
+    return;
+  }
+
+  // Filter out legacy existing files read by Windows Search / Antivirus
+  if (exists && beforeHash === "genesis" && mtimeMs < (WATCHER_START_TIME - 3000)) {
+    fileHashes.set(relativePath, afterHash);
     return;
   }
 
