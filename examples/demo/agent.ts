@@ -111,7 +111,7 @@ async function main() {
   for (let turn = 0; turn < 8; turn++) {
     let response: Anthropic.Beta.BetaMessage;
     // A sensitive action can wait on a person's decision in the Witness dashboard.
-    const waiting = setTimeout(() => console.log(`${C.yellow}… waiting on Witness: an approval may be pending on the dashboard${C.reset}`), 3000);
+    const waiting = setTimeout(() => console.log(`${C.yellow}… still waiting: the model is thinking, or an approval is pending on the dashboard${C.reset}`), 15000);
     try {
       response = await client.beta.messages.create({
         model: "claude-opus-5-5",
