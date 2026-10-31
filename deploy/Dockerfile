@@ -1,33 +1,34 @@
 # ==============================================================================
-# PegBit Witness™ — Sovereign Enterprise Container Image
-# Multi-stage, minimal, rootless container for air-gapped / GovCloud deployment.
+# PegBit Witness — server image
+# Dashboard + API (3001) and guarded, fail-closed model gateway (8080).
+# Rootless, minimal, evidence on a volume.
 # ==============================================================================
 
-FROM node:24-alpine AS runner
+FROM node:24-alpine
 
 WORKDIR /app
 
-# Run as non-root user for enterprise container security compliance
-RUN addgroup -S witness && adduser -S witness -G witness
+# Run as a non-root user
+RUN addgroup -S witness && adduser -S witness -G witness \
+ && mkdir -p /data/witness /etc/witness \
+ && chown -R witness:witness /data/witness
 
-# Create persistent evidence storage directory
-RUN mkdir -p /data/witness && chown -R witness:witness /data/witness
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
-# Copy application sources
-COPY package.json tsconfig.json ./
 COPY src/ ./src/
+COPY dist/ ./dist/
+# Default policy; mount your own at /etc/witness/policy.json
+COPY examples/demo/policy.json /etc/witness/policy.json
 
 USER witness
-
 ENV NODE_ENV=production
-ENV PORT=8080
-ENV STORE_PATH=/data/witness/evidence.jsonl
-ENV UPSTREAM_URL=https://api.openai.com
 
-EXPOSE 8080
-
+EXPOSE 3001 8080
 VOLUME ["/data/witness"]
 
-# Run Witness Proxy Gateway with strip-types native runner
-ENTRYPOINT ["node", "--experimental-strip-types", "src/cli.ts", "proxy"]
-CMD ["--port", "8080", "--upstream", "https://api.openai.com", "--store", "/data/witness/evidence.jsonl"]
+HEALTHCHECK --interval=15s --timeout=3s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:3001/api/status || exit 1
+
+ENTRYPOINT ["node", "--experimental-strip-types", "src/cli.ts", "serve", "--host", "0.0.0.0", "--data", "/data/witness", "--dashboard", "/app/dist"]
+CMD ["--policy", "/etc/witness/policy.json", "--port", "3001", "--proxy-port", "8080", "--upstream", "https://api.anthropic.com"]

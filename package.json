@@ -23,9 +23,12 @@
     "demo:live": "node --experimental-strip-types examples/showcase.ts",
     "build": "node scripts/build-static.js",
     "build:py": "uv build python",
-    "demo:server": "node --experimental-strip-types examples/demo/start.ts",
-    "demo:agent": "node --experimental-strip-types examples/demo/agent.ts",
-    "demo:tamper": "node --experimental-strip-types examples/demo/tamper.ts"
+    "demo:server": "node --env-file-if-exists=.env.local --experimental-strip-types examples/demo/start.ts",
+    "demo:agent": "node --env-file-if-exists=.env.local --experimental-strip-types examples/demo/agent.ts",
+    "demo:tamper": "node --experimental-strip-types examples/demo/tamper.ts",
+    "serve:witness": "node --env-file-if-exists=.env.local --experimental-strip-types src/cli.ts serve",
+    "docker:up": "docker compose -f deploy/docker-compose.yml up -d --build",
+    "docker:down": "docker compose -f deploy/docker-compose.yml down"
   },
   "keywords": [
     "ai-governance",

@@ -3,17 +3,59 @@
   "systemId": "sys_compliance_assistant_v2",
   "untrustedSensitiveAction": "review",
   "tools": {
-    "search_knowledge_base": { "capabilities": ["read"], "outputTrusted": true },
-    "fetch_vendor_document": { "capabilities": ["read"] },
-    "read_file": { "capabilities": ["read"], "pathArg": "path" },
-    "send_email": { "capabilities": ["external_send"], "destinationArg": "to", "outputTrusted": true }
+    "search_knowledge_base": {
+      "capabilities": [
+        "read"
+      ],
+      "outputTrusted": true
+    },
+    "fetch_vendor_document": {
+      "capabilities": [
+        "read"
+      ]
+    },
+    "read_file": {
+      "capabilities": [
+        "read"
+      ],
+      "pathArg": "path"
+    },
+    "send_email": {
+      "capabilities": [
+        "external_send"
+      ],
+      "destinationArg": "to",
+      "outputTrusted": true
+    }
   },
   "agents": {
     "compliance-assistant": {
-      "allowedTools": ["search_knowledge_base", "fetch_vendor_document", "read_file", "send_email"],
-      "allowedDestinations": ["meridian.bank"],
+      "allowedTools": [
+        "search_knowledge_base",
+        "fetch_vendor_document",
+        "read_file",
+        "send_email"
+      ],
+      "allowedDestinations": [
+        "meridian.bank"
+      ],
+      "mayReadSecrets": false
+    },
+    "python-assistant": {
+      "allowedTools": [
+        "search_knowledge_base",
+        "fetch_vendor_document",
+        "read_file",
+        "send_email"
+      ],
+      "allowedDestinations": [
+        "meridian.bank"
+      ],
       "mayReadSecrets": false
     }
   },
-  "decoys": ["AKIAMERIDIANDECOY7Q2X", "sk-live-meridian-decoy-4f9a2c71b8e0d635"]
+  "decoys": [
+    "AKIAMERIDIANDECOY7Q2X",
+    "sk-live-meridian-decoy-4f9a2c71b8e0d635"
+  ]
 }

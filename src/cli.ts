@@ -3,6 +3,7 @@
  * PegBit Witness — Enterprise CLI
  * 
  * Usage:
+ *   witness serve --policy policy.json [--port 3001] [--proxy-port 8080 --upstream https://api.anthropic.com]
  *   witness proxy [--port 8080] [--upstream https://api.openai.com] [--store ./evidence.jsonl]
  *   witness verify <filePath>
  *   witness anchor <filePath> [--batchId batch_01]
@@ -15,6 +16,8 @@ import { WitnessProxy } from "./proxy.ts";
 import { verifyEvidenceChain, verifyStreamingEvidenceFile } from "./verifier.ts";
 import { generateComplianceReport } from "./report.ts";
 import { WitnessWatcher } from "./watcher.ts";
+import { WitnessServer, type WitnessPolicyFile } from "./server.ts";
+import { destinationsFromEnv } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
 import fs from "node:fs";
 import readline from "node:readline";
@@ -51,6 +54,19 @@ async function main() {
 PegBit Witness™ CLI — Enterprise Cryptographic Evidence & Non-Repudiation
 
 COMMANDS:
+  serve                 Run the Witness server: dashboard, tool gateway, model gateway, alerts, anchoring
+    --policy <path>     Agent and tool policy JSON (required)
+    --data <dir>        Evidence directory (default: ./data/witness)
+    --port <number>     Dashboard and API port (default: 3001)
+    --host <addr>       Interface to listen on (default: 127.0.0.1; 0.0.0.0 in containers)
+    --proxy-port <n>    Also run the guarded, fail-closed model gateway on this port
+    --upstream <url>    Model API behind the gateway (default: https://api.anthropic.com)
+    --anchor-interval <s>  Seconds between public timestamp anchors (default: 60, 0 = off)
+    --offline-tsa       Use the local mock timestamp authority (no internet)
+    Environment: WITNESS_API_KEY (require a key for write calls), WITNESS_SLACK_WEBHOOK,
+    WITNESS_TEAMS_WEBHOOK, WITNESS_SPLUNK_HEC_URL + WITNESS_SPLUNK_HEC_TOKEN, WITNESS_SYSLOG
+    (host:port[:tcp]), WITNESS_ALERT_WEBHOOK, WITNESS_ALERT_FILE
+
   proxy                 Start the zero-code reverse proxy gateway
     --port <number>     Port to listen on (default: 8080)
     --upstream <url>    Upstream AI endpoint (default: https://api.openai.com)
@@ -61,7 +77,7 @@ COMMANDS:
   anchor <file>         Merkle-batch and anchor an evidence log to a Timestamp Authority
     --batch <id>        Identifier for the batch (default: batch_<timestamp>)
 
-  export-report <file>  Generate a courtroom-admissible ISO 42001 & FRE 902(13) HTML compliance report
+  export-report <file>  Generate a printable ISO 42001 & FRE 902(13) evidence report
     --out <path>        Output HTML path (default: ./data/demo/audit_report_<id>.html)
     --systemId <id>     AI System Identifier (default: extracted from log)
     --systemName <name> AI System Name (e.g. "Commercial Lending Agent")
@@ -72,6 +88,7 @@ COMMANDS:
     --agent <id>        Agent identity label (default: local_ai_developer)
 
 EXAMPLES:
+  witness serve --policy ./policy.json --proxy-port 8080 --upstream https://api.anthropic.com
   witness proxy --port 8080 --upstream https://api.openai.com --store ./data/audit.jsonl
   witness watch ./src --agent "gemini-developer"
   witness verify ./data/audit.jsonl
@@ -216,6 +233,52 @@ EXAMPLES:
 
     // Keep process alive until interrupted
     await new Promise(() => {});
+  } else if (command === "serve") {
+    const opt = (name: string) => {
+      const i = args.indexOf(`--${name}`);
+      return i > 0 ? args[i + 1] : undefined;
+    };
+    const policyPath = opt("policy");
+    if (!policyPath) {
+      console.error("witness serve needs --policy <path to policy JSON>. See examples/demo/policy.json.");
+      process.exit(1);
+    }
+    const policy = JSON.parse(fs.readFileSync(path.resolve(policyPath), "utf-8")) as WitnessPolicyFile;
+    const proxyPort = opt("proxy-port");
+    const dashboardDir = opt("dashboard") ?? (fs.existsSync(path.resolve("dist/index.html")) ? path.resolve("dist") : undefined);
+    const port = Number(opt("port") ?? 3001);
+
+    const server = new WitnessServer({
+      dataDir: path.resolve(opt("data") ?? "./data/witness"),
+      policy,
+      port,
+      host: opt("host") ?? "127.0.0.1",
+      ...(proxyPort ? { proxy: { port: Number(proxyPort), upstream: opt("upstream") ?? "https://api.anthropic.com" } } : {}),
+      anchorIntervalSec: Number(opt("anchor-interval") ?? 60),
+      offlineTsa: args.includes("--offline-tsa"),
+      ...(process.env.WITNESS_API_KEY ? { apiKey: process.env.WITNESS_API_KEY } : {}),
+      alerts: destinationsFromEnv(),
+      ...(dashboardDir ? { dashboardDir } : {}),
+      ...(process.env.WITNESS_DASHBOARD_URL ? { dashboardUrl: process.env.WITNESS_DASHBOARD_URL } : {}),
+    });
+    const started = await server.start();
+
+    console.log(`
+[1m[36mPegBit Witness server[0m`);
+    console.log(`  Dashboard & API:  http://${opt("host") ?? "127.0.0.1"}:${started.port}${dashboardDir ? "" : "  (no dashboard build found; run npm run build)"}`);
+    if (started.proxyPort) console.log(`  Model gateway:    port ${started.proxyPort} → ${opt("upstream") ?? "https://api.anthropic.com"} (fail-closed, guarded)`);
+    console.log(`  Evidence:         ${server.evidencePath}`);
+    console.log(`  Write API key:    ${process.env.WITNESS_API_KEY ? "required" : "NOT SET (set WITNESS_API_KEY outside local testing)"}`);
+    console.log(`  Alerts to:        ${server.alerts.names().join(", ") || "none configured"}
+`);
+
+    const shutdown = async () => {
+      await server.anchorNow().catch(() => null);
+      await server.stop();
+      process.exit(0);
+    };
+    process.on("SIGINT", shutdown);
+    process.on("SIGTERM", shutdown);
   } else if (command === "proxy") {
     let port = 8080;
     let upstream = "https://api.openai.com";

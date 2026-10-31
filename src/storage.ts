@@ -177,7 +177,10 @@ export class FileAppendSink implements AuditSink {
       entries.push(JSON.parse(line) as SealedEntry);
     }
 
-    return verifyChain(entries);
+    const check = await verifyChain(entries);
+    return check.ok
+      ? { ok: true, length: check.length }
+      : { ok: false, length: entries.length, brokenAt: check.brokenAt, reason: check.reason };
   }
 
   /**

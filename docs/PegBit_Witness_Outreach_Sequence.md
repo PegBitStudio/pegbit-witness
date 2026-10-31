@@ -62,7 +62,7 @@ I recognize you receive countless AI pitches each week.
 
 If this is not on your immediate radar for Q[X], I won't crowd your inbox. But if you have even one generative pipeline in production or pilot (e.g. credit memo summarization, customer dispute analysis, wealth advisor copilots):
 
-We can stand up a drop-in proxy on a staging endpoint in under 15 minutes without touching application code. Within 48 hours, you'll receive your first cryptographically certified Audit Readiness Package.
+We can stand up a drop-in proxy on a staging endpoint in under 15 minutes without touching application code. Within 48 hours, you'll receive your first cryptographically verifiable Audit Readiness Package.
 
 If that sounds worth exploring, let me know when suits your calendar: [Calendar Link].
 
@@ -93,7 +93,7 @@ If patient encounter logs reside in mutable database tables, defense counsel can
 **PegBit Witness™** provides clinical enterprises with an air-gapped, zero-knowledge cryptographic evidence layer:
 - **Zero PHI Exposure:** Patient notes and identifiable health data never leave your HIPAA-compliant VPC. Only SHA-256 hashes are anchored.
 - **Rung 3 Witness Ground:** Deterministic citation gating verifies whether medical assertions actually exist in reference records—quarantining ungrounded claims before clinicians see them.
-- **RFC 3161 Legal Notarization:** Decisions are batched and certified against public cryptographic timestamp authorities.
+- **RFC 3161 Legal Notarization:** Decisions are batched and timestamped by public RFC 3161 timestamp authorities.
 
 Can we send over our Healthcare Technical Architecture Brief for your review?
 
@@ -137,7 +137,7 @@ If a disputed denial reaches litigation, traditional internal server logs are vu
 **PegBit Witness™** delivers mathematical certainty:
 1. **Deterministic Citation Verification:** Proves that claim decisions were directly cited from policy clauses and uploaded evidence.
 2. **Immutable Chain of Custody:** Creates an unbroken SHA-256 hash chain anchored to independent public timestamp authorities.
-3. **Turnkey Deployment:** Drops into your existing Python or TypeScript claims services in 15 minutes with zero latency overhead.
+3. **Turnkey Deployment:** Drops into your existing Python or TypeScript claims services in 15 minutes with latency measured on your own traffic.
 
 Could I share our 2-page InsurTech Case Study detailing how a commercial carrier established an unassailable audit trail for claims processing?
 

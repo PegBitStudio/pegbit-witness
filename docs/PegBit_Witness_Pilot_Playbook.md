@@ -11,15 +11,15 @@
 When speaking to a Chief Risk Officer (CRO), Chief Information Security Officer (CISO), or General Counsel, do not pitch features. Lead with evidentiary liability.
 
 ### The Opening Diagnostic Question:
-> *"If a regulator or plaintiff’s attorney subpoenas your autonomous AI decision records tomorrow, can you show them an unalterable account of what the AI was asked, what it answered, and **mathematically prove under oath that no administrator or database engineer edited that after the fact?**"*
+> *"If a regulator or plaintiff’s attorney subpoenas your autonomous AI decision records tomorrow, can you show them an unalterable account of what the AI was asked, what it answered, and **prove that no administrator or database engineer edited that after the fact?**"*
 
 ### The Qualification Matrix:
 | If the Prospect Says... | What It Means | Your Strategic Response |
 |---|---|---|
 | *"Yes, our IT team logs everything in Datadog / CloudWatch / Elasticsearch."* | They confuse **engineering logs** with **legal evidence**. | *"Datadog tells your engineers why code broke. But an internal database admin with root access can edit or truncate those records. In court, mutable logs are hearsay. Witness seals every turn into an append-only SHA-256 chain backed by RFC 3161 public timestamping."* |
 | *"We cannot send customer prompts or PII to third-party vendors."* | Security / compliance blocker. | *"You don't. PegBit Witness operates on a zero-trust split-plane. Your customer PII stays encrypted inside your own cloud vaults under your KMS keys. Witness only seals the canonical mathematical hashes and cryptographic proofs."* |
-| *"Is this on a blockchain?"* | Web3 / crypto skepticism. | *"No. Regulators and banks reject crypto tokens. Witness uses FIPS-standard SHA-256 canonical hashing paired with RFC 3161 Hardware Security Module (HSM) timestamping—the exact PKI standard used by DigiCert, Adobe Sign, and Federal Rules of Evidence FRE 902(14)."* |
-| *"Will this add latency to our live AI agents?"* | Performance sensitivity. | *"Under 2 milliseconds. The proxy passes streaming tokens directly to the client while calculating SHA-256 hashes in parallel and sealing records asynchronously. If an audit queue ever hiccups, it fails open so production traffic is never blocked."* |
+| *"Is this on a blockchain?"* | Web3 / crypto skepticism. | *"No. Regulators and banks reject crypto tokens. Witness uses FIPS-standard SHA-256 canonical hashing paired with RFC 3161 public timestamping—the exact PKI standard used by DigiCert, Adobe Sign, and Federal Rules of Evidence FRE 902(14)."* |
+| *"Will this add latency to our live AI agents?"* | Performance sensitivity. | *"We measure it on your traffic during the pilot and put the number in the contract. The proxy passes streaming tokens directly to the client while calculating SHA-256 hashes in parallel and sealing records asynchronously. If an audit queue ever hiccups, it fails open so production traffic is never blocked."* |
 
 ---
 
@@ -42,7 +42,7 @@ node --experimental-strip-types examples/tamper_demo.ts
 2. Disconnect Wi-Fi to prove it is **100% air-gapped**.
 3. Drag-and-drop the generated `evidence_manifest.json` file.
 4. Show the green shield: **`VERIFICATION SUCCESSFUL — Cryptographic Seals Verified Unbroken via Client Web Crypto`**.
-5. Explain to the CRO: *"Your external auditors from PwC, Deloitte, or the SEC can verify this on their own machines without ever needing access to our servers or your internal database."*
+5. Explain to the CRO: *"Your external auditors or examiners can verify this on their own machines without ever needing access to our servers or your internal database."*
 
 ### Step 3: The AI Audit Readiness Dashboard (5 Minutes)
 1. Open [`apps/cro-dashboard/index.html`](file:///c:/DriveSync/Creative/PegBit%20Witness/apps/cro-dashboard/index.html).
@@ -92,7 +92,7 @@ The standard 30-day pilot is priced at a flat **\$15,000** (100% credited toward
 * **Response:** *"The most dangerous moment to have no audit trail is during early deployment. If an autonomous agent makes a biased credit decision or prescribes incorrect medical dosage during testing, the legal liability begins on day one. Witness installs in one afternoon and gives your risk committee the confidence to expand your AI rollout."*
 
 ### Objection 2: "Can our database administrators just run a script to recalculate the chain if they edit a record?"
-* **Response:** *"That is why Witness batches Merkle roots hourly into an external **RFC 3161 Timestamp Authority** (such as DigiCert or Sectigo). Even if a rogue admin with root privileges alters the internal database and re-hashes all local records, the Merkle root will not match the immutable, cryptographically signed X.509 public timestamp token. Alteration is mathematically impossible to conceal."*
+* **Response:** *"That is why Witness batches Merkle roots on a schedule into an external **RFC 3161 Timestamp Authority** (such as DigiCert). Even if a rogue admin with root privileges alters the internal database and re-hashes all local records, the Merkle root will not match the immutable, cryptographically signed X.509 public timestamp token. Alteration is mathematically impossible to conceal."*
 
 ### Objection 3: "Why not just use Amazon S3 Object Lock (WORM storage)?"
 * **Response:** *"S3 Object Lock protects files from deletion, but it has zero understanding of AI semantics. It doesn't know what a prompt, a completion, a tool call, or a citation is. It doesn't map to ISO 42001, it doesn't measure refusal drift, and it doesn't give an auditor a single-click verification report. Witness provides the complete semantic and compliance layer on top of your storage."*

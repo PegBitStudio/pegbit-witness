@@ -625,6 +625,44 @@ export class WitnessGuard {
     return output;
   }
 
+  /**
+   * Record the result of a tool call that was decided with decide() and run
+   * elsewhere (a Python agent, another service). Output stays with the caller;
+   * only its hash is sealed.
+   */
+  public async recordResult(r: {
+    agentId: string;
+    sessionId: string;
+    tool: string;
+    ok: boolean;
+    /** Hash of the canonical tool arguments, linking the result to its decision. */
+    inputHash?: string;
+    outputHash?: string;
+    latencyMs?: number;
+    error?: string;
+  }): Promise<SealedEntry> {
+    const verdict: SecurityVerdict = {
+      agentId: r.agentId,
+      sessionId: r.sessionId,
+      decision: "allow",
+      riskScore: 0,
+      findings: [],
+      sessionTrust: this.session(r.sessionId).trust,
+    };
+    return this.seal({
+      operation: "tool_result",
+      summary: r.ok ? `${r.tool} completed` : `${r.tool} failed: ${r.error ?? "error"}`,
+      outcome: r.ok ? "ok" : "failed",
+      agentId: r.agentId,
+      sessionId: r.sessionId,
+      verdict,
+      tool: r.tool,
+      inputHash: r.inputHash,
+      outputHash: r.outputHash,
+      latencyMs: r.latencyMs,
+    });
+  }
+
   /** Wrap a tool function so every call goes through the guard. */
   public wrap<A, T>(agentId: string, sessionId: string, tool: string, fn: (args: A) => Promise<T>): (args: A) => Promise<T> {
     return (args: A) => this.run(agentId, sessionId, tool, args, () => fn(args));

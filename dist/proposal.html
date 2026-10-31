@@ -342,7 +342,7 @@ pre {
       <strong>The Regulatory Reality:</strong> Under the EU AI Act (Articles 12 &amp; 19), SEC Rule 17a-4, and Federal Rules of Evidence FRE 902(13)/(14), standard database logs (Elasticsearch, Datadog, CloudWatch) are mutable and do not constitute independent digital evidence.
     </div>
     <p>
-      <strong>PegBit Witness™</strong> operates as an immutable flight recorder for enterprise AI. It continuously seals every prompt, completion, tool call, and citation into a SHA-256 cryptographic chain anchored to public RFC 3161 Hardware Security Module (HSM) Timestamp Authorities.
+      <strong>PegBit Witness™</strong> operates as an immutable flight recorder for enterprise AI. It continuously seals every prompt, completion, tool call, and citation into a SHA-256 cryptographic chain anchored to public RFC 3161 Timestamp Authorities. It also detects prompt injection, blocks unsafe tool calls before they run, routes sensitive actions to a person for approval, and alerts your SIEM. Every decision is sealed as evidence.
     </p>
   </section>
 
@@ -358,7 +358,7 @@ pre {
    │
    ├─► 1. AI API Call (OpenAI / Anthropic / Custom Agent)
    │
-   ├─► 2. Reverse Proxy / SDK Ingestion Layer (<2ms overhead, fail-open)
+   ├─► 2. Witness Gateway / SDK (fail-closed; injection scan; tool-call policy; human approval)
    │     ├─► Customer Vault (S3/GCS): Raw Prompt & Response (Encrypted with Customer CMEK)
    │     │
    │     └─► PegBit Witness Proof Core:
@@ -367,14 +367,14 @@ pre {
    │           • Model Identifier, Latency & Token Usage
    │           • Cryptographic Seal: SHA-256(Block + PrevHash)
    │
-   └─► 3. Hourly Merkle Batch ──► RFC 3161 Public Timestamp Authority (DigiCert / Sectigo)
+   └─► 3. Periodic Merkle Batch ──► RFC 3161 Public Timestamp Authority (e.g. DigiCert)
     </pre>
 
     <h3>Core Technical Commitments</h3>
     <ul>
       <li><strong>Zero PII Exposure:</strong> Plaintext data remains within client storage or is encrypted with customer-managed keys. Witness processes only canonical mathematical hashes.</li>
-      <li><strong>Tail-Truncation Defense:</strong> Hourly Merkle roots anchored to certified Timestamp Authorities prevent rogue administrators from rolling back recent log records.</li>
-      <li><strong>Independent Offline Verification:</strong> Auditors from PwC, EY, Deloitte, or internal compliance can inspect and verify entire chains in an offline, air-gapped browser without contacting PegBit servers.</li>
+      <li><strong>Tail-Truncation Defense:</strong> Merkle roots are anchored to a public Timestamp Authority on a schedule, so a rolled-back, truncated or rebuilt log is detected.</li>
+      <li><strong>Independent Offline Verification:</strong> External auditors, regulators or internal compliance can inspect and verify entire chains in an offline, air-gapped browser without contacting PegBit servers.</li>
     </ul>
   </section>
 
@@ -398,31 +398,31 @@ pre {
         <tr>
           <td><strong>1. Record</strong></td>
           <td><strong>Witness Record</strong></td>
-          <td>Tamper-evident evidence chain &amp; single-screen Auditor Dashboard. Immediate regulatory compliance.</td>
+          <td>Tamper-evident evidence chain, injection detection, tool-call blocking, human approval and kill switch, with a live dashboard. Evidence ready for regulatory review. <strong>Pilot-ready.</strong></td>
           <td>1 Afternoon (&lt; 2 hours)</td>
         </tr>
         <tr>
           <td><strong>2. Test</strong></td>
           <td><strong>Witness Assured</strong></td>
-          <td>Extracts real-world traffic distributions to build automatic regression test suites for newly deployed models.</td>
+          <td>Extracts real-world traffic distributions to build automatic regression test suites for newly deployed models. <em>Early release.</em></td>
           <td>Zero additional code</td>
         </tr>
         <tr>
           <td><strong>3. Ground</strong></td>
           <td><strong>Witness Ground</strong></td>
-          <td>Deterministic citation verification; automatically flags and isolates ungrounded or hallucinated answers.</td>
+          <td>Deterministic citation verification; automatically flags and isolates ungrounded or hallucinated answers. <em>Early release.</em></td>
           <td>Policy-driven</td>
         </tr>
         <tr>
           <td><strong>4. Route</strong></td>
           <td><strong>Witness Route</strong></td>
-          <td>Multi-model routing, automatic failover, and geographic/regulatory data-residency gating.</td>
+          <td>Multi-model routing, automatic failover, and geographic/regulatory data-residency gating. <em>Early release.</em></td>
           <td>Configuration</td>
         </tr>
         <tr>
           <td><strong>5. Contain</strong></td>
           <td><strong>Witness Sovereign</strong></td>
-          <td>Air-gapped, zero-egress single-tenant Bring-Your-Own-Cloud (BYOC) inside AWS GovCloud / Azure Confidential.</td>
+          <td>Air-gapped, zero-egress single-tenant Bring-Your-Own-Cloud (BYOC) inside AWS GovCloud / Azure Confidential. <em>Roadmap; container and Kubernetes deployment available today.</em></td>
           <td>Enterprise Architecture</td>
         </tr>
       </tbody>
@@ -456,10 +456,10 @@ pre {
         <ul>
           <li>Up to 25,000,000 sealed events / mo</li>
           <li>Dedicated single-tenant proof enclave</li>
-          <li>Hourly RFC 3161 hardware HSM anchoring</li>
+          <li>Scheduled RFC 3161 public timestamp anchoring</li>
           <li>Customer-Managed Keys (CMEK) integration</li>
-          <li>24/7/365 P1 Support &amp; 99.99% SLA guarantee</li>
-          <li>Automated compliance bundle exports for PwC/EY</li>
+          <li>24/7 P1 support (SLA agreed in contract)</li>
+          <li>Audit pack export and SIEM alerts (Splunk, Sentinel, QRadar)</li>
         </ul>
       </div>
 
@@ -471,7 +471,7 @@ pre {
           <li>Unlimited event throughput</li>
           <li>100% air-gapped / zero-egress deployment</li>
           <li>AWS GovCloud / Azure Secret / On-prem K8s</li>
-          <li>Custom hardware security module (HSM) signing</li>
+          <li>Customer HSM / KMS signing (roadmap)</li>
           <li>Full source code inspection escrow</li>
           <li>Dedicated Enterprise Principal Architect</li>
         </ul>

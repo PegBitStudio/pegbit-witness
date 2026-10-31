@@ -114,8 +114,8 @@ export async function generateComplianceReport(options: ReportOptions): Promise<
   const metrics: ReportMetrics = {
     totalBlocks: entries.length,
     unbroken: verificationReport.ok,
-    firstSeq: verificationReport.firstSeq,
-    lastSeq: verificationReport.lastSeq,
+    firstSeq: verificationReport.firstSeq ?? firstEntry.seal.seq,
+    lastSeq: verificationReport.lastSeq ?? lastEntry.seal.seq,
     genesisHash: firstEntry.seal.hash,
     terminalHash: lastEntry.seal.hash,
     merkleRoot: batch.rootHash,

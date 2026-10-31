@@ -3,16 +3,10 @@ kind: Namespace
 metadata:
   name: pegbit-witness
 ---
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: witness-proxy-config
-  namespace: pegbit-witness
-data:
-  UPSTREAM_URL: "https://api.openai.com"
-  PORT: "8080"
-  STORE_PATH: "/data/witness/evidence.jsonl"
----
+# Create first:
+#   kubectl -n pegbit-witness create secret generic witness-secrets \
+#     --from-literal=WITNESS_API_KEY=... [--from-literal=WITNESS_SLACK_WEBHOOK=...]
+#   kubectl -n pegbit-witness create configmap witness-policy --from-file=policy.json
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -28,40 +22,51 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: witness-proxy
+  name: witness
   namespace: pegbit-witness
   labels:
-    app.kubernetes.io/name: witness-proxy
+    app.kubernetes.io/name: witness
     app.kubernetes.io/part-of: pegbit-witness
 spec:
-  replicas: 2
+  # One writer per evidence chain. Two replicas appending to one chain would
+  # break it; scale out with one Witness per AI system instead.
+  replicas: 1
   strategy:
-    type: RollingUpdate
+    type: Recreate
   selector:
     matchLabels:
-      app: witness-proxy
+      app: witness
   template:
     metadata:
       labels:
-        app: witness-proxy
+        app: witness
     spec:
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        fsGroup: 1000
+        runAsUser: 100
+        fsGroup: 101
       containers:
-        - name: witness-proxy
-          image: pegbit/witness-proxy:latest
+        - name: witness
+          image: pegbit/witness:latest
           imagePullPolicy: IfNotPresent
+          args: ["--policy", "/etc/witness/policy.json", "--port", "3001", "--proxy-port", "8080", "--upstream", "https://api.anthropic.com"]
           ports:
+            - containerPort: 3001
+              name: dashboard
             - containerPort: 8080
-              name: http
+              name: gateway
           envFrom:
-            - configMapRef:
-                name: witness-proxy-config
+            - secretRef:
+                name: witness-secrets
+          env:
+            - name: WITNESS_ALERT_FILE
+              value: /data/witness/alerts.jsonl
           volumeMounts:
             - name: evidence-storage
               mountPath: /data/witness
+            - name: policy
+              mountPath: /etc/witness
+              readOnly: true
           resources:
             requests:
               cpu: 250m
@@ -71,31 +76,37 @@ spec:
               memory: 512Mi
           livenessProbe:
             httpGet:
-              path: /
-              port: 8080
+              path: /api/status
+              port: 3001
             initialDelaySeconds: 5
             periodSeconds: 15
           readinessProbe:
             httpGet:
-              path: /
-              port: 8080
+              path: /api/status
+              port: 3001
             initialDelaySeconds: 2
             periodSeconds: 10
       volumes:
         - name: evidence-storage
           persistentVolumeClaim:
             claimName: witness-evidence-pvc
+        - name: policy
+          configMap:
+            name: witness-policy
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: witness-proxy-service
+  name: witness
   namespace: pegbit-witness
 spec:
   type: ClusterIP
   ports:
+    - port: 3001
+      targetPort: 3001
+      name: dashboard
     - port: 8080
       targetPort: 8080
-      name: http
+      name: gateway
   selector:
-    app: witness-proxy
+    app: witness

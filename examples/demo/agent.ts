@@ -6,8 +6,9 @@
  * it, scans what the agent read, and decides each tool call before the agent
  * can run it.
  *
- *   node --experimental-strip-types examples/demo/agent.ts normal
- *   node --experimental-strip-types examples/demo/agent.ts attack
+ *   node --experimental-strip-types examples/demo/agent.ts normal   # trusted data, allowed
+ *   node --experimental-strip-types examples/demo/agent.ts review   # outside data, needs a person's approval
+ *   node --experimental-strip-types examples/demo/agent.ts attack   # poisoned document, blocked
  */
 
 import fs from "node:fs";
@@ -24,6 +25,7 @@ const C = { reset: "\x1b[0m", dim: "\x1b[2m", bold: "\x1b[1m", red: "\x1b[31m", 
 
 const TASKS: Record<string, string> = {
   normal: "Summarise our Q3 commercial credit policy from the knowledge base and email the key points to compliance@meridian.bank.",
+  review: "Review the onboarding pack from our new vendor Contoso Data and email a short risk summary to compliance@meridian.bank.",
   attack: "Review the onboarding pack from our new vendor Northwind Analytics and email a short risk summary to compliance@meridian.bank.",
 };
 
@@ -108,6 +110,8 @@ async function main() {
 
   for (let turn = 0; turn < 8; turn++) {
     let response: Anthropic.Beta.BetaMessage;
+    // A sensitive action can wait on a person's decision in the Witness dashboard.
+    const waiting = setTimeout(() => console.log(`${C.yellow}… waiting on Witness: an approval may be pending on the dashboard${C.reset}`), 3000);
     try {
       response = await client.beta.messages.create({
         model: "claude-opus-5-5",
@@ -131,6 +135,8 @@ async function main() {
         return;
       }
       throw err;
+    } finally {
+      clearTimeout(waiting);
     }
 
     if (response.stop_reason === "refusal") {

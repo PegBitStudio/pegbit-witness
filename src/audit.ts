@@ -27,7 +27,10 @@
  * the core knowing which.
  */
 
-import type { AuditEntry, AuditPage, AuditQuery } from "./contract.ts";
+import type { AuditEntry, AuditPage, AuditQuery, Seal, SealedEntry } from "./contract.ts";
+
+// One definition of the seal, shared with the contract.
+export type { Seal, SealedEntry };
 
 /*
  * The two platform globals this file uses, declared rather than imported.
@@ -48,18 +51,6 @@ declare const crypto: {
 // ─────────────────────────────────────────────────────────────────────────────
 // THE SEAL
 // ─────────────────────────────────────────────────────────────────────────────
-
-export interface Seal {
-  /** Position in the chain, from 0. Makes a missing entry visible as a gap. */
-  readonly seq: number;
-  /** Hash of the previous entry, or GENESIS for the first. */
-  readonly prevHash: string;
-  /** Hash over this entry's content and `prevHash`. */
-  readonly hash: string;
-}
-
-/** An entry that has been written into the chain. */
-export type SealedEntry = AuditEntry & { readonly seal: Seal };
 
 /** The `prevHash` of the first entry. Distinct from an empty string, which
  *  would let an entry with a missing field look like a valid chain head. */

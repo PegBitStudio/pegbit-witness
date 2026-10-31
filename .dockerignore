@@ -1,0 +1,12 @@
+node_modules
+.git
+data
+.vercel
+public
+.env
+.env.local
+.env.*.local
+keys
+*.pem
+*.key
+python

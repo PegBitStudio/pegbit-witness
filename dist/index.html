@@ -355,6 +355,32 @@ body {
 }
 
 /* CrowdStrike / SOAR Agent Quarantine Active Banner */
+.approvals-panel {
+  background: #FFFBEB;
+  border: 1.5px solid var(--warning);
+  border-radius: 12px;
+  padding: 14px 20px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.approvals-panel[hidden] { display: none; }
+.approvals-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.approvals-head strong { color: #92400E; font-size: 13.5px; }
+.approvals-head label { font-size: 12px; color: #92400E; display: flex; align-items: center; gap: 6px; }
+.approvals-head input { font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid #FCD34D; border-radius: 6px; min-width: 0; width: 180px; }
+.approval-item { background: #fff; border: 1px solid #FDE68A; border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.approval-body { min-width: 0; flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px; }
+.approval-title { font-weight: 700; font-size: 13px; color: var(--text-main); }
+.approval-reason { font-size: 12px; color: #92400E; }
+.approval-args { font-family: monospace; font-size: 11.5px; color: #475569; background: #F8FAFC; border-radius: 6px; padding: 6px 8px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; max-height: 120px; }
+.approval-meta { font-size: 11px; color: #64748B; }
+.approval-actions { display: flex; gap: 8px; }
+.btn-approve { background: var(--success); color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+.btn-deny { background: #fff; color: var(--danger); border: 1.5px solid var(--danger); border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+.btn-approve:focus-visible, .btn-deny:focus-visible { outline: 2px solid var(--text-main); outline-offset: 2px; }
+
 .quarantine-banner {
   background: #450A0A;
   border: 1.5px solid #DC2626;
@@ -1268,6 +1294,17 @@ tr:last-child td { border-bottom: none; }
     <button class="btn btn-secondary" style="font-size:11px;padding:4px 8px;" onclick="loadChainPreset('/demo/commercial_credit_evidence.jsonl', document.getElementById('btnLoadBanking'))">Restore Clean Chain</button>
   </div>
 
+  <!-- Pending Human Approvals (EU AI Act Art. 14 human oversight) -->
+  <div class="approvals-panel" id="approvalsPanel" hidden>
+    <div class="approvals-head">
+      <strong>✋ <span id="approvalsCount">0</span> action(s) waiting for a person's decision</strong>
+      <label for="approverIdInput">Your ID (recorded with your decision)
+        <input id="approverIdInput" type="text" value="cro_compliance_officer" autocomplete="off">
+      </label>
+    </div>
+    <div id="approvalsList"></div>
+  </div>
+
   <!-- Agent Quarantine Active Banner (CrowdStrike / SOAR Kill-Switch) -->
   <div class="quarantine-banner" id="quarantineBanner" style="display:none;">
     <div style="display:flex;align-items:center;gap:12px;">
@@ -1771,6 +1808,8 @@ function classifyBlockSeverity(e, verificationResult) {
       baseReason = e.summary;
     } else if (opLower === "agent_unfrozen") {
       baseLevel = "info"; baseLabel = "AGENT RELEASED"; threatType = "release"; baseReason = e.summary;
+    } else if (opLower === "approval_requested") {
+      baseLevel = "warn"; baseLabel = "✋ APPROVAL REQUESTED"; threatType = "review";
     } else if (sec.decision === "review") {
       baseLevel = "warn"; baseLabel = "HUMAN APPROVAL RECORDED"; threatType = "review";
     } else if (sec.sessionTrust !== "trusted") {
@@ -1843,8 +1882,12 @@ function classifyBlockSeverity(e, verificationResult) {
 
 // --- Live Chain Verifier ---
 async function verifyChain(entries) {
-  if (!Array.isArray(entries) || entries.length === 0) {
-    return { ok: false, error: "Empty evidence log." };
+  if (!Array.isArray(entries)) {
+    return { ok: false, error: "Evidence log could not be read." };
+  }
+  if (entries.length === 0) {
+    // A new log with nothing recorded yet is not a broken one.
+    return { ok: true, count: 0, durationMs: 0 };
   }
 
   let previous = null;
@@ -2414,13 +2457,74 @@ function renderTimelineItems(items) {
 // --- Live Local Bridge Connection ---
 let localEventSource = null;
 let activeAnchors = [];
-const WITNESS_API = "http://localhost:3001";
+const pendingApprovals = new Map();
+
+function escapeHtml(v) {
+  return String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function renderApprovals() {
+  const panel = document.getElementById("approvalsPanel");
+  const list = document.getElementById("approvalsList");
+  if (!panel || !list) return;
+  panel.hidden = pendingApprovals.size === 0;
+  document.getElementById("approvalsCount").textContent = pendingApprovals.size;
+  list.innerHTML = "";
+  for (const a of pendingApprovals.values()) {
+    const secondsLeft = Math.max(0, Math.round((Date.parse(a.expiresAt) - Date.now()) / 1000));
+    const div = document.createElement("div");
+    div.className = "approval-item";
+    div.innerHTML = `
+      <div class="approval-body">
+        <div class="approval-title">${escapeHtml(a.agentId)} wants to run <code>${escapeHtml(a.tool)}</code></div>
+        <div class="approval-reason">${a.reasons.map(escapeHtml).join(" · ")}</div>
+        <div class="approval-args">${escapeHtml(JSON.stringify(a.args, null, 2))}</div>
+        <div class="approval-meta">Risk ${a.riskScore}/100 · refused automatically in ${secondsLeft}s if nobody decides</div>
+      </div>
+      <div class="approval-actions">
+        <button class="btn-approve" data-id="${escapeHtml(a.id)}" data-approved="true">Approve</button>
+        <button class="btn-deny" data-id="${escapeHtml(a.id)}" data-approved="false">Deny</button>
+      </div>`;
+    list.appendChild(div);
+  }
+  list.querySelectorAll("button[data-id]").forEach(btn => {
+    btn.onclick = () => decideApproval(btn.dataset.id, btn.dataset.approved === "true");
+  });
+}
+
+async function decideApproval(id, approved) {
+  const approverId = document.getElementById("approverIdInput").value.trim();
+  if (!approverId) {
+    alert("Enter your ID first. Every decision is recorded with the person who made it.");
+    return;
+  }
+  try {
+    await postWitness(`/api/approvals/${encodeURIComponent(id)}`, { approved, approverId });
+    pendingApprovals.delete(id);
+    renderApprovals();
+  } catch (err) {
+    alert(`Could not record the decision: ${err.message}`);
+  }
+}
+
+setInterval(() => { if (pendingApprovals.size) renderApprovals(); }, 1000);
+// The server this page was served from, else a server on this machine.
+let WITNESS_API = "http://localhost:3001";
+let witnessApiKey = null;
 
 async function checkLocalBridge() {
-  try {
-    const res = await fetch("http://localhost:3001/api/status");
-    if (res.ok) return await res.json();
-  } catch {}
+  const candidates = location.protocol.startsWith("http") ? [location.origin, "http://localhost:3001"] : ["http://localhost:3001"];
+  for (const base of [...new Set(candidates)]) {
+    try {
+      const res = await fetch(`${base}/api/status`);
+      if (!res.ok) continue;
+      const status = await res.json();
+      if (status && status.ok) {
+        WITNESS_API = base;
+        return status;
+      }
+    } catch {}
+  }
   return null;
 }
 
@@ -2440,7 +2544,7 @@ async function toggleLocalLiveStream(btnElement) {
     return;
   }
 
-  document.getElementById("sourceDetails").textContent = "Connecting to local bridge at http://localhost:3001/api/stream...";
+  document.getElementById("sourceDetails").textContent = `Connecting to Witness server at ${WITNESS_API}...`;
   
   try {
     const status = await checkLocalBridge();
@@ -2453,7 +2557,7 @@ async function toggleLocalLiveStream(btnElement) {
     document.querySelectorAll(".btn-pill").forEach(b => b.classList.remove("active"));
     if (btnElement) btnElement.classList.add("active");
 
-    localEventSource = new EventSource("http://localhost:3001/api/stream");
+    localEventSource = new EventSource(`${WITNESS_API}/api/stream`);
 
     localEventSource.onopen = () => {
       document.getElementById("liveDot").classList.remove("danger");
@@ -2468,6 +2572,9 @@ async function toggleLocalLiveStream(btnElement) {
         if (msg.type === "init") {
           activeChain = msg.chain || [];
           activeAnchors = msg.anchors || [];
+          pendingApprovals.clear();
+          for (const a of msg.approvals || []) pendingApprovals.set(a.id, a);
+          renderApprovals();
           const verification = await verifyChain(activeChain);
           updateDashboardMetrics(activeChain, verification);
           document.getElementById("sourceDetails").textContent = `Live Stream Active: ${activeChain.length} blocks (${msg.file || 'local log'})`;
@@ -2479,6 +2586,14 @@ async function toggleLocalLiveStream(btnElement) {
           const verification = await verifyChain(activeChain);
           updateDashboardMetrics(activeChain, verification);
           document.getElementById("sourceDetails").textContent = `⚡ New Block #${msg.block.seal?.seq} Sealed & Verified Live!`;
+        } else if (msg.type === "approval_request" && msg.approval) {
+          pendingApprovals.set(msg.approval.id, msg.approval);
+          renderApprovals();
+          document.getElementById("sourceDetails").textContent = `✋ ${msg.approval.agentId} is waiting for approval to run ${msg.approval.tool}`;
+        } else if (msg.type === "approval_resolved") {
+          pendingApprovals.delete(msg.id);
+          renderApprovals();
+          document.getElementById("sourceDetails").textContent = `${msg.approved ? "✔ Approved" : "✖ Denied"} by ${msg.approverId}`;
         } else if (msg.type === "anchor" && msg.anchor) {
           activeAnchors.push(msg.anchor);
           const r = msg.anchor.receipt;
@@ -2577,9 +2692,24 @@ function knownAgents() {
   return [...new Set(activeChain.filter(e => e.security).map(e => e.subjectId))];
 }
 
+// Write calls carry the server's API key when it requires one; asked for once, kept in memory only.
 async function postWitness(path, body) {
-  const res = await fetch(`${WITNESS_API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
-  if (!res.ok) throw new Error(`Witness server returned ${res.status}`);
+  const send = () => fetch(`${WITNESS_API}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(witnessApiKey ? { Authorization: `Bearer ${witnessApiKey}` } : {}) },
+    body: JSON.stringify(body || {})
+  });
+  let res = await send();
+  if (res.status === 401) {
+    const key = prompt("This Witness server requires an API key:");
+    if (!key) throw new Error("API key required");
+    witnessApiKey = key.trim();
+    res = await send();
+  }
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}));
+    throw new Error(detail.error || `Witness server returned ${res.status}`);
+  }
   return res.json();
 }
 

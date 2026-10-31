@@ -1,27 +1,34 @@
+# PegBit Witness — one command:
+#   docker compose -f deploy/docker-compose.yml up -d --build
+# Then open http://localhost:3001 and point your agents' model base URL at http://localhost:8080.
 services:
-  witness-proxy:
+  witness:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    container_name: pegbit-witness-proxy
+    container_name: pegbit-witness
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      # Bound to this machine only. Put a TLS reverse proxy in front before exposing further.
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:8080:8080"
     environment:
-      - PORT=8080
-      - UPSTREAM_URL=https://api.openai.com
-      - STORE_PATH=/data/witness/evidence.jsonl
+      - WITNESS_API_KEY=${WITNESS_API_KEY:-}
+      - WITNESS_SLACK_WEBHOOK=${WITNESS_SLACK_WEBHOOK:-}
+      - WITNESS_TEAMS_WEBHOOK=${WITNESS_TEAMS_WEBHOOK:-}
+      - WITNESS_SPLUNK_HEC_URL=${WITNESS_SPLUNK_HEC_URL:-}
+      - WITNESS_SPLUNK_HEC_TOKEN=${WITNESS_SPLUNK_HEC_TOKEN:-}
+      - WITNESS_SYSLOG=${WITNESS_SYSLOG:-}
+      - WITNESS_ALERT_WEBHOOK=${WITNESS_ALERT_WEBHOOK:-}
+      - WITNESS_ALERT_FILE=/data/witness/alerts.jsonl
+      - WITNESS_DASHBOARD_URL=http://localhost:3001
     volumes:
-      - witness-evidence-volume:/data/witness
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/"]
-      interval: 15s
-      timeout: 3s
-      retries: 3
+      - witness-evidence:/data/witness
+      # Use your own policy:
+      # - ./policy.json:/etc/witness/policy.json:ro
     security_opt:
       - no-new-privileges:true
-    read_only: false
 
 volumes:
-  witness-evidence-volume:
-    name: pegbit-witness-evidence-data
+  witness-evidence:
+    name: pegbit-witness-evidence

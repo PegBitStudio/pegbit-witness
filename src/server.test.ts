@@ -6,17 +6,29 @@ import path from "node:path";
 import { WitnessServer } from "./server.ts";
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "witness-server-"));
+const dashboardDir = fs.mkdtempSync(path.join(os.tmpdir(), "witness-dashboard-"));
+fs.writeFileSync(path.join(dashboardDir, "index.html"), "<title>Dashboard</title>");
+fs.writeFileSync(path.join(dataDir, "secret.txt"), "not for the web");
 const server = new WitnessServer({
   dataDir,
+  dashboardDir,
   port: 0,
   anchorIntervalSec: 0,
   offlineTsa: true,
   apiKey: "test-key",
+  approvalTimeoutSec: 2,
   log: () => {},
   policy: {
     tenantId: "bank",
-    tools: { read_file: { capabilities: ["read"], pathArg: "path" }, search_docs: { capabilities: ["read"] } },
-    agents: { analyst: { allowedTools: ["read_file", "search_docs"] } },
+    tools: {
+      read_file: { capabilities: ["read"], pathArg: "path" },
+      search_docs: { capabilities: ["read"] },
+      send_email: { capabilities: ["external_send"], destinationArg: "to" },
+    },
+    agents: {
+      analyst: { allowedTools: ["read_file", "search_docs"] },
+      mailer: { allowedTools: ["send_email"], allowedDestinations: ["bank.example"] },
+    },
   },
 });
 let base = "";
@@ -29,6 +41,7 @@ before(async () => {
 after(async () => {
   await server.stop();
   fs.rmSync(dataDir, { recursive: true, force: true });
+  fs.rmSync(dashboardDir, { recursive: true, force: true });
 });
 
 describe("Witness server", () => {
@@ -47,6 +60,70 @@ describe("Witness server", () => {
     r = await fetch(`${base}/v1/guard/decide`, { method: "POST", headers: auth, body: JSON.stringify({ agentId: "analyst", sessionId: "h1", tool: "read_file", args: { path: ".env" } }) });
     assert.equal(r.status, 403);
     assert.equal((await r.json()).allowed, false);
+  });
+
+  it("serves the dashboard and nothing outside its folder", async () => {
+    const page = await fetch(`${base}/`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Dashboard/);
+    assert.equal((await fetch(`${base}/dashboard`)).status, 200);
+    const escape = await fetch(`${base}/..%2F${path.basename(dataDir)}%2Fsecret.txt`);
+    assert.equal(escape.status, 404);
+  });
+
+  it("seals tool results reported by remote agents", async () => {
+    const r = await fetch(`${base}/v1/guard/result`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ agentId: "analyst", sessionId: "py1", tool: "search_docs", ok: true, inputHash: "a".repeat(64), outputHash: "b".repeat(64), latencyMs: 12 }),
+    });
+    assert.equal(r.status, 200);
+    const { evidence } = await r.json();
+    const entry = (await server.readChain()).find((e) => e.seal.seq === evidence.seq)!;
+    assert.equal(entry.operation, "tool_result");
+    assert.equal(entry.actionMetadata!.toolOutputHash, "b".repeat(64));
+    assert.equal(entry.payloadProof!.inputHash, "a".repeat(64));
+  });
+
+  async function decideWhileAnswering(sessionId: string, answer: ((id: string) => Promise<void>) | null) {
+    const decision = fetch(`${base}/v1/guard/decide`, { method: "POST", headers: auth, body: JSON.stringify({ agentId: "mailer", sessionId, tool: "send_email", args: { to: "someone@outside.example", body: "hi" } }) });
+    let pending: any[] = [];
+    for (let i = 0; i < 40 && pending.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      pending = (await (await fetch(`${base}/api/approvals`)).json()).approvals;
+    }
+    assert.equal(pending.length, 1, "approval should be pending");
+    assert.equal(pending[0].tool, "send_email");
+    if (answer) await answer(pending[0].id);
+    return decision;
+  }
+
+  it("waits for a person to approve, and records who approved", async () => {
+    const r = await decideWhileAnswering("a1", async (id) => {
+      const missingName = await fetch(`${base}/api/approvals/${id}`, { method: "POST", headers: auth, body: JSON.stringify({ approved: true }) });
+      assert.equal(missingName.status, 400);
+      await fetch(`${base}/api/approvals/${id}`, { method: "POST", headers: auth, body: JSON.stringify({ approved: true, approverId: "jane.cro" }) });
+    });
+    assert.equal(r.status, 200);
+    const chain = await server.readChain();
+    assert.ok(chain.some((e) => e.operation === "approval_requested" && e.traceId === "a1"));
+    const auth1 = chain.find((e) => e.operation === "tool_call_authorized" && e.traceId === "a1")!;
+    assert.equal(auth1.actionMetadata!.humanApproval!.approverId, "jane.cro");
+  });
+
+  it("blocks when the person denies", async () => {
+    const r = await decideWhileAnswering("a2", async (id) => {
+      await fetch(`${base}/api/approvals/${id}`, { method: "POST", headers: auth, body: JSON.stringify({ approved: false, approverId: "jane.cro" }) });
+    });
+    assert.equal(r.status, 403);
+    assert.ok((await r.json()).verdict.findings.some((f: any) => /refused by jane\.cro/.test(f.description)));
+  });
+
+  it("blocks when nobody answers in time", async () => {
+    const r = await decideWhileAnswering("a3", null);
+    assert.equal(r.status, 403);
+    assert.ok((await r.json()).verdict.findings.some((f: any) => /no response within 2s/.test(f.description)));
+    assert.equal(server.pendingApprovals().length, 0);
   });
 
   it("anchors new entries, chains receipts, and verifies everything", async () => {

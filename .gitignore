@@ -23,6 +23,7 @@ keys/
 *.pem
 *.key
 .env
+.env.local
 .env.*.local
 # Demo decoy credentials (not real) are part of the demo
 !examples/demo/workspace/.env

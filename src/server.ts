@@ -19,10 +19,12 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
-import { canonical, sha256 } from "./audit.ts";
+import nodeCrypto from "node:crypto";
+import { canonical, record, sha256 } from "./audit.ts";
+import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig, type WitnessAlert } from "./alerts.ts";
 import { anchorBatch, HttpRFC3161Client, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt, type TimestampAuthorityClient } from "./anchor.ts";
 import type { SealedEntry } from "./contract.ts";
-import { WitnessBlockedError, WitnessGuard, type AgentPolicy, type ContentSource, type ToolPolicy } from "./guard.ts";
+import { WitnessBlockedError, WitnessGuard, type AgentPolicy, type ApprovalRequest, type ContentSource, type ToolPolicy } from "./guard.ts";
 import { WitnessProxy } from "./proxy.ts";
 import { FileAppendSink } from "./storage.ts";
 import { verifyStreamingEvidenceFile } from "./verifier.ts";
@@ -43,12 +45,25 @@ export interface WitnessServerOptions {
   readonly port?: number;
   /** Model gateway. Omit to run without one. */
   readonly proxy?: { readonly port: number; readonly upstream: string };
+  /** Interface to listen on. Default 127.0.0.1; use 0.0.0.0 in a container. */
+  readonly host?: string;
+  /** Folder holding the built dashboard (dist/). When set, the server serves it at /. */
+  readonly dashboardDir?: string;
   /** Seconds between anchoring runs. 0 disables. Default 60. */
   readonly anchorIntervalSec?: number;
   /** RFC 3161 endpoint. Default DigiCert's public TSA. */
   readonly tsaUrl?: string;
   /** Use the local mock TSA instead of a public one (offline development only). */
   readonly offlineTsa?: boolean;
+  /**
+   * Seconds a "review" decision waits for a person to approve or deny it from
+   * the dashboard before it is refused. Default 120.
+   */
+  readonly approvalTimeoutSec?: number;
+  /** Where security alerts are delivered (Slack, Teams, Splunk, syslog/CEF, webhook, file). */
+  readonly alerts?: readonly AlertDestinationConfig[];
+  /** Link included in alerts so responders can open the dashboard. */
+  readonly dashboardUrl?: string;
   /** When set, POST endpoints require `Authorization: Bearer <key>`. */
   readonly apiKey?: string;
   readonly log?: (line: string) => void;
@@ -63,17 +78,33 @@ export interface AnchorRecord {
   readonly publicTsa: boolean;
 }
 
+/** A sensitive action waiting for a person's decision. */
+export interface PendingApproval {
+  readonly id: string;
+  readonly agentId: string;
+  readonly sessionId: string;
+  readonly tool: string;
+  readonly args: unknown;
+  readonly riskScore: number;
+  readonly reasons: readonly string[];
+  readonly requestedAt: string;
+  readonly expiresAt: string;
+}
+
 export class WitnessServer {
   readonly evidencePath: string;
   readonly anchorsPath: string;
   readonly sink: FileAppendSink;
   readonly guard: WitnessGuard;
+  readonly alerts: AlertDispatcher;
   private readonly options: WitnessServerOptions;
   private readonly clients = new Set<http.ServerResponse>();
   private server: http.Server | null = null;
   private proxy: WitnessProxy | null = null;
   private anchorTimer: NodeJS.Timeout | null = null;
   private anchoring = false;
+  private readonly emitted = new Set<string>();
+  private readonly approvals = new Map<string, { approval: PendingApproval; settle: (answer: { approved: boolean; approverId: string }) => void }>();
   private readonly log: (line: string) => void;
 
   constructor(options: WitnessServerOptions) {
@@ -83,6 +114,11 @@ export class WitnessServer {
     this.evidencePath = path.join(options.dataDir, "evidence.jsonl");
     this.anchorsPath = path.join(options.dataDir, "anchors.jsonl");
     this.sink = new FileAppendSink({ filePath: this.evidencePath });
+    this.alerts = new AlertDispatcher({
+      destinations: (options.alerts ?? []).map(destinationFromConfig),
+      dashboardUrl: options.dashboardUrl,
+      log: this.log,
+    });
     this.guard = new WitnessGuard({
       sink: this.sink,
       tenantId: options.policy.tenantId,
@@ -91,6 +127,7 @@ export class WitnessServer {
       agents: options.policy.agents,
       decoys: options.policy.decoys,
       untrustedSensitiveAction: options.policy.untrustedSensitiveAction,
+      approver: (request) => this.requestApproval(request),
       onEvent: (e) => this.onSealed(e),
     });
   }
@@ -104,7 +141,7 @@ export class WitnessServer {
     });
     const port = await new Promise<number>((resolve, reject) => {
       this.server!.on("error", reject);
-      this.server!.listen(this.options.port ?? 3001, () => resolve((this.server!.address() as { port: number }).port));
+      this.server!.listen(this.options.port ?? 3001, this.options.host ?? "127.0.0.1", () => resolve((this.server!.address() as { port: number }).port));
     });
 
     let proxyPort: number | undefined;
@@ -118,7 +155,7 @@ export class WitnessServer {
         defaultSystemId: this.options.policy.systemId,
         onSealed: (e) => this.onSealed(e),
       });
-      proxyPort = (await this.proxy.listen(this.options.proxy.port, "127.0.0.1")).port;
+      proxyPort = (await this.proxy.listen(this.options.proxy.port, this.options.host ?? "127.0.0.1")).port;
     }
 
     const interval = this.options.anchorIntervalSec ?? 60;
@@ -212,8 +249,76 @@ export class WitnessServer {
     return raw.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as AnchorRecord);
   }
 
+  /** Sensitive actions currently waiting for a person. */
+  pendingApprovals(): PendingApproval[] {
+    return [...this.approvals.values()].map((a) => a.approval);
+  }
+
+  /** Record a person's decision on a pending action. Returns false if it no longer exists. */
+  resolveApproval(id: string, approved: boolean, approverId: string): boolean {
+    const pending = this.approvals.get(id);
+    if (!pending) return false;
+    pending.settle({ approved, approverId });
+    return true;
+  }
+
+  /**
+   * The guard's approver: seal that a person was asked, show the request on
+   * the dashboard, and wait for Approve or Deny. No answer in time is a refusal.
+   */
+  private async requestApproval(request: ApprovalRequest): Promise<{ approved: boolean; approverId: string }> {
+    const timeoutSec = this.options.approvalTimeoutSec ?? 120;
+    const now = Date.now();
+    const approval: PendingApproval = {
+      id: nodeCrypto.randomUUID(),
+      agentId: request.agentId,
+      sessionId: request.sessionId,
+      tool: request.tool,
+      args: request.args,
+      riskScore: request.verdict.riskScore,
+      reasons: request.verdict.findings.map((f) => f.description),
+      requestedAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + timeoutSec * 1000).toISOString(),
+    };
+
+    const asked = await record(this.sink, {
+      traceId: request.sessionId,
+      at: approval.requestedAt,
+      subjectId: request.agentId,
+      tenantId: this.options.policy.tenantId,
+      ...(this.options.policy.systemId ? { systemId: this.options.policy.systemId } : {}),
+      operation: "approval_requested",
+      summary: `Human approval requested: ${request.agentId} → ${request.tool} (${approval.reasons[0] ?? "policy"})`,
+      outcome: "flagged",
+      provider: "witness_guard",
+      payloadProof: { inputHash: await sha256(canonical(request.args ?? null)), outputHash: "" },
+      actionMetadata: { toolName: request.tool },
+      security: request.verdict,
+    });
+    this.onSealed(asked);
+
+    const answer = await new Promise<{ approved: boolean; approverId: string }>((resolve) => {
+      const settle = (a: { approved: boolean; approverId: string }) => {
+        clearTimeout(timer);
+        this.approvals.delete(approval.id);
+        resolve(a);
+      };
+      const timer = setTimeout(() => settle({ approved: false, approverId: `no response within ${timeoutSec}s` }), timeoutSec * 1000);
+      this.approvals.set(approval.id, { approval, settle });
+      this.broadcast({ type: "approval_request", approval });
+    });
+    this.broadcast({ type: "approval_resolved", id: approval.id, ...answer });
+    return answer;
+  }
+
   private onSealed(entry: SealedEntry): void {
+    // The guard and the gateway can both report the same sealed entry.
+    if (this.emitted.has(entry.seal.hash)) return;
+    this.emitted.add(entry.seal.hash);
+    if (this.emitted.size > 2000) this.emitted.delete(this.emitted.values().next().value!);
     this.broadcast({ type: "append", block: entry });
+    // Fire and forget: the decision is already sealed; delivery must not delay it.
+    if (this.alerts.size > 0) void this.alerts.dispatchEntry(entry);
   }
 
   private broadcast(data: unknown): void {
@@ -264,6 +369,8 @@ export class WitnessServer {
         lastAnchor: anchors[anchors.length - 1]?.receipt ?? null,
         proxy: this.options.proxy ? { port: this.options.proxy.port, upstream: this.options.proxy.upstream, failMode: "closed" } : null,
         frozenAgents: Object.fromEntries(this.guard.frozenAgents()),
+        pendingApprovals: this.approvals.size,
+        alertDestinations: this.alerts.names(),
         subscribers: this.clients.size,
       });
       return;
@@ -288,9 +395,46 @@ export class WitnessServer {
     if (req.method === "GET" && p === "/api/stream") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
       this.clients.add(res);
-      res.write(`data: ${JSON.stringify({ type: "init", chain: await this.readChain(), anchors: await this.readAnchors(), dir: this.options.dataDir, file: path.basename(this.evidencePath), live: true })}\n\n`);
+      res.write(`data: ${JSON.stringify({ type: "init", chain: await this.readChain(), anchors: await this.readAnchors(), approvals: this.pendingApprovals(), dir: this.options.dataDir, file: path.basename(this.evidencePath), live: true })}\n\n`);
       const ping = setInterval(() => res.write(": ping\n\n"), 20000);
       req.on("close", () => { clearInterval(ping); this.clients.delete(res); });
+      return;
+    }
+
+    if (req.method === "GET" && p === "/api/approvals") {
+      this.json(res, 200, { approvals: this.pendingApprovals() });
+      return;
+    }
+    const approvalMatch = /^\/api\/approvals\/([^/]+)$/.exec(p);
+    if (req.method === "POST" && approvalMatch) {
+      const b = await this.body(req);
+      const approverId = String(b.approverId ?? "").trim();
+      if (!approverId) {
+        this.json(res, 400, { error: "approverId is required: every decision is recorded with the person who made it" });
+        return;
+      }
+      const found = this.resolveApproval(decodeURIComponent(approvalMatch[1]!), b.approved === true, approverId);
+      this.json(res, found ? 200 : 404, found ? { ok: true } : { error: "No pending approval with that id (it may have timed out)" });
+      return;
+    }
+
+    if (req.method === "POST" && p === "/api/alerts/test") {
+      const test: WitnessAlert = {
+        id: `test_${Date.now()}`,
+        at: new Date().toISOString(),
+        severity: "warning",
+        title: "PegBit Witness test alert",
+        detail: "If you can read this, alert delivery from Witness to this destination works.",
+        operation: "alert_test",
+        agentId: "witness_server",
+        sessionId: "alert_test",
+        tenantId: this.options.policy.tenantId,
+        riskScore: 0,
+        findings: [],
+        evidence: { seq: -1, hash: "none" },
+        ...(this.options.dashboardUrl ? { dashboardUrl: this.options.dashboardUrl } : {}),
+      };
+      this.json(res, 200, { results: await this.alerts.send(test) });
       return;
     }
 
@@ -320,6 +464,16 @@ export class WitnessServer {
       return;
     }
 
+    if (req.method === "POST" && p === "/v1/guard/result") {
+      const b = await this.body(req);
+      const entry = await this.guard.recordResult({
+        agentId: b.agentId, sessionId: b.sessionId, tool: b.tool, ok: b.ok !== false,
+        inputHash: b.inputHash, outputHash: b.outputHash, latencyMs: b.latencyMs, error: b.error,
+      });
+      this.json(res, 200, { evidence: { seq: entry.seal.seq, hash: entry.seal.hash } });
+      return;
+    }
+
     const freeze = /^\/api\/agents\/([^/]+)\/(freeze|unfreeze)$/.exec(p);
     if (req.method === "POST" && freeze) {
       const b = await this.body(req);
@@ -331,6 +485,21 @@ export class WitnessServer {
       return;
     }
 
+    if (req.method === "GET" && this.options.dashboardDir && (await this.serveStatic(p, res))) return;
+
     this.json(res, 404, { error: "Not found" });
+  }
+
+  /** Serves the built dashboard so one address gives the UI and the API. */
+  private async serveStatic(urlPath: string, res: http.ServerResponse): Promise<boolean> {
+    const root = path.resolve(this.options.dashboardDir!);
+    const aliases: Record<string, string> = { "/": "index.html", "/dashboard": "index.html", "/verifier": "verifier.html", "/brief": "brief.html", "/proposal": "proposal.html" };
+    const rel = aliases[urlPath] ?? decodeURIComponent(urlPath).replace(/^\/+/, "");
+    const file = path.resolve(root, rel);
+    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+    const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jsonl": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png" };
+    res.writeHead(200, { "Content-Type": types[path.extname(file)] ?? "application/octet-stream" });
+    res.end(await fsp.readFile(file));
+    return true;
   }
 }

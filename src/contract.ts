@@ -73,6 +73,9 @@ export interface AuditEntry {
   readonly payloadProof?: PayloadProof;
   readonly actionMetadata?: ActionMetadata;
 
+  /** Source-specific detail (e.g. file sentinel path and line counts). Sealed with the entry. */
+  readonly metadata?: Readonly<Record<string, unknown>>;
+
   /** Detection and enforcement result, written by WitnessGuard. */
   readonly security?: SecurityVerdict;
 }

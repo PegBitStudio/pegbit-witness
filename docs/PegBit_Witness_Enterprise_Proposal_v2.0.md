@@ -17,11 +17,13 @@ Today, enterprises rely on internal logging frameworks (APM, Datadog, Elasticsea
 
 **PegBit Witness™** provides a zero-friction, cryptographic evidence layer that sits beside any AI deployment—whether running OpenAI, Anthropic, Google, Azure, open-source LLMs, or proprietary in-house agents. 
 
-Witness continuously seals every prompt, completion, citation, confidence score, and autonomous agent action into an append-only, tamper-evident SHA-256 cryptographic chain, anchored to public **RFC 3161 Hardware Security Module (HSM) Timestamp Authorities**.
+Witness continuously seals every prompt, completion, citation, confidence score, and autonomous agent action into an append-only, tamper-evident SHA-256 cryptographic chain, anchored to public **RFC 3161 Timestamp Authorities**.
 
 * **Zero Data Plane Exposure:** Operates on a split-plane architecture. Proprietary customer PII and enterprise secrets remain within the client’s private cloud under Customer-Managed Encryption Keys (CMEK); only canonical hashes, sequence tokens, and cryptographic proofs are recorded.
-* **Sub-2ms Zero-Code Ingestion:** Deployable via an inline reverse proxy or native 2-line Python/TypeScript SDKs with asynchronous non-blocking fail-open guarantees.
-* **Third-Party Verifiable:** Enables internal audit teams, external accounting firms (e.g., PwC, EY, Deloitte, KPMG), and regulators to verify complete chain integrity offline without requiring ongoing connectivity to PegBit servers.
+* **Zero-Code Ingestion:** Deployable via an inline gateway (change one base URL) or native Python/TypeScript SDKs. Fail-closed mode for regulated workloads: an action that cannot be recorded does not run.
+* **Detect and Block, Not Just Record:** Scans everything an agent reads for prompt injection, decides every tool call against the agent's policy before it runs, requires human approval for sensitive actions after untrusted input, plants decoy credentials, and freezes compromised agents. Every decision is sealed as evidence.
+* **Works With Your Security Stack:** Alerts to Slack, Microsoft Teams, Splunk (HEC), and any SIEM that takes CEF over syslog, including Microsoft Sentinel and QRadar.
+* **Third-Party Verifiable:** Enables internal audit teams, external auditors, and regulators to verify complete chain integrity offline without requiring ongoing connectivity to PegBit servers.
 
 ---
 
@@ -86,7 +88,7 @@ PegBit Witness establishes a mathematically unalterable chain-of-custody through
 * While internal hash chaining guarantees that no historical record can be modified or re-ordered, it leaves the "tail-truncation" vector open (i.e., a rogue administrator deleting the most recent 100 blocks).
 * PegBit Witness aggregates consecutive blocks into an hourly Merkle Tree.
 * The Merkle Root is submitted to a globally trusted, external **RFC 3161 Timestamp Authority (TSA)** signed by a FIPS 140-2 Level 3 Hardware Security Module.
-* **Result:** It is mathematically impossible to roll back or truncate the audit log without invalidating public X.509 cryptographic signatures.
+* **Result:** Rolling back, truncating or rebuilding the audit log no longer matches the publicly timestamped Merkle roots, so the change is detected. Receipts are themselves chained, so a deleted receipt is detected too.
 
 #### C. Fail-Safe, High-Throughput Proxy & SDKs
 * **Latency Overhead:** < 2 milliseconds added to streaming completions.
@@ -180,10 +182,10 @@ Our 30-day proof of concept is engineered for zero disruption to your existing e
 | **Target Audience** | Verification Sandbox | Enterprise Business Units | Bank / Healthcare / Defense |
 | **Monthly Event Volume** | Up to 1,000,000 events | Up to 25,000,000 events | Custom (Unlimited) |
 | **Deployment Model** | Dedicated Multi-Tenant | Single-Tenant Dedicated Cloud | BYOC / Air-Gapped On-Prem |
-| **Ingestion Latency SLA** | < 5 ms | < 2 ms | Sub-millisecond (Native IPC/mTLS) |
-| **Cryptographic Anchoring** | Daily Merkle / TSA | Hourly RFC 3161 TSA | Continuous Hardware HSM / WORM |
+| **Ingestion Latency** | Measured and agreed during the pilot | Contractual SLA set from pilot measurements | Contractual SLA set from pilot measurements |
+| **Cryptographic Anchoring** | RFC 3161 TSA (configurable interval) | RFC 3161 TSA (configurable interval) | RFC 3161 TSA + customer HSM signing (roadmap) |
 | **Data Plane Storage** | Customer S3/GCS or Managed | Customer S3/GCS (CMEK) | Local Isolated Block Storage |
-| **Auditor Screen & Export** | Included | Included + Multi-Role RBAC | Included + Custom SIEM Exports |
+| **Auditor Screen & Export** | Included | Included + SIEM alerts | Included + SIEM alerts |
 | **Support SLA** | Business Hours (Email) | 99.99% Uptime / 24x7 P1 SLA | Dedicated Enterprise Architect |
 | **Commercial Investment** | **\$15,000** (Flat Pilot Fee) | **\$6,500 / month** (Annual) | **Custom Enterprise Agreement** |
 
@@ -194,7 +196,7 @@ Our 30-day proof of concept is engineered for zero disruption to your existing e
 ### 7. Governance, Security & Liability Warranties
 
 1. **Non-Intrusive Access:** PegBit personnel will never request, hold, or have access to enterprise production databases, employee credentials, or unencrypted customer chat histories.
-2. **SOC 2 Type II Alignment:** All Witness proof infrastructure complies with AICPA SOC 2 Type II Security, Confidentiality, and Availability Trust Principles.
+2. **Security Assurance Roadmap:** SOC 2 Type I is planned within six months and Type II within twelve, with an independent penetration test before general availability. Until then, pilots run entirely inside the client's environment so no client data reaches PegBit.
 3. **Intellectual Property Guarantee:** All evidence chains, cryptographic roots, metadata schemas, and generated test sets remain the 100% exclusive property of the client.
 4. **Export Portability:** If the enterprise discontinues service at any point, the entire historical evidence repository can be exported in open, non-proprietary JSON/CBOR standards alongside independent verification binaries.
 

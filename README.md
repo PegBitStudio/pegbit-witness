@@ -22,7 +22,7 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 
 | Rung | Product Tier | Purpose | Status |
 |---|---|---|---|
-| **1. Record** | **Witness Record** | Sealed account of what the AI did, beside whatever AI they already run | **Built — demo ready** |
+| **1. Record** | **Witness Record** | Sealed account of what the AI did, plus injection detection, tool-call blocking, human approval, kill switch and SIEM alerts | **Built — pilot ready** |
 | **2. Test** | **Witness Assured** | Build a test suite from real traffic and score AI drift/hallucinations | **Prototype** |
 | **3. Ground** | **Witness Ground** | Inject deterministic citations & verified knowledge for weak areas | **Prototype** |
 | **4. Route** | **Witness Route** | Model routing, fallback, and cost/latency balancing | **Prototype** |
@@ -42,7 +42,8 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 │   ├── readiness.ts           # AI Audit Readiness Service (.kiro requirements)
 │   ├── client.ts              # TypeScript/Node.js drop-in client wrapper
 │   ├── guard.ts               # Detection & enforcement: prompt-injection scan, tool-call policy, decoys, kill switch
-│   ├── server.ts              # Witness server: tool gateway, guarded model gateway, live feed, auto-anchoring
+│   ├── server.ts              # Witness server: dashboard, tool gateway, model gateway, approvals, auto-anchoring
+│   ├── alerts.ts              # Alerts to Slack, Teams, Splunk HEC, CEF/syslog (Sentinel, QRadar), webhooks
 │   ├── proxy.ts               # Model gateway (fail-open streaming, or fail-closed + guarded)
 │   ├── storage.ts             # Append-only durable JSONL storage sink (fdatasync + mutex)
 │   ├── anchor.ts              # RFC 3161 Timestamping & Ed25519 digital signatures (FRE 902(13))
@@ -99,6 +100,25 @@ npm run demo:agent -- attack
 npm run demo:tamper -- --rebuild
 ```
 See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) for the full script.
+
+### One-command deployment (Docker)
+```bash
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+Dashboard and API on http://localhost:3001; point agents' model base URL at http://localhost:8080. Set `WITNESS_API_KEY` and alert variables (`WITNESS_SLACK_WEBHOOK`, `WITNESS_TEAMS_WEBHOOK`, `WITNESS_SPLUNK_HEC_URL`/`_TOKEN`, `WITNESS_SYSLOG`) in the environment. Without Docker: `npm run build && npm run serve:witness -- --policy ./policy.json --proxy-port 8080`.
+
+### Python agents
+```python
+from pegbit_witness import WitnessGuardClient, WitnessBlocked
+
+guard = WitnessGuardClient("http://localhost:3001", agent_id="claims-bot", api_key="...")
+
+@guard.tool("send_email")
+def send_email(to: str, subject: str, body: str) -> str: ...
+
+guard.ingest(fetched_page, source="web", origin=url)   # scanned for prompt injection
+send_email(to="team@bank.example", subject="Summary", body="...")  # decided by Witness first
+```
 
 ### A. One-Click Interactive Enterprise Demonstration
 Experience an end-to-end commercial underwriting pipeline, live cryptographic sealing, RFC 3161 Merkle notarization, and an adversarial database tampering attack drill in real time:

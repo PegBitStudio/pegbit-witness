@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { destinationsFromEnv } from "../../src/alerts.ts";
 import { WitnessServer, type WitnessPolicyFile } from "../../src/server.ts";
 import { startScriptedModel } from "./scripted-model.ts";
 
@@ -41,6 +42,9 @@ const server = new WitnessServer({
   proxy: { port: 8080, upstream },
   anchorIntervalSec: Number(process.env.WITNESS_ANCHOR_INTERVAL ?? 30),
   offlineTsa: args.includes("--offline-tsa"),
+  // Always to a local file; Slack, Teams, Splunk, syslog and webhooks when set in .env.local.
+  alerts: [{ type: "file", path: path.join(dataDir, "alerts.jsonl") }, ...destinationsFromEnv()],
+  dashboardUrl: "http://localhost:3000/dashboard",
   log: (l) => console.log(`\x1b[2m${l}\x1b[0m`),
 });
 await server.start();
@@ -52,9 +56,11 @@ console.log(`
   Upstream model:   ${useClaude ? "Claude (api.anthropic.com)" : "scripted vulnerable model (offline)"}
   Evidence:         ${server.evidencePath}
   Anchoring:        every ${process.env.WITNESS_ANCHOR_INTERVAL ?? 30}s → ${args.includes("--offline-tsa") ? "local mock TSA" : "DigiCert public TSA"}
+  Alerts to:        ${server.alerts.names().join(", ")}  (test: curl -X POST localhost:3001/api/alerts/test)
 
   Run the agent in another terminal:
     npm run demo:agent -- normal
+    npm run demo:agent -- review
     npm run demo:agent -- attack
 `);
 
