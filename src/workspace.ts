@@ -1,0 +1,627 @@
+/**
+ * PegBit Witness — Workspace
+ *
+ * One governed AI system (or one customer): its own evidence chain, policy,
+ * guard, approvals, timestamp anchors, alerts and optional model gateway. A
+ * Witness server hosts one or many workspaces; nothing is shared between them
+ * except the server process.
+ *
+ * Policy is editable at run time. Every change is validated, kept as a new
+ * version in policy-history.jsonl (itself hash-chained), sealed into the
+ * evidence chain with who made it and why, and applied to the guard at once.
+ */
+
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
+import nodeCrypto from "node:crypto";
+import { canonical, record, sha256 } from "./audit.ts";
+import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig } from "./alerts.ts";
+import { anchorBatch, HttpRFC3161Client, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt, type TimestampAuthorityClient } from "./anchor.ts";
+import type { SealedEntry } from "./contract.ts";
+import { IndexedEvidenceStore } from "./evidence-store.ts";
+import { DEFAULT_PROTECTED_RESOURCES, WitnessGuard, type AgentPolicy, type ApprovalRequest, type Capability, type GuardOptions, type ProtectedResource, type ToolPolicy } from "./guard.ts";
+import { WitnessProxy } from "./proxy.ts";
+import { verifyStreamingEvidenceFile } from "./verifier.ts";
+
+export interface WitnessPolicyFile {
+  readonly tenantId: string;
+  readonly systemId?: string;
+  readonly tools: Record<string, ToolPolicy>;
+  readonly agents: Record<string, AgentPolicy>;
+  readonly decoys?: string[];
+  readonly untrustedSensitiveAction?: "review" | "block";
+  /** Extra resources no agent may change, added to the built-in list. */
+  readonly protectedResources?: ProtectedResource[];
+  readonly escalation?: { maxViolations: number; windowSec: number };
+  readonly baseline?: { warmup: number; action: "review" | "flag" };
+  /** Policy for tools not listed in `tools` (otherwise they are blocked). */
+  readonly defaultTool?: ToolPolicy;
+}
+
+export interface WorkspaceConfig {
+  /** URL-safe identifier, e.g. "meridian-compliance". */
+  readonly id: string;
+  readonly name?: string;
+  readonly dataDir: string;
+  readonly policy: WitnessPolicyFile;
+  /** Key that grants access to this workspace only. The server's admin key grants all. */
+  readonly apiKey?: string;
+  /** Model gateway for this workspace. */
+  readonly proxy?: { readonly port: number; readonly upstream: string };
+  readonly alerts?: readonly AlertDestinationConfig[];
+  /** Load `policy` as a new version even when edited versions exist. Default false: edits survive restarts. */
+  readonly forcePolicyFromConfig?: boolean;
+}
+
+export interface WorkspaceRuntime {
+  readonly anchorIntervalSec: number;
+  readonly approvalTimeoutSec: number;
+  readonly offlineTsa: boolean;
+  readonly tsaUrl?: string;
+  readonly dashboardUrl?: string;
+  readonly host: string;
+  /** Gateway key when the workspace has none of its own. */
+  readonly fallbackGatewayKey?: string;
+  readonly secondOpinion?: GuardOptions["secondOpinion"];
+  readonly log: (line: string) => void;
+}
+
+export interface AnchorRecord {
+  readonly receipt: AnchorReceipt;
+  /** Hash of the previous AnchorRecord line, or "genesis". */
+  readonly prevRecordHash: string;
+  readonly recordHash: string;
+  /** False when the receipt came from the local mock TSA. */
+  readonly publicTsa: boolean;
+}
+
+/** A sensitive action waiting for a person's decision. */
+export interface PendingApproval {
+  readonly id: string;
+  readonly agentId: string;
+  readonly sessionId: string;
+  readonly tool: string;
+  readonly args: unknown;
+  readonly riskScore: number;
+  readonly reasons: readonly string[];
+  readonly requestedAt: string;
+  readonly expiresAt: string;
+}
+
+export interface PolicyVersion {
+  readonly version: number;
+  readonly at: string;
+  readonly actor: string;
+  readonly reason: string;
+  readonly policyHash: string;
+  readonly prevRecordHash: string;
+  readonly recordHash: string;
+  readonly policy: WitnessPolicyFile;
+}
+
+const CAPABILITIES: readonly Capability[] = ["read", "write", "delete", "read_secrets", "external_send", "execute", "permission_change", "payment", "spawn"];
+
+/** Returns problems with a policy, or an empty list when it is valid. */
+export function validatePolicy(p: unknown): string[] {
+  const errors: string[] = [];
+  const o = p as Partial<WitnessPolicyFile> | null;
+  if (!o || typeof o !== "object") return ["Policy must be an object"];
+  if (typeof o.tenantId !== "string" || !o.tenantId) errors.push("tenantId is required");
+  if (!o.tools || typeof o.tools !== "object") errors.push("tools must be an object");
+  if (!o.agents || typeof o.agents !== "object") errors.push("agents must be an object");
+  const checkTool = (name: string, t: ToolPolicy | undefined) => {
+    if (!t || !Array.isArray(t.capabilities)) { errors.push(`Tool ${name}: capabilities must be a list`); return; }
+    for (const c of t.capabilities) if (!CAPABILITIES.includes(c)) errors.push(`Tool ${name}: unknown capability "${c}"`);
+    for (const k of ["pathArg", "destinationArg", "commandArg"] as const) if (t[k] !== undefined && typeof t[k] !== "string") errors.push(`Tool ${name}: ${k} must be text`);
+  };
+  for (const [name, t] of Object.entries(o.tools ?? {})) checkTool(name, t);
+  if (o.defaultTool) checkTool("(default)", o.defaultTool);
+  for (const [name, a] of Object.entries(o.agents ?? {})) {
+    if (!/^[\w.@-]{1,80}$/.test(name)) errors.push(`Agent name "${name}" may use letters, numbers, . _ - @ only`);
+    if (!a || !Array.isArray(a.allowedTools)) { errors.push(`Agent ${name}: allowedTools must be a list`); continue; }
+    if (a.allowedDestinations && !Array.isArray(a.allowedDestinations)) errors.push(`Agent ${name}: allowedDestinations must be a list`);
+    for (const k of ["maxActionsPerMinute", "maxActionsPerSession"] as const) {
+      if (a[k] !== undefined && (!Number.isInteger(a[k]) || a[k]! < 1)) errors.push(`Agent ${name}: ${k} must be a whole number above 0`);
+    }
+    if (a.validUntil !== undefined && Number.isNaN(Date.parse(a.validUntil))) errors.push(`Agent ${name}: validUntil must be a date`);
+  }
+  if (o.untrustedSensitiveAction && !["review", "block"].includes(o.untrustedSensitiveAction)) errors.push("untrustedSensitiveAction must be review or block");
+  for (const r of o.protectedResources ?? []) {
+    if (!r?.pattern || !["witness", "agent_config", "system"].includes(r.kind)) errors.push(`Protected resource ${JSON.stringify(r)} needs a pattern and kind witness, agent_config or system`);
+  }
+  return errors;
+}
+
+export class Workspace {
+  readonly id: string;
+  readonly name: string;
+  readonly dataDir: string;
+  readonly evidencePath: string;
+  readonly anchorsPath: string;
+  readonly historyPath: string;
+  readonly store: IndexedEvidenceStore;
+  readonly guard: WitnessGuard;
+  readonly alerts: AlertDispatcher;
+  readonly apiKey?: string;
+  readonly proxyConfig?: { readonly port: number; readonly upstream: string };
+  private policyNow: WitnessPolicyFile;
+  private policyVersionNow = 0;
+  private readonly config: WorkspaceConfig;
+  private readonly rt: WorkspaceRuntime;
+  private readonly clients = new Set<http.ServerResponse>();
+  private readonly emitted = new Set<string>();
+  private readonly approvals = new Map<string, { approval: PendingApproval; settle: (answer: { approved: boolean; approverId: string }) => void }>();
+  private readonly importedHashes = new Set<string>();
+  private proxy: WitnessProxy | null = null;
+  private proxyPortNow?: number;
+  private anchorTimer: NodeJS.Timeout | null = null;
+  private anchoring = false;
+
+  constructor(config: WorkspaceConfig, runtime: WorkspaceRuntime) {
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(config.id)) throw new Error(`Workspace id "${config.id}" may use letters, numbers, _ and - only`);
+    const errors = validatePolicy(config.policy);
+    if (errors.length) throw new Error(`Policy for workspace ${config.id} is invalid: ${errors.join("; ")}`);
+    this.config = config;
+    this.rt = runtime;
+    this.id = config.id;
+    this.name = config.name ?? config.id;
+    this.dataDir = path.resolve(config.dataDir);
+    this.apiKey = config.apiKey;
+    this.proxyConfig = config.proxy;
+    fs.mkdirSync(this.dataDir, { recursive: true });
+    this.evidencePath = path.join(this.dataDir, "evidence.jsonl");
+    this.anchorsPath = path.join(this.dataDir, "anchors.jsonl");
+    this.historyPath = path.join(this.dataDir, "policy-history.jsonl");
+    this.store = new IndexedEvidenceStore(this.evidencePath);
+    this.policyNow = config.policy;
+    this.alerts = new AlertDispatcher({ destinations: (config.alerts ?? []).map(destinationFromConfig), dashboardUrl: runtime.dashboardUrl, log: runtime.log });
+    this.guard = new WitnessGuard({
+      sink: this.store,
+      tenantId: config.policy.tenantId,
+      systemId: config.policy.systemId,
+      ...this.guardPolicy(config.policy),
+      ...(runtime.secondOpinion ? { secondOpinion: runtime.secondOpinion } : {}),
+      approver: (request) => this.requestApproval(request),
+      onEvent: (e) => this.onSealed(e),
+    });
+  }
+
+  get policy(): WitnessPolicyFile { return this.policyNow; }
+  get policyVersion(): number { return this.policyVersionNow; }
+  get proxyPort(): number | undefined { return this.proxyPortNow; }
+
+  /** Load evidence, restore containment state, resume the policy, start the gateway and anchoring. */
+  async start(): Promise<void> {
+    // One streaming pass: a restart must not lift a freeze or forget what normal looks like.
+    await this.store.init((e) => {
+      this.guard.restoreEntry(e);
+      if (e.operation === "vendor_event" && e.payloadProof?.inputHash) this.importedHashes.add(e.payloadProof.inputHash);
+    });
+    await this.resumePolicy();
+
+    if (this.config.proxy) {
+      const gatewayKey = this.config.apiKey ?? this.rt.fallbackGatewayKey;
+      this.proxy = new WitnessProxy({
+        sink: this.store,
+        upstreamBaseUrl: this.config.proxy.upstream,
+        guard: this.guard,
+        failMode: "closed",
+        ...(gatewayKey ? { gatewayKey } : {}),
+        defaultTenantId: this.policyNow.tenantId,
+        defaultSystemId: this.policyNow.systemId,
+        onSealed: (e) => this.onSealed(e),
+      });
+      this.proxyPortNow = (await this.proxy.listen(this.config.proxy.port, this.rt.host)).port;
+    }
+
+    if (this.rt.anchorIntervalSec > 0) {
+      this.anchorTimer = setInterval(() => void this.anchorNow().catch((e) => this.rt.log(`[${this.id}] [Anchor] ${e.message}`)), this.rt.anchorIntervalSec * 1000);
+      this.anchorTimer.unref();
+    }
+  }
+
+  async stop(): Promise<void> {
+    if (this.anchorTimer) clearInterval(this.anchorTimer);
+    for (const c of this.clients) c.end();
+    this.clients.clear();
+    await this.proxy?.close();
+  }
+
+  // ── Policy ────────────────────────────────────────────────────────────────
+
+  private guardPolicy(p: WitnessPolicyFile) {
+    return {
+      tools: p.tools,
+      agents: p.agents,
+      decoys: p.decoys,
+      untrustedSensitiveAction: p.untrustedSensitiveAction,
+      defaultTool: p.defaultTool,
+      protectedResources: this.protectedResources(p),
+      escalation: p.escalation,
+      baseline: p.baseline,
+    };
+  }
+
+  /** Built-in protected resources, this workspace's data folder, and the policy's additions. */
+  protectedResources(p: WitnessPolicyFile = this.policyNow): ProtectedResource[] {
+    return [
+      ...DEFAULT_PROTECTED_RESOURCES,
+      { pattern: this.dataDir.replace(/\\/g, "/"), kind: "witness" },
+      ...(p.protectedResources ?? []),
+    ];
+  }
+
+  async policyHistory(): Promise<PolicyVersion[]> {
+    if (!fs.existsSync(this.historyPath)) return [];
+    const raw = await fsp.readFile(this.historyPath, "utf-8");
+    return raw.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as PolicyVersion);
+  }
+
+  private async resumePolicy(): Promise<void> {
+    const history = await this.policyHistory();
+    const latest = history[history.length - 1];
+    if (latest && !this.config.forcePolicyFromConfig) {
+      this.policyNow = latest.policy;
+      this.policyVersionNow = latest.version;
+      this.guard.updatePolicy(this.guardPolicy(latest.policy));
+      return;
+    }
+    const sameAsLatest = latest && latest.policyHash === (await sha256(canonical(this.config.policy)));
+    if (sameAsLatest) {
+      this.policyVersionNow = latest!.version;
+      return;
+    }
+    await this.writePolicyVersion(this.config.policy, "configuration file", latest ? "Loaded from the configuration file at start-up" : "Initial policy");
+  }
+
+  /**
+   * Replace the policy. Validated first; the tenant cannot change. The new
+   * version is kept, sealed into the evidence chain and applied at once.
+   */
+  async updatePolicy(next: WitnessPolicyFile, actor: string, reason: string): Promise<{ version: number; evidence: { seq: number; hash: string } }> {
+    const errors = validatePolicy(next);
+    if (next.tenantId !== this.policyNow.tenantId) errors.push(`tenantId cannot change (it is ${this.policyNow.tenantId})`);
+    if (!actor.trim()) errors.push("Who is making the change is required");
+    if (!reason.trim()) errors.push("A reason for the change is required");
+    if (errors.length) throw Object.assign(new Error(errors.join("; ")), { status: 400 });
+    // Decoys are never sent to the console, so an edit without them keeps the current ones.
+    const merged: WitnessPolicyFile = { ...next, decoys: next.decoys ?? this.policyNow.decoys };
+    return this.writePolicyVersion(merged, actor.trim(), reason.trim());
+  }
+
+  private async writePolicyVersion(policy: WitnessPolicyFile, actor: string, reason: string) {
+    const history = await this.policyHistory();
+    const prev = history[history.length - 1];
+    const version = (prev?.version ?? 0) + 1;
+    const policyHash = await sha256(canonical(policy));
+    const at = new Date().toISOString();
+    const prevRecordHash = prev?.recordHash ?? "genesis";
+    const recordHash = await sha256(canonical({ version, at, actor, reason, policyHash, prevRecordHash }));
+    const entry: PolicyVersion = { version, at, actor, reason, policyHash, prevRecordHash, recordHash, policy };
+    await fsp.appendFile(this.historyPath, JSON.stringify(entry) + "\n", "utf-8");
+
+    const before = prev?.policy;
+    const sealed = await record(this.store, {
+      traceId: `policy_v${version}`,
+      at,
+      subjectId: actor,
+      tenantId: policy.tenantId,
+      ...(policy.systemId ? { systemId: policy.systemId } : {}),
+      operation: "policy_changed",
+      summary: `Policy v${version} by ${actor}: ${reason}${before ? ` (${describeChange(before, policy)})` : ""}`,
+      outcome: "ok",
+      provider: "witness_console",
+      payloadProof: { inputHash: before ? await sha256(canonical(before)) : "", outputHash: policyHash },
+      metadata: { version, reason, change: before ? describeChange(before, policy) : "initial" },
+    });
+    this.onSealed(sealed);
+
+    this.policyNow = policy;
+    this.policyVersionNow = version;
+    this.guard.updatePolicy(this.guardPolicy(policy));
+    this.broadcast({ type: "policy", version });
+    return { version, evidence: { seq: sealed.seal.seq, hash: sealed.seal.hash } };
+  }
+
+  /** The policy as shown to people: decoy values are never included. */
+  publicPolicy() {
+    const { decoys, ...rest } = this.policyNow;
+    return {
+      ...rest,
+      version: this.policyVersionNow,
+      untrustedSensitiveAction: rest.untrustedSensitiveAction ?? "review",
+      decoyCount: decoys?.length ?? 0,
+      defaultTool: rest.defaultTool ?? null,
+      protectedResources: this.protectedResources(),
+      customProtectedResources: rest.protectedResources ?? [],
+      escalation: rest.escalation ?? { maxViolations: 3, windowSec: 600 },
+      baseline: rest.baseline ?? { warmup: 20, action: "review" },
+      approvalTimeoutSec: this.rt.approvalTimeoutSec,
+      anchorIntervalSec: this.rt.anchorIntervalSec,
+    };
+  }
+
+  // ── Evidence, anchoring, verification ─────────────────────────────────────
+
+  count(): number { return this.store.count(); }
+
+  /** Every entry, in memory. Fine for tests and small logs; APIs use pages. */
+  async readChain(): Promise<SealedEntry[]> {
+    const out: SealedEntry[] = [];
+    for await (const e of this.store.all()) out.push(e);
+    return out;
+  }
+
+  async readAnchors(): Promise<AnchorRecord[]> {
+    if (!fs.existsSync(this.anchorsPath)) return [];
+    const raw = await fsp.readFile(this.anchorsPath, "utf-8");
+    return raw.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as AnchorRecord);
+  }
+
+  /** Anchor every entry not yet covered by a receipt. Returns null when there is nothing new. */
+  async anchorNow(): Promise<AnchorRecord | null> {
+    if (this.anchoring) return null;
+    this.anchoring = true;
+    try {
+      const anchors = await this.readAnchors();
+      const last = anchors[anchors.length - 1];
+      const fromSeq = last ? last.receipt.lastSeq + 1 : 0;
+      const entries = await this.store.range(fromSeq, this.store.count() - 1);
+      if (entries.length === 0) return null;
+
+      let tsa: TimestampAuthorityClient = this.rt.offlineTsa
+        ? new LocalMockTSA("PegBit Local Dev TSA (mock)")
+        : new HttpRFC3161Client(this.rt.tsaUrl ?? "http://timestamp.digicert.com", "DigiCert Public TSA (RFC 3161)");
+      let publicTsa = !this.rt.offlineTsa;
+      const batchId = `batch_${String(fromSeq).padStart(6, "0")}_${entries[entries.length - 1]!.seal.seq}`;
+      let anchored;
+      try {
+        anchored = await anchorBatch(batchId, entries, tsa);
+      } catch (err) {
+        // Never lose an anchoring run: fall back, and say so on the receipt.
+        this.rt.log(`[${this.id}] [Anchor] Public TSA failed (${err instanceof Error ? err.message : err}); using local mock for this batch`);
+        tsa = new LocalMockTSA("PegBit Local Dev TSA (mock, public TSA unreachable)");
+        publicTsa = false;
+        anchored = await anchorBatch(batchId, entries, tsa);
+      }
+
+      const prevRecordHash = last ? last.recordHash : "genesis";
+      const recordHash = await sha256(canonical({ receipt: anchored.receipt, prevRecordHash, publicTsa }));
+      const rec: AnchorRecord = { receipt: anchored.receipt, prevRecordHash, recordHash, publicTsa };
+      await fsp.appendFile(this.anchorsPath, JSON.stringify(rec) + "\n", "utf-8");
+      this.broadcast({ type: "anchor", anchor: rec });
+      this.rt.log(`[${this.id}] [Anchor] Seq ${anchored.receipt.firstSeq}-${anchored.receipt.lastSeq} timestamped by ${anchored.receipt.tsaAuthority}`);
+      return rec;
+    } finally {
+      this.anchoring = false;
+    }
+  }
+
+  /** Verify the chain and every anchor receipt against the entries it covers. */
+  async verify() {
+    const chainReport = fs.existsSync(this.evidencePath)
+      ? await verifyStreamingEvidenceFile(this.evidencePath)
+      : { ok: true, totalEntries: 0, firstSeq: null, lastSeq: null, verifiedAt: new Date().toISOString() };
+    const anchors = await this.readAnchors();
+    const anchorResults: { batchId: string; ok: boolean; reason?: string; publicTsa: boolean }[] = [];
+    let prev = "genesis";
+    for (const a of anchors) {
+      const linkOk = a.prevRecordHash === prev && a.recordHash === (await sha256(canonical({ receipt: a.receipt, prevRecordHash: a.prevRecordHash, publicTsa: a.publicTsa })));
+      const covered = (await this.store.range(a.receipt.firstSeq, a.receipt.lastSeq)).filter((e) => e.seal.seq >= a.receipt.firstSeq && e.seal.seq <= a.receipt.lastSeq);
+      const check = linkOk ? await verifyAnchorReceipt(a.receipt, covered) : { ok: false, reason: "Anchor receipt chain broken: a receipt was removed or edited" };
+      anchorResults.push({ batchId: a.receipt.batchId, ok: check.ok, reason: check.reason, publicTsa: a.publicTsa });
+      prev = a.recordHash;
+    }
+    const lastAnchored = anchors.length ? anchors[anchors.length - 1]!.receipt.lastSeq : -1;
+    return {
+      ok: chainReport.ok && anchorResults.every((r) => r.ok),
+      chain: chainReport,
+      anchors: anchorResults,
+      unanchoredEntries: Math.max(0, this.store.count() - 1 - lastAnchored),
+    };
+  }
+
+  // ── Approvals ─────────────────────────────────────────────────────────────
+
+  pendingApprovals(): PendingApproval[] {
+    return [...this.approvals.values()].map((a) => a.approval);
+  }
+
+  resolveApproval(id: string, approved: boolean, approverId: string): boolean {
+    const pending = this.approvals.get(id);
+    if (!pending) return false;
+    pending.settle({ approved, approverId });
+    return true;
+  }
+
+  /**
+   * The guard's approver: seal that a person was asked, show the request on
+   * the console, and wait for Approve or Deny. No answer in time is a refusal.
+   */
+  private async requestApproval(request: ApprovalRequest): Promise<{ approved: boolean; approverId: string }> {
+    const timeoutSec = this.rt.approvalTimeoutSec;
+    const now = Date.now();
+    const approval: PendingApproval = {
+      id: nodeCrypto.randomUUID(),
+      agentId: request.agentId,
+      sessionId: request.sessionId,
+      tool: request.tool,
+      args: request.args,
+      riskScore: request.verdict.riskScore,
+      reasons: request.verdict.findings.map((f) => f.description),
+      requestedAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + timeoutSec * 1000).toISOString(),
+    };
+
+    const asked = await record(this.store, {
+      traceId: request.sessionId,
+      at: approval.requestedAt,
+      subjectId: request.agentId,
+      tenantId: this.policyNow.tenantId,
+      ...(this.policyNow.systemId ? { systemId: this.policyNow.systemId } : {}),
+      operation: "approval_requested",
+      summary: `Human approval requested: ${request.agentId} → ${request.tool} (${approval.reasons[0] ?? "policy"})`,
+      outcome: "flagged",
+      provider: "witness_guard",
+      payloadProof: { inputHash: await sha256(canonical(request.args ?? null)), outputHash: "" },
+      actionMetadata: { toolName: request.tool },
+      security: request.verdict,
+    });
+    this.onSealed(asked);
+
+    const answer = await new Promise<{ approved: boolean; approverId: string }>((resolve) => {
+      const settle = (a: { approved: boolean; approverId: string }) => {
+        clearTimeout(timer);
+        this.approvals.delete(approval.id);
+        resolve(a);
+      };
+      const timer = setTimeout(() => settle({ approved: false, approverId: `no response within ${timeoutSec}s` }), timeoutSec * 1000);
+      this.approvals.set(approval.id, { approval, settle });
+      this.broadcast({ type: "approval_request", approval });
+    });
+    this.broadcast({ type: "approval_resolved", id: approval.id, ...answer });
+    return answer;
+  }
+
+  // ── Vendor audit-log import ───────────────────────────────────────────────
+
+  /**
+   * Seal activity exported by another AI product (ChatGPT Enterprise,
+   * Microsoft 365 Copilot, an internal platform) so evidence for every AI sits
+   * in one tamper-evident chain. Witness did not see these actions happen and
+   * could not have blocked them; the entries say so. Re-importing the same
+   * record is ignored.
+   */
+  async importRecords(source: string, records: readonly Record<string, unknown>[], actor: string): Promise<{ imported: number; duplicates: number; firstSeq?: number; lastSeq?: number }> {
+    if (!/^[\w .:@/-]{1,80}$/.test(source)) throw Object.assign(new Error("source must be a short name, e.g. chatgpt-enterprise"), { status: 400 });
+    if (!Array.isArray(records)) throw Object.assign(new Error("records must be a list"), { status: 400 });
+    if (records.length > 10_000) throw Object.assign(new Error("At most 10,000 records per request"), { status: 413 });
+    let imported = 0, duplicates = 0, firstSeq: number | undefined, lastSeq: number | undefined;
+    const importedAt = new Date().toISOString();
+    for (const r of records) {
+      const inputHash = await sha256(canonical(r ?? null));
+      if (this.importedHashes.has(inputHash)) { duplicates++; continue; }
+      const f = pickFields(r);
+      const sealed = await record(this.store, {
+        traceId: `import_${source}`,
+        at: f.time ?? importedAt,
+        subjectId: f.actor ?? source,
+        tenantId: this.policyNow.tenantId,
+        ...(this.policyNow.systemId ? { systemId: this.policyNow.systemId } : {}),
+        operation: "vendor_event",
+        summary: `${source}: ${f.action ?? "event"}${f.target ? ` on ${f.target}` : ""}${f.actor ? ` by ${f.actor}` : ""}`.slice(0, 300),
+        outcome: "ok",
+        provider: source,
+        payloadProof: { inputHash, outputHash: "" },
+        sources: [{ documentId: f.id ?? inputHash.slice(0, 16), label: source }],
+        metadata: { importedAt, importedBy: actor, vendor: source, action: f.action, actor: f.actor, target: f.target, originalTime: f.time, observedBy: "vendor export (not seen or controlled by Witness)" },
+      });
+      this.importedHashes.add(inputHash);
+      this.onSealed(sealed);
+      imported++;
+      firstSeq ??= sealed.seal.seq;
+      lastSeq = sealed.seal.seq;
+    }
+    return { imported, duplicates, firstSeq, lastSeq };
+  }
+
+  // ── Live feed ─────────────────────────────────────────────────────────────
+
+  async subscribe(res: http.ServerResponse, window = 5000): Promise<void> {
+    this.clients.add(res);
+    res.write(`data: ${JSON.stringify({
+      type: "init",
+      workspace: this.id,
+      chain: await this.store.recent(window),
+      total: this.store.count(),
+      anchors: await this.readAnchors(),
+      approvals: this.pendingApprovals(),
+      policyVersion: this.policyVersionNow,
+      live: true,
+    })}\n\n`);
+  }
+
+  unsubscribe(res: http.ServerResponse): void {
+    this.clients.delete(res);
+  }
+
+  subscriberCount(): number { return this.clients.size; }
+
+  onSealed(entry: SealedEntry): void {
+    // The guard and the gateway can both report the same sealed entry.
+    if (this.emitted.has(entry.seal.hash)) return;
+    this.emitted.add(entry.seal.hash);
+    if (this.emitted.size > 2000) this.emitted.delete(this.emitted.values().next().value!);
+    this.broadcast({ type: "append", block: entry });
+    // Fire and forget: the decision is already sealed; delivery must not delay it.
+    if (this.alerts.size > 0) void this.alerts.dispatchEntry(entry);
+  }
+
+  private broadcast(data: unknown): void {
+    const payload = `data: ${JSON.stringify(data)}\n\n`;
+    for (const c of this.clients) {
+      try { c.write(payload); } catch { this.clients.delete(c); }
+    }
+  }
+
+  /** One line per workspace for the console's workspace list. */
+  async summary() {
+    const anchors = await this.readAnchors();
+    return {
+      id: this.id,
+      name: this.name,
+      tenantId: this.policyNow.tenantId,
+      systemId: this.policyNow.systemId ?? null,
+      entries: this.store.count(),
+      agents: Object.keys(this.policyNow.agents).length,
+      frozenAgents: this.guard.frozenAgents().size,
+      pendingApprovals: this.approvals.size,
+      lastAnchor: anchors[anchors.length - 1]?.receipt.anchoredAt ?? null,
+      policyVersion: this.policyVersionNow,
+      gatewayPort: this.proxyPortNow ?? null,
+    };
+  }
+}
+
+/** Plain-language summary of what changed between two policies. */
+export function describeChange(a: WitnessPolicyFile, b: WitnessPolicyFile): string {
+  const bits: string[] = [];
+  const diffKeys = (x: Record<string, unknown>, y: Record<string, unknown>, label: string) => {
+    const added = Object.keys(y).filter((k) => !(k in x));
+    const removed = Object.keys(x).filter((k) => !(k in y));
+    const changed = Object.keys(y).filter((k) => k in x && canonical(x[k]) !== canonical(y[k]));
+    if (added.length) bits.push(`${label} added: ${added.join(", ")}`);
+    if (removed.length) bits.push(`${label} removed: ${removed.join(", ")}`);
+    if (changed.length) bits.push(`${label} changed: ${changed.join(", ")}`);
+  };
+  diffKeys(a.agents, b.agents, "agents");
+  diffKeys(a.tools, b.tools, "tools");
+  for (const k of ["untrustedSensitiveAction", "defaultTool", "protectedResources", "escalation", "baseline"] as const) {
+    if (canonical(a[k] ?? null) !== canonical(b[k] ?? null)) bits.push(`${k} changed`);
+  }
+  if ((a.decoys?.length ?? 0) !== (b.decoys?.length ?? 0)) bits.push("decoys changed");
+  return bits.join("; ") || "no effective change";
+}
+
+/** Finds the usual fields in a vendor audit record, whatever the vendor calls them. */
+function pickFields(r: Record<string, unknown>) {
+  const pick = (...keys: string[]) => {
+    for (const k of keys) {
+      const v = k.split(".").reduce<unknown>((o, part) => (o && typeof o === "object" ? (o as Record<string, unknown>)[part] : undefined), r);
+      if (v !== undefined && v !== null && v !== "") return String(v).slice(0, 200);
+    }
+    return undefined;
+  };
+  const rawTime = pick("timestamp", "time", "created_at", "createdAt", "event_time", "eventTime", "CreationTime", "date", "occurred_at");
+  const asNumber = rawTime && /^\d{10,13}$/.test(rawTime) ? Number(rawTime) * (rawTime.length === 10 ? 1000 : 1) : NaN;
+  const parsed = !Number.isNaN(asNumber) ? asNumber : rawTime ? Date.parse(rawTime) : NaN;
+  return {
+    id: pick("id", "event_id", "eventId", "Id", "uuid"),
+    time: Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString(),
+    actor: pick("actor.email", "actor.name", "user.email", "user_email", "userEmail", "UserId", "user", "actor", "principal", "agent"),
+    action: pick("action", "event_type", "eventType", "type", "Operation", "operation", "event", "activity"),
+    target: pick("target", "resource", "object", "tool", "ObjectId", "workload", "Workload"),
+  };
+}

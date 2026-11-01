@@ -23,3 +23,8 @@ export * from "./watcher.ts";
 export * from "./guard.ts";
 export * from "./server.ts";
 export * from "./alerts.ts";
+export * from "./evidence-store.ts";
+export * from "./workspace.ts";
+export * from "./report-pdf.ts";
+export * from "./vendor-import.ts";
+export * from "./second-opinion.ts";

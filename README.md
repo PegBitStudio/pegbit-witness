@@ -109,6 +109,18 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ```
 Dashboard and API on http://localhost:3001; point agents' model base URL at http://localhost:8080. Set `WITNESS_API_KEY` and alert variables (`WITNESS_SLACK_WEBHOOK`, `WITNESS_TEAMS_WEBHOOK`, `WITNESS_SPLUNK_HEC_URL`/`_TOKEN`, `WITNESS_SYSLOG`) in the environment. Without Docker: `npm run build && npm run serve:witness -- --policy ./policy.json --proxy-port 8080`.
 
+### Hosted, several customers, HTTPS
+`deploy/hosting/` runs Witness behind Caddy (automatic TLS) with one workspace per customer or team, each with its own key, evidence and model gateway: `witness serve --config workspaces.json`. Guide: [docs/HOSTING.md](docs/HOSTING.md). Marketplace listing drafts: [docs/MARKETPLACE_LISTING.md](docs/MARKETPLACE_LISTING.md).
+
+### Enterprise features
+- **Policy editing in the console** (Policy & integrations → Edit policy). Each change needs a name and a reason, applies live, is kept as a hash-chained version and is sealed in the evidence.
+- **Auditor report (PDF)** from Evidence & integrity, or `GET /api/report.pdf?from=&to=`.
+- **Models:** OpenAI, Anthropic and Gemini request formats through the gateway (API keys in URLs are redacted from evidence).
+- **Other AI products' audit logs:** `witness import export.csv --source chatgpt-enterprise` seals vendor exports (JSON, JSON Lines, CSV), marked as not seen or controlled by Witness.
+- **Large evidence:** indexed store; the console loads the latest 5,000 entries and pages back with "Load older".
+- **Injection detection:** keyword rules plus a trained detector (`scripts/train-detector.ts`). On 25 hand-written attacks it never saw, the rules alone catch 8% and rules plus detector 68%, with no false alarms on 28 normal texts, including agent rule books. The taint controls cover what detection misses: after reading outside content, sensitive actions need approval or are blocked.
+- **Optional AI second opinion:** `WITNESS_SECOND_OPINION=anthropic` with `ANTHROPIC_API_KEY` asks Claude about outside content the local checks passed. It can only add suspicion, never clear it, and sends that content to Anthropic, so it is off by default.
+
 ### AI coding assistants (Claude Code, Gemini CLI, Kiro CLI)
 One hook script lets Witness approve or block every command, edit and web fetch these assistants make, using their own hook features. Setup, policy template and per-tool settings: [docs/CODING_AGENTS.md](docs/CODING_AGENTS.md).
 

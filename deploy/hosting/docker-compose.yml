@@ -1,0 +1,53 @@
+# PegBit Witness — hosted deployment with HTTPS and several workspaces.
+#
+#   1. Point a DNS name at this machine (e.g. witness.example.com).
+#   2. cp deploy/hosting/.env.example deploy/hosting/.env and fill it in.
+#   3. Edit deploy/hosting/workspaces.json (one entry per customer or team).
+#   4. docker compose -f deploy/hosting/docker-compose.yml --env-file deploy/hosting/.env up -d --build
+#
+# Caddy obtains and renews the TLS certificate automatically. Witness itself
+# is never published to the network; only Caddy is.
+services:
+  witness:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    command: ["--config", "/etc/witness/workspaces.json", "--port", "3001", "--secure-cookies", "--trust-proxy"]
+    environment:
+      - WITNESS_API_KEY=${WITNESS_API_KEY:?set WITNESS_API_KEY in .env}
+      - WITNESS_KEY_ACME=${WITNESS_KEY_ACME:-}
+      - WITNESS_KEY_GLOBEX=${WITNESS_KEY_GLOBEX:-}
+      - WITNESS_DASHBOARD_URL=https://${WITNESS_DOMAIN}/console/
+      - WITNESS_SECOND_OPINION=${WITNESS_SECOND_OPINION:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    volumes:
+      - witness-evidence:/data/witness
+      - ./workspaces.json:/etc/witness/workspaces.json:ro
+      - ../../examples/demo/policy.json:/etc/witness/policies/default.json:ro
+    expose: ["3001", "8081", "8082"]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    depends_on: [witness]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8443:8443"
+      - "8444:8444"
+    environment:
+      - WITNESS_DOMAIN=${WITNESS_DOMAIN:?set WITNESS_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  witness-evidence:
+    name: pegbit-witness-hosted-evidence
+  caddy-data:
+  caddy-config:

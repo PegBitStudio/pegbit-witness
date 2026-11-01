@@ -130,6 +130,11 @@
     page: 0,
     selectedSeq: null,
     approver: load("witness.approver") || "",
+    workspace: load("witness.workspace") || "",
+    workspaces: [],
+    total: 0,
+    policyHistory: null,
+    loadingOlder: false,
   };
 
   function load(k) { try { return localStorage.getItem(k); } catch { return null; } }
@@ -193,6 +198,14 @@
         return { ...base, icon: "message", title: `Request to ${e.model ?? "model"}`, story: `${agent} sent a request to ${e.model ?? "the model"}. Recorded before it left (fail-closed).` };
       case "model_response":
         return { ...base, icon: "message", title: `Reply from ${e.model ?? "model"}`, story: e.summary };
+      case "policy_changed": {
+        const m = e.metadata ?? {};
+        return { ...base, kind: "activity", level: "warn", icon: "policy", title: `Policy changed to version ${m.version ?? "?"}`, decision: "Policy",
+          story: `${agent} changed the policy${m.reason ? `: "${m.reason}"` : ""}. ${m.change && m.change !== "initial" ? m.change : "The full policy is kept in the version history."} The change is sealed in the evidence like any other action.` };
+      }
+      case "vendor_event":
+        return { ...base, icon: "download", title: `Imported from ${e.metadata?.vendor ?? "another AI product"}`,
+          story: `${e.summary || "An audit record"}. Imported from that product's own export by ${e.metadata?.importedBy ?? "an operator"}. Witness did not see or control this action; it seals the record so it cannot be changed later.` };
       default:
         return { ...base, story: e.summary };
     }
@@ -273,16 +286,18 @@
   async function verifyInBrowser() {
     const t0 = performance.now();
     let prev = null;
+    // The console may hold only the latest entries: check from the first one held.
+    const first = state.chain[0];
     for (let i = 0; i < state.chain.length; i++) {
       const e = state.chain[i];
-      const expSeq = prev ? prev.seal.seq + 1 : 0;
-      const expPrev = prev ? prev.seal.hash : "genesis";
+      const expSeq = prev ? prev.seal.seq + 1 : first.seal.seq;
+      const expPrev = prev ? prev.seal.hash : (first.seal.seq === 0 ? "genesis" : first.seal.prevHash);
       if (e.seal.seq !== expSeq) return { ok: false, at: i, reason: `Entry #${i}: sequence ${e.seal.seq} where ${expSeq} was expected — an entry is missing or out of order.` };
       if (e.seal.prevHash !== expPrev) return { ok: false, at: i, reason: `Entry #${i}: link to the previous entry is broken.` };
       if ((await entryHash(e)) !== e.seal.hash) return { ok: false, at: i, reason: `Entry #${i}: contents were changed after sealing.` };
       prev = e;
     }
-    return { ok: true, count: state.chain.length, ms: Math.round(performance.now() - t0) };
+    return { ok: true, count: state.chain.length, partial: !!first && first.seal.seq > 0, ms: Math.round(performance.now() - t0) };
   }
 
   // ── Server API ────────────────────────────────────────────────────────────
@@ -293,7 +308,7 @@
     const res = await fetch(API + path, {
       credentials: "same-origin",
       ...opts,
-      headers: { ...(opts.body ? { "Content-Type": "application/json" } : {}), ...(opts.headers || {}) },
+      headers: { ...(opts.body ? { "Content-Type": "application/json" } : {}), ...(state.workspace ? { "x-witness-workspace": state.workspace } : {}), ...(opts.headers || {}) },
     });
     if (res.status === 401) {
       state.authRequired = true;
@@ -305,6 +320,60 @@
     return body;
   }
   const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body ?? {}) });
+  const wsQuery = () => (state.workspace ? `?workspace=${encodeURIComponent(state.workspace)}` : "");
+
+  async function loadWorkspaces() {
+    const r = await api("/api/workspaces").catch(() => null);
+    state.workspaces = r?.workspaces ?? [];
+    if (!state.workspaces.some((w) => w.id === state.workspace)) state.workspace = state.workspaces[0]?.id ?? "";
+  }
+
+  async function switchWorkspace(id) {
+    if (id === state.workspace) return;
+    state.workspace = id;
+    save("witness.workspace", id);
+    closeDetail();
+    setChain([]);
+    state.total = 0;
+    state.anchors = [];
+    state.approvals = new Map();
+    state.verify = null;
+    state.clientVerify = null;
+    state.policyHistory = null;
+    state.alertTest = null;
+    state.page = 0;
+    await Promise.all([refreshStatus(), refreshPolicy()]).catch(() => {});
+    connectStream();
+    render();
+  }
+
+  /** Fetches the page of entries before the oldest one held. */
+  async function loadOlder() {
+    const first = state.chain[0];
+    if (!first || first.seal.seq === 0 || state.loadingOlder) return;
+    state.loadingOlder = true;
+    render();
+    try {
+      const r = await api(`/api/chain?before=${first.seal.seq}&limit=5000`);
+      const older = (r.chain || []).filter((e) => !state.bySeq.has(e.seal.seq));
+      setChain([...older, ...state.chain]);
+      state.clientVerify = null;
+      runBrowserVerify();
+    } catch (err) {
+      toast("Could not load older entries", err.message, "crit");
+    } finally {
+      state.loadingOlder = false;
+      render();
+    }
+  }
+
+  function olderNote() {
+    const first = state.chain[0];
+    if (!first || first.seal.seq === 0) return null;
+    return h("div", { class: "banner" }, icon("eye"),
+      h("span", { style: "flex:1" }, `Showing the latest ${nf.format(state.chain.length)} of ${nf.format(state.total || first.seal.seq + state.chain.length)} entries. The server verifies the whole chain; this page checks the entries it holds.`),
+      h("button", { class: "btn", onclick: loadOlder, disabled: state.loadingOlder }, state.loadingOlder ? "Loading…" : "Load older"));
+  }
 
   let source = null;
   let retry = 0;
@@ -316,6 +385,7 @@
       const session = await fetch(`${API}/api/session`, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({ signedIn: true }));
       state.authRequired = !!session.required;
       if (session.required && !session.signedIn) return renderSignIn();
+      await loadWorkspaces();
       await Promise.all([refreshStatus(), refreshPolicy()]);
       connectStream();
     } catch (err) {
@@ -328,7 +398,7 @@
 
   function connectStream() {
     if (source) source.close();
-    source = new EventSource(`${API}/api/stream`, { withCredentials: false });
+    source = new EventSource(`${API}/api/stream${wsQuery()}`, { withCredentials: false });
     source.onopen = () => { state.connected = true; retry = 0; renderChrome(); };
     source.onmessage = (evt) => {
       let msg;
@@ -356,6 +426,7 @@
   function onMessage(msg) {
     if (msg.type === "init") {
       setChain(msg.chain || []);
+      state.total = msg.total ?? state.chain.length;
       state.anchors = msg.anchors || [];
       state.approvals = new Map((msg.approvals || []).map((a) => [a.id, a]));
       state.clientVerify = null;
@@ -368,6 +439,8 @@
       if (state.bySeq.has(msg.block.seal.seq)) return;
       state.chain.push(msg.block);
       state.bySeq.set(msg.block.seal.seq, msg.block);
+      state.total = Math.max(state.total, msg.block.seal.seq + 1);
+      if (msg.block.operation === "policy_changed") { state.policyHistory = null; refreshPolicy().then(render).catch(() => {}); }
       const d = describe(msg.block);
       if (msg.block.operation === "agent_frozen" || msg.block.operation === "agent_unfrozen") refreshStatus().then(render).catch(() => {});
       if (d.level === "crit") toast(d.title, d.story, "crit", () => openDetail(msg.block.seal.seq));
@@ -576,6 +649,87 @@
     } catch (err) { toast("Could not send the test alert", err.message, "crit"); }
   }
 
+  async function downloadReport() {
+    if (!requireLive()) return;
+    try {
+      const res = await fetch(`${API}/api/report.pdf${wsQuery()}`, { credentials: "same-origin" });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Server returned ${res.status}`);
+      const url = URL.createObjectURL(await res.blob());
+      const a = h("a", { href: url, download: `witness-auditor-report-${state.workspace || "default"}-${new Date().toISOString().slice(0, 10)}.pdf` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast("Auditor report ready", "The PDF covers evidence integrity, security events, approvals, containment and policy history.", "ok");
+    } catch (err) {
+      toast("Could not build the report", err.message, "crit");
+    }
+  }
+
+  /** The policy as it is edited: the server's view without derived fields. Decoy values never reach the browser. */
+  function editablePolicy(p) {
+    const out = { tenantId: p.tenantId, systemId: p.systemId, tools: p.tools, agents: p.agents, untrustedSensitiveAction: p.untrustedSensitiveAction,
+      escalation: p.escalation, baseline: p.baseline };
+    if (p.defaultTool) out.defaultTool = p.defaultTool;
+    if (p.customProtectedResources?.length) out.protectedResources = p.customProtectedResources;
+    return out;
+  }
+
+  async function loadPolicyHistory() {
+    state.policyHistory = [];
+    try { state.policyHistory = (await api("/api/policy/history")).versions || []; } catch { /* shown as empty */ }
+    render();
+  }
+
+  function editPolicy() {
+    if (!requireLive() || !state.policy) return;
+    const scrim = h("div", { class: "scrim top" });
+    const area = h("textarea", { class: "input mono", id: "policy-json", spellcheck: "false", style: "width:100%;min-height:340px;font-size:12px;line-height:1.5;resize:vertical" });
+    area.value = JSON.stringify(editablePolicy(state.policy), null, 2);
+    const actor = h("input", { class: "input", id: "policy-actor", value: state.approver, autocomplete: "off", placeholder: "e.g. jane.doe@bank.com" });
+    const reason = h("input", { class: "input", id: "policy-reason", autocomplete: "off", placeholder: "e.g. Allow the analyst to send reports to the audit mailbox" });
+    const err = h("div", { class: "error-text", role: "alert", style: "white-space:pre-wrap" });
+    const saveBtn = h("button", { class: "btn primary" }, "Save as new version");
+    const close = () => { scrim.remove(); box.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    saveBtn.addEventListener("click", async () => {
+      err.textContent = "";
+      let policy;
+      try { policy = JSON.parse(area.value); } catch (e) { err.textContent = `The policy is not valid JSON: ${e.message}`; area.focus(); return; }
+      if (!actor.value.trim()) { err.textContent = "Your name is required: it is sealed with the change."; actor.focus(); return; }
+      if (!reason.value.trim()) { err.textContent = "A reason is required: auditors will read it."; reason.focus(); return; }
+      saveBtn.disabled = true;
+      try {
+        const r = await api("/api/policy", { method: "PUT", body: JSON.stringify({ policy, actor: actor.value.trim(), reason: reason.value.trim() }) });
+        rememberApprover(actor.value.trim());
+        state.policy = r.policy;
+        state.policyHistory = null;
+        close();
+        toast(`Policy version ${r.policy.version} is live`, "Agents are checked against it from now on. The change is sealed in the evidence.", "ok");
+        render();
+      } catch (e) {
+        err.textContent = e.body?.errors ? e.body.errors.join("\n") : e.message;
+        saveBtn.disabled = false;
+      }
+    });
+    const box = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "policy-title", style: "width:min(820px,calc(100vw - 32px))" },
+      h("div", { class: "modal-body" },
+        h("h2", { id: "policy-title" }, `Edit policy (now version ${state.policy.version ?? 1})`),
+        h("p", null, "Changes apply to agents immediately and are kept as a new version. Every version, who made it and why, is sealed in the evidence. Decoy credentials are kept as they are and never shown here."),
+        h("label", { for: "policy-json" }, "Policy", area),
+        h("div", { class: "grid halves", style: "gap:12px;margin-top:12px" },
+          h("label", { for: "policy-actor" }, "Your name or email", actor),
+          h("label", { for: "policy-reason" }, "Reason for the change", reason)),
+        err),
+      h("div", { class: "modal-foot" },
+        h("button", { class: "btn ghost", onclick: close }, "Cancel"),
+        saveBtn));
+    scrim.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    document.body.append(scrim, box);
+    area.focus();
+  }
+
   function download(name, text, type) {
     const url = URL.createObjectURL(new Blob([text], { type }));
     const a = h("a", { href: url, download: name });
@@ -647,6 +801,10 @@
       h("div", { class: "brand" },
         h("div", { class: "brand-mark" }, icon("shieldCheck")),
         h("div", null, h("div", { class: "brand-name" }, "PegBit Witness"), h("div", { class: "brand-sub" }, "AI action assurance"))),
+      state.workspaces.length > 1 ? h("div", { class: "tenant" },
+        h("label", { class: "tenant-label", for: "workspace-switch" }, "Workspace"),
+        h("select", { class: "input", id: "workspace-switch", style: "width:100%;margin-top:6px", onchange: (ev) => switchWorkspace(ev.target.value) },
+          state.workspaces.map((w) => h("option", { value: w.id, selected: w.id === state.workspace ? "selected" : null }, w.name || w.id)))) : null,
       h("div", { class: "tenant" },
         h("div", { class: "tenant-label" }, state.sample ? "Sample evidence" : "Tenant"),
         h("div", { class: "tenant-name" }, state.policy?.tenantId ?? state.chain[0]?.tenantId ?? "—"),
@@ -1007,6 +1165,7 @@
     return h("div", null,
       pageHead("Activity", "Every request, tool call, decision and approval, in order. Each row is a sealed evidence entry.",
         [h("button", { class: "btn", onclick: exportEvidence, disabled: !state.chain.length }, icon("download"), "Export")]),
+      olderNote(),
       h("section", { class: "card" },
         h("div", { class: "toolbar" },
           h("input", { class: "input grow", id: "activity-search", type: "search", placeholder: "Search by agent, tool, session, hash or #entry", value: state.filters.q, "aria-label": "Search activity",
@@ -1238,7 +1397,9 @@
       pageHead("Evidence & integrity", "Proof that the record has not been edited, removed or rebuilt, checkable by anyone, offline.",
         [h("button", { class: "btn", onclick: serverVerify }, icon("shieldCheck"), "Verify now"),
          h("button", { class: "btn", onclick: anchorNow, disabled: state.sample }, icon("anchor"), "Timestamp now"),
+         h("button", { class: "btn", onclick: downloadReport, disabled: state.sample }, icon("file"), "Auditor report (PDF)"),
          h("button", { class: "btn primary", onclick: exportEvidence, disabled: !total }, icon("download"), "Export evidence")]),
+      olderNote(),
       h("div", { class: "stack" },
         h("section", { class: "card" },
           h("div", { class: "verify-hero" },
@@ -1290,7 +1451,8 @@
     const destinations = s?.alertDestinations ?? [];
     const results = state.alertTest?.results ?? [];
     return h("div", null,
-      pageHead("Policy & integrations", "How Witness decides, where alerts go, and how this deployment is configured."),
+      pageHead("Policy & integrations", "How Witness decides, where alerts go, and how this deployment is configured.",
+        [h("button", { class: "btn primary", onclick: editPolicy, disabled: state.sample || !p }, icon("policy"), "Edit policy")]),
       h("div", { class: "grid halves" },
         h("section", { class: "card" },
           h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Alert destinations"), h("div", { class: "card-sub" }, "Blocks, injections, freezes and approval requests are sent here"))),
@@ -1335,7 +1497,26 @@
               h("td", null, h("div", { class: "tags" }, t.capabilities.map((c) => h("span", { class: `chip ${["read_secrets", "external_send", "execute", "permission_change", "payment", "delete"].includes(c) ? "warn" : "outline"}` }, c)))),
               h("td", null, t.outputTrusted ? h("span", { class: "chip ok" }, "Trusted") : h("span", { class: "chip outline" }, "Untrusted")),
               h("td", null, Object.entries(p.agents).filter(([, a]) => a.allowedTools.includes(name)).map(([n]) => n).join(", ") || h("span", { class: "muted" }, "None")))))))
-            : empty("policy", "Policy not available"))));
+            : empty("policy", "Policy not available")),
+        state.sample ? null : policyHistoryCard()));
+  }
+
+  function policyHistoryCard() {
+    if (state.policyHistory === null) loadPolicyHistory();
+    const versions = (state.policyHistory || []).slice().reverse();
+    return h("section", { class: "card", style: "grid-column:1/-1" },
+      h("div", { class: "card-head", style: "padding-bottom:12px" }, h("div", null,
+        h("h2", { class: "card-title" }, "Policy versions"),
+        h("div", { class: "card-sub" }, "Every change, who made it and why. The history is hash-chained and each change is also sealed in the evidence."))),
+      versions.length ? h("div", { class: "table-wrap" }, h("table", null,
+        h("thead", null, h("tr", null, h("th", null, "Version"), h("th", null, "When"), h("th", null, "By"), h("th", null, "Reason"), h("th", null, "Policy hash"))),
+        h("tbody", null, versions.map((v) => h("tr", { style: "cursor:default" },
+          h("td", null, h("span", { class: `chip ${v.version === state.policy?.version ? "ok" : "outline"}` }, `v${v.version}${v.version === state.policy?.version ? " · live" : ""}`)),
+          h("td", { title: fullTime(v.at) }, ago(v.at)),
+          h("td", null, v.actor),
+          h("td", null, v.reason),
+          h("td", { class: "mono" }, short(v.policyHash)))))))
+        : h("div", { class: "card-body muted" }, "No versions recorded yet."));
   }
   function destName(d) { return { slack: "Slack", teams: "Microsoft Teams", splunk: "Splunk (HEC)", "syslog-cef": "SIEM via syslog (CEF)", webhook: "Webhook", file: "Alert log file" }[d] ?? d; }
   function destHint(d) { return { slack: "Incoming webhook", teams: "Workflows webhook", splunk: "HTTP Event Collector", "syslog-cef": "Microsoft Sentinel, QRadar, ArcSight", webhook: "JSON POST", file: "JSON lines for a log forwarder" }[d] ?? ""; }
@@ -1356,6 +1537,7 @@
       if (!res) { err.textContent = "Cannot reach the Witness server."; return; }
       if (!res.ok) { err.textContent = "That access key is not valid."; input.select(); return; }
       state.authRequired = true;
+      await loadWorkspaces();
       await Promise.all([refreshStatus(), refreshPolicy()]);
       connectStream();
     };
@@ -1386,6 +1568,9 @@
       { label: "Verify evidence now", icon: "shieldCheck", run: serverVerify },
       { label: "Timestamp new entries now", icon: "anchor", run: anchorNow },
       { label: "Export evidence", icon: "download", run: exportEvidence },
+      { label: "Download auditor report (PDF)", icon: "file", run: downloadReport },
+      { label: "Edit policy", icon: "policy", run: () => { go("settings"); editPolicy(); } },
+      ...state.workspaces.filter((w) => w.id !== state.workspace).map((w) => ({ label: `Switch to workspace ${w.name || w.id}`, icon: "agents", hint: "Workspace", run: () => switchWorkspace(w.id) })),
       { label: "Send test alert", icon: "bell", run: testAlerts },
       { label: "Toggle light / dark theme", icon: "sun", run: toggleTheme },
     ];
