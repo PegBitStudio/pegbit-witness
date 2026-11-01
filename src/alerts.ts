@@ -46,6 +46,18 @@ export interface AlertDestination {
   send(alert: WitnessAlert): Promise<void>;
 }
 
+/** Rogue-agent containment findings, named for the people receiving the alert. */
+const CONTAINMENT_TITLES: Record<string, string> = {
+  "containment.defense_evasion": "Evidence tampering blocked",
+  "containment.self_modification": "Self-modification blocked",
+  "containment.persistence": "Persistence attempt blocked",
+  "containment.spawn": "Background job blocked",
+  "limits.rate_exceeded": "Rate limit reached",
+  "limits.session_budget": "Session budget used up",
+  "limits.permissions_expired": "Expired agent blocked",
+  "anomaly.new_tool": "Unusual behaviour blocked",
+};
+
 /** Turns a sealed guard event into an alert, or null when it is routine. */
 export function alertFromEntry(entry: SealedEntry, dashboardUrl?: string): WitnessAlert | null {
   const sec = entry.security;
@@ -55,10 +67,14 @@ export function alertFromEntry(entry: SealedEntry, dashboardUrl?: string): Witne
   let title: string;
 
   switch (entry.operation) {
-    case "tool_call_blocked":
+    case "tool_call_blocked": {
       severity = "critical";
-      title = `Blocked: ${entry.subjectId} tried to run ${tool ?? "a tool"}`;
+      const containment = sec.findings.map((f) => CONTAINMENT_TITLES[f.rule]).find(Boolean);
+      title = containment
+        ? `${containment}: ${entry.subjectId} → ${tool ?? "a tool"}`
+        : `Blocked: ${entry.subjectId} tried to run ${tool ?? "a tool"}`;
       break;
+    }
     case "content_ingested":
       if (entry.outcome !== "flagged") return null;
       severity = "critical";

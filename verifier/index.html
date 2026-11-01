@@ -455,15 +455,20 @@ async function runVerification() {
 function showResult(ok, message, checks = []) {
   verdictBox.style.display = "block";
   verdictBox.className = "verdict-box " + (ok ? "passed" : "failed");
-  verdictTitle.innerHTML = ok ? `✓ ${message}` : `⚠ ${message}`;
+  // Plain text only: messages can carry values from the file being checked.
+  verdictTitle.textContent = ok ? `✓ ${message}` : `⚠ ${message}`;
   verdictMeta.textContent = `Executed at: ${new Date().toISOString()} via Client Web Crypto`;
 
-  checksList.innerHTML = checks.map(c => `
-    <li>
-      <span>${c.name}</span>
-      <span class="status-badge ${c.ok ? 'status-ok' : 'status-fail'}">${c.ok ? 'PASSED' : 'FAILED'}</span>
-    </li>
-  `).join("");
+  checksList.replaceChildren(...checks.map(c => {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = c.name;
+    const badge = document.createElement("span");
+    badge.className = `status-badge ${c.ok ? "status-ok" : "status-fail"}`;
+    badge.textContent = c.ok ? "PASSED" : "FAILED";
+    li.append(name, badge);
+    return li;
+  }));
 }
 </script>
 </body>

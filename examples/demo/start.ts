@@ -44,14 +44,15 @@ const server = new WitnessServer({
   offlineTsa: args.includes("--offline-tsa"),
   // Always to a local file; Slack, Teams, Splunk, syslog and webhooks when set in .env.local.
   alerts: [{ type: "file", path: path.join(dataDir, "alerts.jsonl") }, ...destinationsFromEnv()],
-  dashboardUrl: "http://localhost:3000/dashboard",
+  dashboardUrl: "http://localhost:3001",
+  dashboardDir: path.resolve(here, "../../dist"),
   log: (l) => console.log(`\x1b[2m${l}\x1b[0m`),
 });
 await server.start();
 
 console.log(`
 \x1b[1m\x1b[36mPegBit Witness — live demo stack\x1b[0m
-  Dashboard feed:   http://localhost:3001/api/stream   (open the dashboard and click "Connect Live")
+  Console:          http://localhost:3001
   Model gateway:    http://127.0.0.1:8080  (fail-closed, guarded)
   Upstream model:   ${useClaude ? "Claude (api.anthropic.com)" : "scripted vulnerable model (offline)"}
   Evidence:         ${server.evidencePath}
@@ -62,6 +63,7 @@ console.log(`
     npm run demo:agent -- normal
     npm run demo:agent -- review
     npm run demo:agent -- attack
+    npm run demo:agent -- rogue    (scripted model only)
 `);
 
 process.on("SIGINT", async () => {

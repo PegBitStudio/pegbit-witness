@@ -24,7 +24,7 @@ import { canonical, record, sha256 } from "./audit.ts";
 import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig, type WitnessAlert } from "./alerts.ts";
 import { anchorBatch, HttpRFC3161Client, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt, type TimestampAuthorityClient } from "./anchor.ts";
 import type { SealedEntry } from "./contract.ts";
-import { WitnessBlockedError, WitnessGuard, type AgentPolicy, type ApprovalRequest, type ContentSource, type ToolPolicy } from "./guard.ts";
+import { DEFAULT_PROTECTED_RESOURCES, WitnessBlockedError, WitnessGuard, type AgentPolicy, type ApprovalRequest, type ContentSource, type ProtectedResource, type ToolPolicy } from "./guard.ts";
 import { WitnessProxy } from "./proxy.ts";
 import { FileAppendSink } from "./storage.ts";
 import { verifyStreamingEvidenceFile } from "./verifier.ts";
@@ -36,6 +36,10 @@ export interface WitnessPolicyFile {
   readonly agents: Record<string, AgentPolicy>;
   readonly decoys?: string[];
   readonly untrustedSensitiveAction?: "review" | "block";
+  /** Extra resources no agent may change, added to the built-in list. */
+  readonly protectedResources?: ProtectedResource[];
+  readonly escalation?: { maxViolations: number; windowSec: number };
+  readonly baseline?: { warmup: number; action: "review" | "flag" };
 }
 
 export interface WitnessServerOptions {
@@ -64,8 +68,18 @@ export interface WitnessServerOptions {
   readonly alerts?: readonly AlertDestinationConfig[];
   /** Link included in alerts so responders can open the dashboard. */
   readonly dashboardUrl?: string;
-  /** When set, POST endpoints require `Authorization: Bearer <key>`. */
+  /**
+   * When set, every endpoint except /api/health requires the key, sent as
+   * `Authorization: Bearer <key>` or exchanged at POST /api/session for an
+   * HttpOnly session cookie (how the dashboard signs in).
+   */
   readonly apiKey?: string;
+  /**
+   * Browser origins allowed to call the API from another site (CORS). Empty by
+   * default: the dashboard is served by this server, so it needs none, and a
+   * wildcard would let any website a user visits drive the API.
+   */
+  readonly corsOrigins?: readonly string[];
   readonly log?: (line: string) => void;
 }
 
@@ -104,6 +118,8 @@ export class WitnessServer {
   private anchorTimer: NodeJS.Timeout | null = null;
   private anchoring = false;
   private readonly emitted = new Set<string>();
+  /** Dashboard sign-in sessions: token → expiry (ms). */
+  private readonly sessions = new Map<string, number>();
   private readonly approvals = new Map<string, { approval: PendingApproval; settle: (answer: { approved: boolean; approverId: string }) => void }>();
   private readonly log: (line: string) => void;
 
@@ -127,6 +143,9 @@ export class WitnessServer {
       agents: options.policy.agents,
       decoys: options.policy.decoys,
       untrustedSensitiveAction: options.policy.untrustedSensitiveAction,
+      protectedResources: [...DEFAULT_PROTECTED_RESOURCES, ...(options.policy.protectedResources ?? [])],
+      escalation: options.policy.escalation,
+      baseline: options.policy.baseline,
       approver: (request) => this.requestApproval(request),
       onEvent: (e) => this.onSealed(e),
     });
@@ -134,6 +153,8 @@ export class WitnessServer {
 
   async start(): Promise<{ port: number; proxyPort?: number }> {
     await this.sink.init();
+    // A restart must not lift a freeze or forget what normal looks like.
+    this.guard.restore(await this.readChain());
     this.server = http.createServer((req, res) => {
       this.handle(req, res).catch((err) => {
         if (!res.headersSent) this.json(res, 500, { error: err instanceof Error ? err.message : String(err) });
@@ -342,19 +363,93 @@ export class WitnessServer {
     return raw ? JSON.parse(raw) : {};
   }
 
+  private keyMatches(candidate: string | undefined): boolean {
+    const key = this.options.apiKey;
+    if (!key || !candidate) return false;
+    const a = Buffer.from(candidate);
+    const b = Buffer.from(key);
+    return a.length === b.length && nodeCrypto.timingSafeEqual(a, b);
+  }
+
+  private sessionToken(req: http.IncomingMessage): string | undefined {
+    const cookie = req.headers.cookie ?? "";
+    return /(?:^|;\s*)witness_session=([A-Za-z0-9_-]+)/.exec(cookie)?.[1];
+  }
+
+  private isAuthorized(req: http.IncomingMessage): boolean {
+    const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
+    if (this.keyMatches(bearer)) return true;
+    const token = this.sessionToken(req);
+    const expires = token ? this.sessions.get(token) : undefined;
+    if (expires && expires > Date.now()) return true;
+    if (token) this.sessions.delete(token);
+    return false;
+  }
+
+  /** POST signs in with the API key and sets an HttpOnly cookie; DELETE signs out; GET reports state. */
+  private async handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (req.method === "GET") {
+      this.json(res, 200, { required: !!this.options.apiKey, signedIn: !this.options.apiKey || this.isAuthorized(req) });
+      return;
+    }
+    if (req.method === "DELETE") {
+      const token = this.sessionToken(req);
+      if (token) this.sessions.delete(token);
+      res.setHeader("Set-Cookie", "witness_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+      this.json(res, 200, { ok: true });
+      return;
+    }
+    if (req.method !== "POST") {
+      this.json(res, 405, { error: "Use POST to sign in or DELETE to sign out" });
+      return;
+    }
+    const b = await this.body(req);
+    if (!this.options.apiKey) {
+      this.json(res, 200, { ok: true, required: false });
+      return;
+    }
+    if (!this.keyMatches(typeof b.apiKey === "string" ? b.apiKey : undefined)) {
+      this.log(`[Auth] Failed dashboard sign-in from ${req.socket.remoteAddress}`);
+      this.json(res, 401, { error: "That access key is not valid" });
+      return;
+    }
+    const token = nodeCrypto.randomBytes(32).toString("base64url");
+    const maxAge = 12 * 60 * 60;
+    this.sessions.set(token, Date.now() + maxAge * 1000);
+    res.setHeader("Set-Cookie", `witness_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`);
+    this.json(res, 200, { ok: true });
+  }
+
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://localhost");
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    const origin = req.headers.origin;
+    if (origin && (this.options.corsOrigins ?? []).includes(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    }
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
     if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
 
-    if (req.method === "POST" && this.options.apiKey && req.headers.authorization !== `Bearer ${this.options.apiKey}`) {
-      this.json(res, 401, { error: "Missing or wrong API key" });
+    const p = url.pathname;
+
+    // Unauthenticated: liveness for container health checks, and signing in.
+    if (req.method === "GET" && p === "/api/health") {
+      this.json(res, 200, { ok: true, auth: this.options.apiKey ? "required" : "none" });
+      return;
+    }
+    if (p === "/api/session") {
+      await this.handleSession(req, res);
       return;
     }
 
-    const p = url.pathname;
+    const isApi = p.startsWith("/api/") || p.startsWith("/v1/");
+    if (isApi && this.options.apiKey && !this.isAuthorized(req)) {
+      this.json(res, 401, { error: "Sign in required: send the API key as a Bearer token or sign in at /api/session" });
+      return;
+    }
 
     if (req.method === "GET" && p === "/api/status") {
       const chain = await this.readChain();
@@ -386,6 +481,21 @@ export class WitnessServer {
     }
     if (req.method === "GET" && p === "/api/verify") {
       this.json(res, 200, await this.verify());
+      return;
+    }
+    if (req.method === "GET" && p === "/api/policy") {
+      // Decoy values are deliberately not returned: they only work while secret.
+      const { tenantId, systemId, tools, agents, untrustedSensitiveAction, decoys } = this.options.policy;
+      this.json(res, 200, {
+        tenantId, systemId, tools, agents,
+        untrustedSensitiveAction: untrustedSensitiveAction ?? "review",
+        decoyCount: decoys?.length ?? 0,
+        protectedResources: [...DEFAULT_PROTECTED_RESOURCES, ...(this.options.policy.protectedResources ?? [])],
+        escalation: this.options.policy.escalation ?? { maxViolations: 3, windowSec: 600 },
+        baseline: this.options.policy.baseline ?? { warmup: 20, action: "review" },
+        approvalTimeoutSec: this.options.approvalTimeoutSec ?? 120,
+        anchorIntervalSec: this.options.anchorIntervalSec ?? 60,
+      });
       return;
     }
     if (req.method === "GET" && p === "/api/agents") {
@@ -492,10 +602,25 @@ export class WitnessServer {
 
   /** Serves the built dashboard so one address gives the UI and the API. */
   private async serveStatic(urlPath: string, res: http.ServerResponse): Promise<boolean> {
+    // The console loads its own files by relative path, so it lives at /console/.
+    if (urlPath === "/" || urlPath === "/dashboard" || urlPath === "/console") {
+      res.writeHead(302, { Location: "/console/" });
+      res.end();
+      return true;
+    }
     const root = path.resolve(this.options.dashboardDir!);
-    const aliases: Record<string, string> = { "/": "index.html", "/dashboard": "index.html", "/verifier": "verifier.html", "/brief": "brief.html", "/proposal": "proposal.html" };
+    const aliases: Record<string, string> = {
+      "/verifier": "verifier.html",
+      "/brief": "brief.html",
+      "/proposal": "proposal.html",
+    };
     const rel = aliases[urlPath] ?? decodeURIComponent(urlPath).replace(/^\/+/, "");
-    const file = path.resolve(root, rel);
+    // Only the console and the read-only pages. The classic dashboard renders
+    // evidence text as HTML and must never be served next to live data.
+    const servable = /^(console\/|verifier(\.html|\/)|brief(\.html|\/)|proposal(\.html|\/))/;
+    if (!servable.test(rel)) return false;
+    let file = path.resolve(root, rel);
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
     if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
     const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jsonl": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png" };
     res.writeHead(200, { "Content-Type": types[path.extname(file)] ?? "application/octet-stream" });

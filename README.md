@@ -41,7 +41,9 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 │   ├── verifier.ts            # Independent offline verifier engine & streaming log auditor
 │   ├── readiness.ts           # AI Audit Readiness Service (.kiro requirements)
 │   ├── client.ts              # TypeScript/Node.js drop-in client wrapper
-│   ├── guard.ts               # Detection & enforcement: prompt-injection scan, tool-call policy, decoys, kill switch
+│   ├── guard.ts               # Detection & enforcement: injection scan, tool-call policy, decoys, kill switch,
+│   │                          #   rogue-agent containment (self-modification, evidence tampering, spawn
+│   │                          #   control, rate/session limits, expiry, behaviour baseline, auto-freeze)
 │   ├── server.ts              # Witness server: dashboard, tool gateway, model gateway, approvals, auto-anchoring
 │   ├── alerts.ts              # Alerts to Slack, Teams, Splunk HEC, CEF/syslog (Sentinel, QRadar), webhooks
 │   ├── proxy.ts               # Model gateway (fail-open streaming, or fail-closed + guarded)
@@ -71,6 +73,7 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 │   └── k8s/                   # Kubernetes deployment & ConfigMap
 ├── .github/workflows/
 │   └── witness-compliance-gate.yml # Automated CI/CD compliance gate
+├── console/                   # Witness Console: live operations UI served by the Witness server
 ├── apps/
 │   ├── auditor-verifier/      # Air-gapped, zero-dependency offline auditor verification tool
 │   └── cro-dashboard/         # Executive CRO & compliance governance dashboard
@@ -93,9 +96,8 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 
 ### Live security demo (detection, blocking, kill switch, DigiCert anchoring)
 ```bash
-npm run demo:server -- --scripted --fresh   # terminal 1
-npm start                                   # terminal 2, then open http://localhost:3000/dashboard
-npm run demo:agent -- normal                # terminal 3
+npm run demo:server -- --scripted --fresh   # terminal 1, then open http://localhost:3001 (Witness Console)
+npm run demo:agent -- normal                # terminal 2
 npm run demo:agent -- attack
 npm run demo:tamper -- --rebuild
 ```

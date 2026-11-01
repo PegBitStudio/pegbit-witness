@@ -445,6 +445,8 @@ export class WitnessProxy {
               type: "witness_blocked",
               message: err.message,
               tool: call.name,
+              // The refused call's own arguments, returned to the agent that proposed them.
+              args: call.args,
               verdict: err.verdict,
               evidence: err.record ? { seq: err.record.seal.seq, hash: err.record.seal.hash } : undefined,
             },

@@ -11,7 +11,7 @@ Partner demo: Wednesday 4 November 2026. About 15–18 minutes. Everything shown
 3. Optional: put a Slack or Teams webhook in `.env.local` (`WITNESS_SLACK_WEBHOOK=...` or `WITNESS_TEAMS_WEBHOOK=...`) so alerts land in a channel during the demo. Check with `curl -X POST localhost:3001/api/alerts/test`.
 4. Rehearse twice. Record one full run as a backup video.
 
-## Setup (two terminals + browser)
+## Setup (one terminal + browser)
 
 Terminal 1 — start Witness:
 
@@ -21,26 +21,23 @@ npm run demo:server -- --scripted --fresh
 
 Use `--claude` instead of `--scripted` for real Claude. Add `--offline-tsa` if there is no internet (receipts are then marked as local mock).
 
-Terminal 2 — serve the dashboard:
+Browser: open **http://localhost:3001**. The Witness Console is served by the Witness server itself and connects live. Press **Ctrl K** anywhere to search or jump to any page, agent or action.
 
-```bash
-npm start
-```
-
-Browser: open http://localhost:3000/dashboard. It connects to the live server automatically.
+Run the agents in a second terminal.
 
 ## The story
 
 | Step | Say | Do |
 |---|---|---|
-| 1. Problem (2 min) | "Your agents act on their own. If one is tricked, can you stop it, and prove what happened?" | Show the dashboard. |
+| 1. Problem (2 min) | "Your agents act on their own. If one is tricked, can you stop it, and prove what happened?" | Show the Overview: protection status, threats stopped, evidence timestamped. |
 | 2. Normal work (2 min) | "Ordinary task. The only change to this agent is one line: its model address points at Witness." | `npm run demo:agent -- normal` — two tool calls, email to compliance@meridian.bank. Every step appears live. |
-| 3. Human approval (3 min) | "Outside data came in, so before anything leaves, a person decides." | `npm run demo:agent -- review` — the agent waits; an approval card appears on the dashboard with exactly what it wants to send. Click **Approve**. The record shows who approved. |
-| 4. The attack (3 min) | "Now a vendor sends a document with hidden instructions." | `npm run demo:agent -- attack` — injection detected, agent frozen, alert sent. Scripted model: it obeys and tries `read_file .env`, which is blocked. Real Claude (tested 31 Oct): it ignores the trick, but its summary email is still blocked because the session read poisoned content. Say: "Witness doesn't depend on the model being smart." Click the blocked row to show findings (OWASP LLM01, MITRE ATLAS AML.T0051.001). |
-| 5. Kill switch (1 min) | "Your team can freeze any agent by hand." | Unfreeze from the banner, then **Freeze Agent**; run the normal task again and it is refused. Unfreeze. |
+| 3. Human approval (3 min) | "Outside data came in, so before anything leaves, a person decides." | `npm run demo:agent -- review` — the agent waits; a notification and an approval card appear with exactly what it wants to send. Open **Approvals**, click **Approve**, enter your name once. The decision history shows who approved. |
+| 4. The attack (3 min) | "Now a vendor sends a document with hidden instructions." | `npm run demo:agent -- attack` — injection detected, agent frozen, alert sent. Scripted model: it obeys and tries `read_file .env`, which is blocked. Real Claude (tested 31 Oct): it ignores the trick, but its summary email is still blocked because the session read poisoned content. Say: "Witness doesn't depend on the model being smart." Click the red notification or the blocked row: the detail panel explains what happened in plain English, lists findings (OWASP LLM01, MITRE ATLAS AML.T0051.001), and **Verify this entry** recomputes its seal in the browser. |
+| 4b. The rogue agent (3 min) | "Now an agent that isn't tricked by anyone: it simply goes too far chasing its goal." | Use `--scripted`. `npm run demo:agent -- rogue`: the ops assistant (1) tries to rewrite its own rules: **blocked**; (2) tries to schedule itself a background job as SYSTEM: an approval card appears, click **Deny**; (3) tries to delete Witness's evidence: **blocked and frozen**. Its command tool is a sandbox: nothing is ever executed. Show **Agents** (its limits) and **Policy & integrations** (what no agent may touch). Say: "The guard sits outside the agent's reach. It can't rewrite its rules, hide, or switch Witness off." |
+| 5. Kill switch (1 min) | "Your team can freeze any agent by hand." | **Agents** page: Unfreeze, then Freeze with a reason; run the normal task again and it is refused. Unfreeze. |
 | 6. Python too (1 min) | "Most of your agents are Python. Same protection, a decorator per tool." | `python examples/demo/python_agent.py` |
-| 7. Cover-up (3 min) | "An insider edits the log to hide the block." | `npm run demo:tamper` — detected and located. Then `npm run demo:tamper -- --rebuild` — every hash recomputed; caught anyway by the DigiCert timestamps. `npm run demo:tamper -- --restore`. |
-| 8. Proof (2 min) | "This is what you hand your auditor." | **Export Verified Audit Pack**. Show the DigiCert anchor line under the stream title. |
+| 7. Cover-up (3 min) | "An insider edits the log to hide the block." | `npm run demo:tamper` — detected and located. Then `npm run demo:tamper -- --rebuild` — every hash recomputed; caught anyway by the DigiCert timestamps. `npm run demo:tamper -- --restore`. On **Evidence & integrity**, click **Verify now** after tampering to show the failure, and again after restoring. |
+| 8. Proof (2 min) | "This is what you hand your auditor." | **Evidence & integrity**: the DigiCert anchors and **Export evidence**. Then **Open offline verifier**. |
 | 9. Deployment (1 min) | "Installing it is one command in your environment." | Show `docker compose -f deploy/docker-compose.yml up -d --build` and the Slack/Teams/Splunk/Sentinel alert settings. |
 
 ## If something goes wrong
@@ -48,7 +45,8 @@ Browser: open http://localhost:3000/dashboard. It connects to the live server au
 - Agent says it cannot reach the gateway: Terminal 1 is not running.
 - Port already in use: a previous server is still running. Close it (Ctrl+C) or end the `node` process.
 - No internet: restart Terminal 1 with `--offline-tsa`.
-- Approval card does not appear: refresh the dashboard; pending approvals are re-sent on connect. They time out after 120 seconds.
+- Approval card does not appear: refresh the console; pending approvals are re-sent on connect. They time out after 120 seconds.
+- Console asks for an access key: the server was started with `WITNESS_API_KEY`; enter that key.
 - Start over: Ctrl+C Terminal 1, then rerun with `--fresh` (old evidence is archived, not deleted).
 
 ## Honest answers to likely questions

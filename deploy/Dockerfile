@@ -28,7 +28,7 @@ EXPOSE 3001 8080
 VOLUME ["/data/witness"]
 
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:3001/api/status || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:3001/api/health || exit 1
 
 ENTRYPOINT ["node", "--experimental-strip-types", "src/cli.ts", "serve", "--host", "0.0.0.0", "--data", "/data/witness", "--dashboard", "/app/dist"]
 CMD ["--policy", "/etc/witness/policy.json", "--port", "3001", "--proxy-port", "8080", "--upstream", "https://api.anthropic.com"]

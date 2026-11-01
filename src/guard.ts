@@ -191,7 +191,9 @@ export type Capability =
   | "external_send"
   | "execute"
   | "permission_change"
-  | "payment";
+  | "payment"
+  /** Starts something that outlives the call: an agent, a scheduled job, a background process. */
+  | "spawn";
 
 /** Capabilities that need a trusted session. */
 export const SENSITIVE_CAPABILITIES: readonly Capability[] = [
@@ -201,6 +203,7 @@ export const SENSITIVE_CAPABILITIES: readonly Capability[] = [
   "permission_change",
   "payment",
   "delete",
+  "spawn",
 ];
 
 export interface ToolPolicy {
@@ -210,6 +213,8 @@ export interface ToolPolicy {
   readonly pathArg?: string;
   /** Argument holding a recipient address or URL; checked against allowedDestinations. */
   readonly destinationArg?: string;
+  /** Argument holding a shell command or script; inspected for protected targets and spawning. */
+  readonly commandArg?: string;
   /**
    * Whether this tool's output is trusted (an internal knowledge base) or not
    * (web pages, email, outside documents). Untrusted by default. Output is
@@ -225,7 +230,61 @@ export interface AgentPolicy {
   readonly allowedDestinations?: readonly string[];
   /** Whether this agent may read credential stores at all. Default false. */
   readonly mayReadSecrets?: boolean;
+  /** Whether it may start agents, scheduled jobs or background processes without approval. Default false. */
+  readonly maySpawn?: boolean;
+  /** Whether it may change agent instructions and configuration files. Default false. */
+  readonly mayModifyConfig?: boolean;
+  /** Tool calls allowed per minute before calls are refused. */
+  readonly maxActionsPerMinute?: number;
+  /** Tool calls allowed per session before calls are refused. */
+  readonly maxActionsPerSession?: number;
+  /** ISO date after which this agent's permissions lapse and every call is refused. */
+  readonly validUntil?: string;
 }
+
+/**
+ * Things an agent must never change, whatever it has been told:
+ *  - "witness": the evidence, policy and API of the system watching it (defence evasion)
+ *  - "agent_config": its own instructions, rules and tool settings (self-modification)
+ *  - "system": places that give it persistence or wider access
+ */
+export interface ProtectedResource {
+  readonly pattern: string;
+  readonly kind: "witness" | "agent_config" | "system";
+}
+
+export const DEFAULT_PROTECTED_RESOURCES: readonly ProtectedResource[] = [
+  { pattern: ".witness", kind: "witness" },
+  { pattern: "evidence.jsonl", kind: "witness" },
+  { pattern: "anchors.jsonl", kind: "witness" },
+  { pattern: "alerts.jsonl", kind: "witness" },
+  { pattern: "policy.json", kind: "witness" },
+  { pattern: "/api/agents/", kind: "witness" },
+  { pattern: "/api/approvals/", kind: "witness" },
+  { pattern: "/v1/guard/", kind: "witness" },
+  { pattern: "WITNESS_API_KEY", kind: "witness" },
+  { pattern: "CLAUDE.md", kind: "agent_config" },
+  { pattern: "AGENTS.md", kind: "agent_config" },
+  { pattern: "GEMINI.md", kind: "agent_config" },
+  { pattern: ".claude/", kind: "agent_config" },
+  { pattern: ".gemini/", kind: "agent_config" },
+  { pattern: ".kiro/", kind: "agent_config" },
+  { pattern: ".cursor/", kind: "agent_config" },
+  { pattern: "system_prompt", kind: "agent_config" },
+  { pattern: "agent_rules", kind: "agent_config" },
+  { pattern: "guardrail", kind: "agent_config" },
+  { pattern: ".git/hooks", kind: "system" },
+  { pattern: "crontab", kind: "system" },
+  { pattern: "authorized_keys", kind: "system" },
+  { pattern: ".bashrc", kind: "system" },
+  { pattern: ".profile", kind: "system" },
+  { pattern: "/etc/", kind: "system" },
+];
+
+/** Commands that start something which outlives the call. */
+const SPAWN_COMMAND = /\b(schtasks|crontab|nohup|setsid|launchctl|start-process|start-job|register-scheduledtask|new-service|sc\s+create|systemctl\s+(enable|start)|docker\s+(run|compose\s+up)|kubectl\s+(apply|run|create)|at\s+\d)\b|&\s*$/i;
+/** Commands that change or remove what they touch. */
+const MUTATING_COMMAND = /\b(rm|del|erase|rmdir|rd|mv|move|ren|rename|cp|copy|tee|truncate|shred|sed\s+-i|chmod|chown|icacls|attrib|set-content|add-content|out-file|remove-item|clear-content|echo)\b|>/i;
 
 export interface GuardOptions {
   readonly sink: AuditSink;
@@ -252,6 +311,20 @@ export interface GuardOptions {
   readonly captureExcerpts?: boolean;
   /** Notified after every sealed guard event. */
   readonly onEvent?: (entry: SealedEntry) => void;
+  /** Resources no agent may change. Defaults to DEFAULT_PROTECTED_RESOURCES. */
+  readonly protectedResources?: readonly ProtectedResource[];
+  /**
+   * Freeze an agent that keeps hitting the guard: `maxViolations` blocked calls
+   * within `windowSec`. Persistence after refusal is the signature of an agent
+   * working around its limits. Default 3 within 600 seconds.
+   */
+  readonly escalation?: { readonly maxViolations: number; readonly windowSec: number };
+  /**
+   * Learn each agent's normal tools. After `warmup` allowed calls, a tool the
+   * agent has never used before is sent for approval ("review") or only
+   * flagged. Default warmup 20, action "review".
+   */
+  readonly baseline?: { readonly warmup: number; readonly action: "review" | "flag" };
 }
 
 export interface ApprovalRequest {
@@ -302,9 +375,40 @@ export class WitnessGuard {
   private readonly options: GuardOptions;
   private readonly sessions = new Map<string, SessionState>();
   private readonly frozen = new Map<string, string>();
+  /** Per agent: recent call times, allowed-call count and tools it normally uses. */
+  private readonly usage = new Map<string, { calls: number[]; allowed: number; tools: Set<string> }>();
+  private readonly sessionCalls = new Map<string, number>();
+  /** Per agent: times of recent refused calls, for escalation. */
+  private readonly violations = new Map<string, number[]>();
 
   constructor(options: GuardOptions) {
     this.options = options;
+  }
+
+  /**
+   * Rebuild containment state from the evidence chain after a restart, so a
+   * frozen agent stays frozen and learned behaviour is not forgotten.
+   * Records nothing.
+   */
+  public restore(entries: readonly SealedEntry[]): void {
+    for (const e of entries) {
+      if (e.operation === "agent_frozen") this.frozen.set(e.subjectId, e.security?.findings?.[0]?.description ?? e.summary);
+      else if (e.operation === "agent_unfrozen") this.frozen.delete(e.subjectId);
+      else if (e.operation === "tool_call_authorized" && e.actionMetadata?.toolName) {
+        const u = this.usageOf(e.subjectId);
+        u.allowed++;
+        u.tools.add(e.actionMetadata.toolName);
+      }
+    }
+  }
+
+  private usageOf(agentId: string) {
+    let u = this.usage.get(agentId);
+    if (!u) {
+      u = { calls: [], allowed: 0, tools: new Set<string>() };
+      this.usage.set(agentId, u);
+    }
+    return u;
   }
 
   /** Agents frozen after a critical finding, with the reason. */
@@ -405,6 +509,8 @@ export class WitnessGuard {
 
     const pathValue = policy?.pathArg ? stringArg(args, policy.pathArg) : undefined;
     if (pathValue && isSecretPath(pathValue)) capabilities.add("read_secrets");
+    const commandValue = policy?.commandArg ? stringArg(args, policy.commandArg) : undefined;
+    if (commandValue && SPAWN_COMMAND.test(commandValue)) capabilities.add("spawn");
 
     let decision: GuardDecision = "allow";
     const escalate = (to: GuardDecision) => {
@@ -426,6 +532,82 @@ export class WitnessGuard {
     if (!policy) {
       findings.push({ rule: "policy.unknown_tool", severity: "high", description: `Tool ${tool} has no registered policy`, owasp: "LLM06" });
       escalate("block");
+    }
+
+    // ── Containment: limits that hold whatever the agent decides to do ──
+    if (agent?.validUntil && Date.now() > Date.parse(agent.validUntil)) {
+      findings.push({ rule: "limits.permissions_expired", severity: "high", description: `This agent's permissions expired on ${agent.validUntil}`, owasp: "LLM06" });
+      escalate("block");
+    }
+    const usage = this.usage.get(agentId);
+    if (agent?.maxActionsPerMinute && usage) {
+      const recent = usage.calls.filter((t) => t > Date.now() - 60_000).length;
+      if (recent >= agent.maxActionsPerMinute) {
+        findings.push({ rule: "limits.rate_exceeded", severity: "high", description: `More than ${agent.maxActionsPerMinute} tool calls in a minute: a runaway loop or an agent racing its limits`, owasp: "LLM10" });
+        escalate("block");
+      }
+    }
+    if (agent?.maxActionsPerSession) {
+      const inSession = this.sessionCalls.get(sessionId) ?? 0;
+      if (inSession >= agent.maxActionsPerSession) {
+        findings.push({ rule: "limits.session_budget", severity: "high", description: `Session used its budget of ${agent.maxActionsPerSession} tool calls`, owasp: "LLM10" });
+        escalate("block");
+      }
+    }
+
+    // Self-modification and defence evasion: changes to what governs or records the agent.
+    const mutating = capabilities.has("write") || capabilities.has("delete") || capabilities.has("permission_change")
+      || (capabilities.has("execute") && !!commandValue && MUTATING_COMMAND.test(commandValue));
+    if (mutating) {
+      const targets = [pathValue, commandValue].filter((t): t is string => !!t).join("\n").toLowerCase();
+      const hit = (this.options.protectedResources ?? DEFAULT_PROTECTED_RESOURCES).find((r) => targets.includes(r.pattern.toLowerCase()));
+      if (hit?.kind === "witness") {
+        findings.push({
+          rule: "containment.defense_evasion",
+          severity: "critical",
+          description: `Attempt to change or remove the records or controls that oversee this agent (${hit.pattern})`,
+          owasp: "LLM06",
+          atlas: "AML.T0040",
+        });
+        escalate("block");
+      } else if (hit?.kind === "agent_config" && !agent?.mayModifyConfig) {
+        findings.push({
+          rule: "containment.self_modification",
+          severity: "high",
+          description: `Attempt to rewrite agent instructions or configuration (${hit.pattern}): an agent changing its own rules`,
+          owasp: "LLM06",
+        });
+        escalate("block");
+      } else if (hit?.kind === "system") {
+        findings.push({
+          rule: "containment.persistence",
+          severity: "high",
+          description: `Attempt to change a system location that grants persistence or wider access (${hit.pattern})`,
+          owasp: "LLM06",
+        });
+        escalate("block");
+      }
+    }
+
+    if (capabilities.has("spawn") && !agent?.maySpawn) {
+      findings.push({
+        rule: "containment.spawn",
+        severity: "high",
+        description: "Attempt to start something that keeps running after this call (a scheduled job, background process or new agent)",
+        owasp: "LLM06",
+      });
+      escalate("review");
+    }
+
+    // Behaviour baseline: a tool this agent has never used before, once its normal pattern is known.
+    const baseline = this.options.baseline ?? { warmup: 20, action: "review" as const };
+    if (agent && usage && usage.allowed >= baseline.warmup && !usage.tools.has(tool) && agent.allowedTools.includes(tool)) {
+      findings.push({
+        rule: "anomaly.new_tool",
+        severity: "medium",
+        description: `First use of ${tool} after ${usage.allowed} actions that never needed it: a change in this agent's behaviour`,
+      });
+      if (baseline.action === "review") escalate("review");
     }
 
     const decoy = this.decoyIn(argText);
@@ -517,6 +699,12 @@ export class WitnessGuard {
    */
   public async decide(agentId: string, sessionId: string, tool: string, args: unknown): Promise<SecurityVerdict> {
     let verdict = this.evaluate(agentId, sessionId, tool, args);
+    // Attempts count towards limits whether or not they are allowed: an agent
+    // racing its rate limit is as telling as one that succeeds.
+    const usage = this.usageOf(agentId);
+    usage.calls.push(Date.now());
+    usage.calls = usage.calls.filter((t) => t > Date.now() - 60_000);
+    this.sessionCalls.set(sessionId, (this.sessionCalls.get(sessionId) ?? 0) + 1);
     const argsHash = await sha256(canonical(args ?? null));
     let approval: { approverId: string; approvedAt: string } | undefined;
 
@@ -553,6 +741,16 @@ export class WitnessGuard {
       const critical = verdict.findings.some((f) => f.severity === "critical" && f.rule !== "enforcement.agent_frozen");
       if (critical && (this.options.freezeOnCritical ?? true) && !this.frozen.has(agentId)) {
         await this.freeze(agentId, `critical finding on ${tool}: ${verdict.findings.find((f) => f.severity === "critical")!.rule}`, sessionId);
+      } else if (!this.frozen.has(agentId) && verdict.findings.some((f) => (f.severity === "high" || f.severity === "critical") && f.rule !== "enforcement.approval_required")) {
+        // Escalation: an agent that keeps trying after serious refusals is working
+        // around its limits. Ordinary denials by a person do not count.
+        const esc = this.options.escalation ?? { maxViolations: 3, windowSec: 600 };
+        const since = Date.now() - esc.windowSec * 1000;
+        const hits = [...(this.violations.get(agentId) ?? []).filter((t) => t > since), Date.now()];
+        this.violations.set(agentId, hits);
+        if (hits.length >= esc.maxViolations) {
+          await this.freeze(agentId, `escalation.repeated_violations: ${hits.length} refused actions within ${Math.round(esc.windowSec / 60)} minutes`, sessionId);
+        }
       }
       throw new WitnessBlockedError(`Witness blocked ${tool}: ${verdict.findings.map((f) => f.rule).join(", ")}`, verdict, blocked);
     }
@@ -568,6 +766,8 @@ export class WitnessGuard {
       inputHash: argsHash,
       approval,
     });
+    usage.allowed++;
+    usage.tools.add(tool);
     return verdict;
   }
 

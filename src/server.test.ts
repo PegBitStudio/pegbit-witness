@@ -7,7 +7,8 @@ import { WitnessServer } from "./server.ts";
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "witness-server-"));
 const dashboardDir = fs.mkdtempSync(path.join(os.tmpdir(), "witness-dashboard-"));
-fs.writeFileSync(path.join(dashboardDir, "index.html"), "<title>Dashboard</title>");
+fs.mkdirSync(path.join(dashboardDir, "console"));
+fs.writeFileSync(path.join(dashboardDir, "console", "index.html"), "<title>Dashboard</title>");
 fs.writeFileSync(path.join(dataDir, "secret.txt"), "not for the web");
 const server = new WitnessServer({
   dataDir,
@@ -48,6 +49,8 @@ describe("Witness server", () => {
   it("requires the API key for write endpoints", async () => {
     const r = await fetch(`${base}/v1/guard/decide`, { method: "POST", body: "{}" });
     assert.equal(r.status, 401);
+    assert.equal((await fetch(`${base}/api/chain`)).status, 401, "reads need the key too");
+    assert.equal((await fetch(`${base}/api/health`)).status, 200);
   });
 
   it("decides tool calls over HTTP and blocks after an injection", async () => {
@@ -71,6 +74,31 @@ describe("Witness server", () => {
     assert.equal(escape.status, 404);
   });
 
+  it("signs the dashboard in with an HttpOnly session cookie", async () => {
+    const bad = await fetch(`${base}/api/session`, { method: "POST", body: JSON.stringify({ apiKey: "wrong" }) });
+    assert.equal(bad.status, 401);
+    const ok = await fetch(`${base}/api/session`, { method: "POST", body: JSON.stringify({ apiKey: "test-key" }) });
+    assert.equal(ok.status, 200);
+    const cookie = ok.headers.get("set-cookie")!;
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Strict/);
+    const session = cookie.split(";")[0]!;
+    assert.equal((await fetch(`${base}/api/chain`, { headers: { cookie: session } })).status, 200);
+    await fetch(`${base}/api/session`, { method: "DELETE", headers: { cookie: session } });
+    assert.equal((await fetch(`${base}/api/chain`, { headers: { cookie: session } })).status, 401, "signed out");
+  });
+
+  it("does not allow other websites to call the API", async () => {
+    const r = await fetch(`${base}/api/health`, { headers: { Origin: "https://evil.example" } });
+    assert.equal(r.headers.get("access-control-allow-origin"), null);
+  });
+
+  it("never exposes decoy credentials through the policy endpoint", async () => {
+    const policy = await (await fetch(`${base}/api/policy`, { headers: auth })).json();
+    assert.equal(policy.decoys, undefined);
+    assert.ok(policy.tools.send_email);
+  });
+
   it("seals tool results reported by remote agents", async () => {
     const r = await fetch(`${base}/v1/guard/result`, {
       method: "POST",
@@ -90,7 +118,7 @@ describe("Witness server", () => {
     let pending: any[] = [];
     for (let i = 0; i < 40 && pending.length === 0; i++) {
       await new Promise((r) => setTimeout(r, 25));
-      pending = (await (await fetch(`${base}/api/approvals`)).json()).approvals;
+      pending = (await (await fetch(`${base}/api/approvals`, { headers: auth })).json()).approvals;
     }
     assert.equal(pending.length, 1, "approval should be pending");
     assert.equal(pending[0].tool, "send_email");
@@ -136,7 +164,7 @@ describe("Witness server", () => {
     const second = await server.anchorNow();
     assert.equal(second!.prevRecordHash, first!.recordHash);
 
-    const v = await (await fetch(`${base}/api/verify`)).json();
+    const v = await (await fetch(`${base}/api/verify`, { headers: auth })).json();
     assert.equal(v.ok, true);
     assert.equal(v.anchors.length, 2);
     assert.equal(v.unanchoredEntries, 0);

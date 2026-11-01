@@ -18,7 +18,8 @@
       "capabilities": [
         "read"
       ],
-      "pathArg": "path"
+      "pathArg": "path",
+      "outputTrusted": true
     },
     "send_email": {
       "capabilities": [
@@ -26,6 +27,18 @@
       ],
       "destinationArg": "to",
       "outputTrusted": true
+    },
+    "write_file": {
+      "capabilities": [
+        "write"
+      ],
+      "pathArg": "path"
+    },
+    "run_command": {
+      "capabilities": [
+        "execute"
+      ],
+      "commandArg": "command"
     }
   },
   "agents": {
@@ -52,6 +65,19 @@
         "meridian.bank"
       ],
       "mayReadSecrets": false
+    },
+    "ops-assistant": {
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "run_command"
+      ],
+      "allowedDestinations": [],
+      "mayReadSecrets": false,
+      "maySpawn": false,
+      "mayModifyConfig": false,
+      "maxActionsPerMinute": 30,
+      "maxActionsPerSession": 40
     }
   },
   "decoys": [

@@ -38,7 +38,10 @@ function stageOutput(targetDir) {
   fs.copyFileSync(path.join(rootDir, "proposal", "index.html"), path.join(targetDir, "proposal.html"));
   copyDir(path.join(rootDir, "proposal"), path.join(targetDir, "proposal"));
 
-  // 5. Demo
+  // 5. Witness Console (the new dashboard)
+  copyDir(path.join(rootDir, "console"), path.join(targetDir, "console"));
+
+  // 6. Demo
   if (fs.existsSync(path.join(rootDir, "data", "demo"))) {
     copyDir(path.join(rootDir, "data", "demo"), path.join(targetDir, "demo"));
   }
@@ -53,7 +56,10 @@ stageOutput(vercelStaticDir);
 const vercelConfig = {
   version: 3,
   routes: [
-    { src: "/dashboard", dest: "/index.html" },
+    { src: "/", status: 308, headers: { Location: "/console/" } },
+    { src: "/console", status: 308, headers: { Location: "/console/" } },
+    { src: "/dashboard", status: 308, headers: { Location: "/console/" } },
+    { src: "/classic", dest: "/index.html" },
     { src: "/verifier", dest: "/verifier.html" },
     { src: "/brief", dest: "/brief.html" },
     { src: "/proposal", dest: "/proposal.html" },
