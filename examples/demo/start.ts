@@ -46,13 +46,15 @@ const server = new WitnessServer({
   alerts: [{ type: "file", path: path.join(dataDir, "alerts.jsonl") }, ...destinationsFromEnv()],
   dashboardUrl: "http://localhost:3001",
   dashboardDir: path.resolve(here, "../../dist"),
+  // Set WITNESS_API_KEY in .env.local to demo the sign-in screen and a keyed gateway.
+  ...(process.env.WITNESS_API_KEY ? { apiKey: process.env.WITNESS_API_KEY } : {}),
   log: (l) => console.log(`\x1b[2m${l}\x1b[0m`),
 });
 await server.start();
 
 console.log(`
 \x1b[1m\x1b[36mPegBit Witness — live demo stack\x1b[0m
-  Console:          http://localhost:3001
+  Console:          http://localhost:3001${process.env.WITNESS_API_KEY ? "  (sign in with WITNESS_API_KEY)" : "  (open: set WITNESS_API_KEY in .env.local to require sign-in)"}
   Model gateway:    http://127.0.0.1:8080  (fail-closed, guarded)
   Upstream model:   ${useClaude ? "Claude (api.anthropic.com)" : "scripted vulnerable model (offline)"}
   Evidence:         ${server.evidencePath}

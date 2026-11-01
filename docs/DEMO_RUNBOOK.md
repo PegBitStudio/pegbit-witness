@@ -52,6 +52,8 @@ Run the agents in a second terminal.
 ## Honest answers to likely questions
 
 - **Does it catch every prompt injection?** No one can. It catches the common families, and blocks or asks a person about risky actions after any untrusted content, regardless of wording. Decoy credentials catch what slips through.
+- **Can a clever agent disguise a command to get past Witness?** Witness catches tampering attempts through common scripting tricks, but command checks alone can be evaded. That's why agents run under accounts with no access to Witness's data: the operating system stops them even if a command slips through, and any attempt is still recorded.
+- **Does Witness store our data?** It stores fingerprints of content, plus what's needed to explain a decision: agent and tool names, paths, recipients, and a short excerpt of text it flags as an attack. Excerpts can be switched off. All of it stays in your environment.
 - **What if the agent skips Witness?** In production, network rules make the gateway the only way out. Fail-closed mode refuses anything that cannot be recorded.
 - **Does it work with our SIEM?** Splunk (HTTP Event Collector), Microsoft Sentinel and QRadar (CEF over syslog), Slack, Teams, or any webhook.
 - **What's production-ready today?** The record, guard, gateway, human approval, alerts, anchoring, kill switch, Docker/Kubernetes deployment and Python/TypeScript SDKs are built and tested. Single sign-on, multi-tenant hosting and SOC 2 are on the roadmap.

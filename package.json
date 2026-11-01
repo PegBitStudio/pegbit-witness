@@ -7,7 +7,8 @@
   "types": "./dist/index.d.ts",
   "bin": {
     "witness": "./src/cli.ts",
-    "witness-gate": "./src/ci-gate.ts"
+    "witness-gate": "./src/ci-gate.ts",
+    "witness-hook": "./hooks/witness-hook.mjs"
   },
   "scripts": {
     "start": "node scripts/serve.js",
@@ -25,7 +26,7 @@
     "build:py": "uv build python",
     "demo:server": "node --env-file-if-exists=.env.local --experimental-strip-types examples/demo/start.ts",
     "demo:agent": "node --env-file-if-exists=.env.local --experimental-strip-types examples/demo/agent.ts",
-    "demo:tamper": "node --experimental-strip-types examples/demo/tamper.ts",
+    "demo:tamper": "node --env-file-if-exists=.env.local --experimental-strip-types examples/demo/tamper.ts",
     "serve:witness": "node --env-file-if-exists=.env.local --experimental-strip-types src/cli.ts serve",
     "docker:up": "docker compose -f deploy/docker-compose.yml up -d --build",
     "docker:down": "docker compose -f deploy/docker-compose.yml down"

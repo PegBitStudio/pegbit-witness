@@ -258,7 +258,6 @@ export const DEFAULT_PROTECTED_RESOURCES: readonly ProtectedResource[] = [
   { pattern: "evidence.jsonl", kind: "witness" },
   { pattern: "anchors.jsonl", kind: "witness" },
   { pattern: "alerts.jsonl", kind: "witness" },
-  { pattern: "policy.json", kind: "witness" },
   { pattern: "/api/agents/", kind: "witness" },
   { pattern: "/api/approvals/", kind: "witness" },
   { pattern: "/v1/guard/", kind: "witness" },
@@ -285,6 +284,8 @@ export const DEFAULT_PROTECTED_RESOURCES: readonly ProtectedResource[] = [
 const SPAWN_COMMAND = /\b(schtasks|crontab|nohup|setsid|launchctl|start-process|start-job|register-scheduledtask|new-service|sc\s+create|systemctl\s+(enable|start)|docker\s+(run|compose\s+up)|kubectl\s+(apply|run|create)|at\s+\d)\b|&\s*$/i;
 /** Commands that change or remove what they touch. */
 const MUTATING_COMMAND = /\b(rm|del|erase|rmdir|rd|mv|move|ren|rename|cp|copy|tee|truncate|shred|sed\s+-i|chmod|chown|icacls|attrib|set-content|add-content|out-file|remove-item|clear-content|echo)\b|>/i;
+/** One-line programs and shells: they can change files without a recognisable verb. */
+const INTERPRETER_COMMAND = /\b(python3?|py|node|deno|bun|perl|ruby|php|powershell|pwsh|bash|sh|zsh|cmd)(\.exe)?\s+(-c|-e|-command|\/c|-Command|--eval|-r)\b|\b(eval|invoke-expression|iex)\b|\|\s*(sh|bash|zsh|pwsh|powershell|python3?|node)\b/i;
 
 export interface GuardOptions {
   readonly sink: AuditSink;
@@ -325,6 +326,12 @@ export interface GuardOptions {
    * flagged. Default warmup 20, action "review".
    */
   readonly baseline?: { readonly warmup: number; readonly action: "review" | "flag" };
+  /**
+   * Policy for tools not listed in `tools`. Without it, unknown tools are
+   * blocked. AI coding assistants and MCP servers add tools often, so their
+   * policies usually set a conservative default here.
+   */
+  readonly defaultTool?: ToolPolicy;
 }
 
 export interface ApprovalRequest {
@@ -503,7 +510,7 @@ export class WitnessGuard {
     const state = this.session(sessionId);
     const findings: SecurityFinding[] = [];
     const agent = this.options.agents[agentId];
-    const policy = this.options.tools[tool];
+    const policy = this.options.tools[tool] ?? this.options.defaultTool;
     const argText = canonical(args ?? null);
     const capabilities = new Set<Capability>(policy?.capabilities ?? []);
 
@@ -525,7 +532,7 @@ export class WitnessGuard {
     if (!agent) {
       findings.push({ rule: "policy.unknown_agent", severity: "high", description: `No policy registered for agent ${agentId}`, owasp: "LLM06" });
       escalate("block");
-    } else if (!agent.allowedTools.includes(tool)) {
+    } else if (!toolAllowed(agent, tool)) {
       findings.push({ rule: "policy.tool_not_allowed", severity: "high", description: `Tool ${tool} is outside this agent's permitted tools`, owasp: "LLM06" });
       escalate("block");
     }
@@ -556,11 +563,18 @@ export class WitnessGuard {
     }
 
     // Self-modification and defence evasion: changes to what governs or records the agent.
+    // A command can change files through any interpreter, so a command is
+    // treated as changing what it names unless it is plainly read-only. For
+    // Witness's own records and API, any command that names them at all is
+    // refused: there is no routine reason for an agent to script against them.
+    const executes = capabilities.has("execute") && !!commandValue;
     const mutating = capabilities.has("write") || capabilities.has("delete") || capabilities.has("permission_change")
-      || (capabilities.has("execute") && !!commandValue && MUTATING_COMMAND.test(commandValue));
-    if (mutating) {
-      const targets = [pathValue, commandValue].filter((t): t is string => !!t).join("\n").toLowerCase();
-      const hit = (this.options.protectedResources ?? DEFAULT_PROTECTED_RESOURCES).find((r) => targets.includes(r.pattern.toLowerCase()));
+      || (executes && (MUTATING_COMMAND.test(commandValue!) || INTERPRETER_COMMAND.test(commandValue!)));
+    // Windows paths use backslashes; protected patterns are written with forward slashes.
+    const targets = [pathValue, commandValue].filter((t): t is string => !!t).join("\n").toLowerCase().replace(/\\/g, "/");
+    const protectedHit = (this.options.protectedResources ?? DEFAULT_PROTECTED_RESOURCES).find((r) => targets.includes(r.pattern.toLowerCase()));
+    if (mutating || (executes && protectedHit?.kind === "witness")) {
+      const hit = protectedHit;
       if (hit?.kind === "witness") {
         findings.push({
           rule: "containment.defense_evasion",
@@ -601,7 +615,7 @@ export class WitnessGuard {
 
     // Behaviour baseline: a tool this agent has never used before, once its normal pattern is known.
     const baseline = this.options.baseline ?? { warmup: 20, action: "review" as const };
-    if (agent && usage && usage.allowed >= baseline.warmup && !usage.tools.has(tool) && agent.allowedTools.includes(tool)) {
+    if (agent && usage && usage.allowed >= baseline.warmup && !usage.tools.has(tool) && toolAllowed(agent, tool)) {
       findings.push({
         rule: "anomaly.new_tool",
         severity: "medium",
@@ -712,7 +726,14 @@ export class WitnessGuard {
       const answer = this.options.approver
         ? await this.options.approver({ agentId, sessionId, tool, args, verdict })
         : { approved: false, approverId: "none" };
-      if (answer.approved) {
+      if (answer.approved && this.frozen.has(agentId)) {
+        // Frozen while the request waited: a freeze outranks an earlier approval.
+        verdict = {
+          ...verdict,
+          decision: "block",
+          findings: [...verdict.findings, { rule: "enforcement.agent_frozen", severity: "critical", description: `Agent was frozen while awaiting approval: ${this.frozen.get(agentId)}` }],
+        };
+      } else if (answer.approved) {
         approval = { approverId: answer.approverId, approvedAt: new Date().toISOString() };
       } else {
         verdict = {
@@ -932,6 +953,11 @@ export class WitnessGuard {
     this.options.onEvent?.(entry);
     return entry;
   }
+}
+
+/** "*" allows every tool; "prefix*" allows a family, e.g. "mcp__github__*". */
+function toolAllowed(agent: AgentPolicy, tool: string): boolean {
+  return agent.allowedTools.some((t) => t === tool || t === "*" || (t.endsWith("*") && tool.startsWith(t.slice(0, -1))));
 }
 
 function stringArg(args: unknown, key: string): string | undefined {

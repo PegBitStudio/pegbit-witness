@@ -133,11 +133,20 @@ function tags(f: SecurityFinding): string {
 // DESTINATIONS
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Slack treats <...> as links and mentions (<!channel>, <https://…|text>).
+ * Alert text carries agent-controlled values, so those control characters
+ * are escaped as Slack requires.
+ */
+const slackSafe = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 /** Slack incoming webhook. */
 export function slackDestination(webhookUrl: string): AlertDestination {
   return {
     name: "slack",
-    send: (a) => postJson(webhookUrl, {
+    send: (raw) => {
+      const a: WitnessAlert = { ...raw, title: slackSafe(raw.title), detail: slackSafe(raw.detail), agentId: slackSafe(raw.agentId), tenantId: slackSafe(raw.tenantId) };
+      return postJson(webhookUrl, {
       text: `${a.severity === "critical" ? "🚨" : "⚠️"} ${a.title}`,
       blocks: [
         { type: "header", text: { type: "plain_text", text: `${a.severity === "critical" ? "🚨" : "⚠️"} ${a.title}`.slice(0, 150) } },
@@ -156,7 +165,8 @@ export function slackDestination(webhookUrl: string): AlertDestination {
           elements: [{ type: "mrkdwn", text: [a.findings.map(tags).filter(Boolean)[0], `hash ${a.evidence.hash.slice(0, 16)}…`, a.dashboardUrl && `<${a.dashboardUrl}|Open dashboard>`].filter(Boolean).join(" · ") }],
         },
       ],
-    }),
+      });
+    },
   };
 }
 
@@ -212,7 +222,8 @@ export function webhookDestination(url: string, headers: Record<string, string> 
   return { name: "webhook", send: (a) => postJson(url, a, headers) };
 }
 
-const cefHeader = (v: string) => v.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
+// Line breaks would let agent-controlled text forge extra syslog lines.
+const cefHeader = (v: string) => v.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
 const cefExt = (v: string) => v.replace(/\\/g, "\\\\").replace(/=/g, "\\=").replace(/\r?\n/g, " ");
 
 /** Formats an alert as ArcSight Common Event Format (CEF). */

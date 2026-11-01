@@ -109,6 +109,9 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ```
 Dashboard and API on http://localhost:3001; point agents' model base URL at http://localhost:8080. Set `WITNESS_API_KEY` and alert variables (`WITNESS_SLACK_WEBHOOK`, `WITNESS_TEAMS_WEBHOOK`, `WITNESS_SPLUNK_HEC_URL`/`_TOKEN`, `WITNESS_SYSLOG`) in the environment. Without Docker: `npm run build && npm run serve:witness -- --policy ./policy.json --proxy-port 8080`.
 
+### AI coding assistants (Claude Code, Gemini CLI, Kiro CLI)
+One hook script lets Witness approve or block every command, edit and web fetch these assistants make, using their own hook features. Setup, policy template and per-tool settings: [docs/CODING_AGENTS.md](docs/CODING_AGENTS.md).
+
 ### Python agents
 ```python
 from pegbit_witness import WitnessGuardClient, WitnessBlocked

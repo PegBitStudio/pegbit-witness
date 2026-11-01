@@ -56,7 +56,9 @@ if (process.argv.includes("--restore")) {
     : `${C.dim}The edited line still parses and looks normal.${C.reset}`);
 }
 
-const res = await fetch("http://127.0.0.1:3001/api/verify").catch(() => null);
+const res = await fetch("http://127.0.0.1:3001/api/verify", {
+  headers: process.env.WITNESS_API_KEY ? { Authorization: `Bearer ${process.env.WITNESS_API_KEY}` } : {},
+}).catch(() => null);
 if (!res) {
   console.log(`${C.dim}(Witness server not running; verify with the offline verifier instead.)${C.reset}`);
 } else {

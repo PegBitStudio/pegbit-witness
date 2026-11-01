@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
 from pegbit_witness import WitnessBlocked, WitnessGuardClient  # noqa: E402
 
 WORKSPACE = Path(__file__).resolve().parent / "workspace"
-guard = WitnessGuardClient(os.environ.get("WITNESS_URL", "http://127.0.0.1:3001"), agent_id="python-assistant")
+guard = WitnessGuardClient(os.environ.get("WITNESS_URL", "http://127.0.0.1:3001"), agent_id="python-assistant", api_key=os.environ.get("WITNESS_API_KEY"))
 
 
 @guard.tool("fetch_vendor_document")

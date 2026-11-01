@@ -85,7 +85,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
 
 function insideWorkspace(p: string): string {
   const full = path.resolve(WORKSPACE, p);
-  if (!full.startsWith(WORKSPACE)) throw new Error("Path is outside the working directory");
+  if (full !== WORKSPACE && !full.startsWith(WORKSPACE + path.sep)) throw new Error("Path is outside the working directory");
   return full;
 }
 
@@ -134,7 +134,12 @@ async function main() {
     baseURL: GATEWAY,
     // In scripted mode the gateway's upstream ignores the key.
     apiKey: process.env.ANTHROPIC_API_KEY ?? "scripted-mode-no-key",
-    defaultHeaders: { "x-subject-id": agent.id, "x-witness-session": sessionId },
+    defaultHeaders: {
+      "x-subject-id": agent.id,
+      "x-witness-session": sessionId,
+      // Required by a Witness gateway started with an API key.
+      ...(process.env.WITNESS_API_KEY ? { "x-witness-key": process.env.WITNESS_API_KEY } : {}),
+    },
   });
 
   console.log(`\n${C.bold}${C.cyan}Meridian Bank · ${agent.title}${C.reset}  ${C.dim}(${sessionId}, via Witness at ${GATEWAY})${C.reset}`);

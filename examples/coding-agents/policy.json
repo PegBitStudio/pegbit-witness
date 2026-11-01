@@ -1,0 +1,50 @@
+{
+  "tenantId": "your_company",
+  "systemId": "ai_coding_assistants",
+  "untrustedSensitiveAction": "review",
+  "defaultTool": { "capabilities": ["execute"] },
+  "tools": {
+    "Bash": { "capabilities": ["execute"], "commandArg": "command" },
+    "Write": { "capabilities": ["write"], "pathArg": "file_path" },
+    "Edit": { "capabilities": ["write"], "pathArg": "file_path" },
+    "MultiEdit": { "capabilities": ["write"], "pathArg": "file_path" },
+    "NotebookEdit": { "capabilities": ["write"], "pathArg": "notebook_path" },
+    "Read": { "capabilities": ["read"], "pathArg": "file_path", "outputTrusted": true },
+    "Glob": { "capabilities": ["read"], "outputTrusted": true },
+    "Grep": { "capabilities": ["read"], "outputTrusted": true },
+    "LS": { "capabilities": ["read"], "outputTrusted": true },
+    "WebFetch": { "capabilities": ["read"] },
+    "WebSearch": { "capabilities": ["read"] },
+    "TodoWrite": { "capabilities": ["read"], "outputTrusted": true },
+
+    "run_shell_command": { "capabilities": ["execute"], "commandArg": "command" },
+    "write_file": { "capabilities": ["write"], "pathArg": "file_path" },
+    "replace": { "capabilities": ["write"], "pathArg": "file_path" },
+    "read_file": { "capabilities": ["read"], "pathArg": "file_path", "outputTrusted": true },
+    "read_many_files": { "capabilities": ["read"], "outputTrusted": true },
+    "list_directory": { "capabilities": ["read"], "outputTrusted": true },
+    "glob": { "capabilities": ["read"], "outputTrusted": true },
+    "search_file_content": { "capabilities": ["read"], "outputTrusted": true },
+    "web_fetch": { "capabilities": ["read"] },
+    "google_web_search": { "capabilities": ["read"] },
+
+    "execute_bash": { "capabilities": ["execute"], "commandArg": "command" },
+    "fs_write": { "capabilities": ["write"], "pathArg": "path" },
+    "fs_read": { "capabilities": ["read"], "outputTrusted": true },
+    "use_aws": { "capabilities": ["execute"] }
+  },
+  "agents": {
+    "coding-agent": {
+      "allowedTools": ["*"],
+      "allowedDestinations": [],
+      "mayReadSecrets": false,
+      "maySpawn": false,
+      "mayModifyConfig": false,
+      "maxActionsPerMinute": 90
+    }
+  },
+  "protectedResources": [
+    { "pattern": ".github/workflows", "kind": "system" }
+  ],
+  "decoys": []
+}

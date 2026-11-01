@@ -40,6 +40,8 @@ export interface WitnessPolicyFile {
   readonly protectedResources?: ProtectedResource[];
   readonly escalation?: { maxViolations: number; windowSec: number };
   readonly baseline?: { warmup: number; action: "review" | "flag" };
+  /** Policy for tools not listed in `tools` (otherwise they are blocked). */
+  readonly defaultTool?: ToolPolicy;
 }
 
 export interface WitnessServerOptions {
@@ -80,6 +82,8 @@ export interface WitnessServerOptions {
    * wildcard would let any website a user visits drive the API.
    */
   readonly corsOrigins?: readonly string[];
+  /** Mark the session cookie Secure (set when the console is served over HTTPS). */
+  readonly secureCookies?: boolean;
   readonly log?: (line: string) => void;
 }
 
@@ -105,6 +109,15 @@ export interface PendingApproval {
   readonly expiresAt: string;
 }
 
+/** Built-in protected resources, this server's own data folder, and the policy's additions. */
+function protectedFor(o: WitnessServerOptions): ProtectedResource[] {
+  return [
+    ...DEFAULT_PROTECTED_RESOURCES,
+    { pattern: path.resolve(o.dataDir).replace(/\\/g, "/"), kind: "witness" },
+    ...(o.policy.protectedResources ?? []),
+  ];
+}
+
 export class WitnessServer {
   readonly evidencePath: string;
   readonly anchorsPath: string;
@@ -120,6 +133,8 @@ export class WitnessServer {
   private readonly emitted = new Set<string>();
   /** Dashboard sign-in sessions: token → expiry (ms). */
   private readonly sessions = new Map<string, number>();
+  /** Failed sign-in times per client address, for throttling. */
+  private readonly failedSignIns = new Map<string, number[]>();
   private readonly approvals = new Map<string, { approval: PendingApproval; settle: (answer: { approved: boolean; approverId: string }) => void }>();
   private readonly log: (line: string) => void;
 
@@ -143,7 +158,8 @@ export class WitnessServer {
       agents: options.policy.agents,
       decoys: options.policy.decoys,
       untrustedSensitiveAction: options.policy.untrustedSensitiveAction,
-      protectedResources: [...DEFAULT_PROTECTED_RESOURCES, ...(options.policy.protectedResources ?? [])],
+      defaultTool: options.policy.defaultTool,
+      protectedResources: protectedFor(options),
       escalation: options.policy.escalation,
       baseline: options.policy.baseline,
       approver: (request) => this.requestApproval(request),
@@ -172,6 +188,8 @@ export class WitnessServer {
         upstreamBaseUrl: this.options.proxy.upstream,
         guard: this.guard,
         failMode: "closed",
+        // With a key set, agents must present it, so nobody can act or get frozen under another agent's name.
+        ...(this.options.apiKey ? { gatewayKey: this.options.apiKey } : {}),
         defaultTenantId: this.options.policy.tenantId,
         defaultSystemId: this.options.policy.systemId,
         onSealed: (e) => this.onSealed(e),
@@ -403,20 +421,32 @@ export class WitnessServer {
       this.json(res, 405, { error: "Use POST to sign in or DELETE to sign out" });
       return;
     }
+    // Slow down key guessing: 5 failures per address per 10 minutes.
+    const ip = req.socket.remoteAddress ?? "unknown";
+    const recent = (this.failedSignIns.get(ip) ?? []).filter((t) => t > Date.now() - 600_000);
+    if (recent.length >= 5) {
+      res.setHeader("Retry-After", "600");
+      this.json(res, 429, { error: "Too many failed sign-ins. Try again in 10 minutes." });
+      return;
+    }
     const b = await this.body(req);
     if (!this.options.apiKey) {
       this.json(res, 200, { ok: true, required: false });
       return;
     }
     if (!this.keyMatches(typeof b.apiKey === "string" ? b.apiKey : undefined)) {
-      this.log(`[Auth] Failed dashboard sign-in from ${req.socket.remoteAddress}`);
+      this.failedSignIns.set(ip, [...recent, Date.now()]);
+      this.log(`[Auth] Failed dashboard sign-in from ${ip}`);
       this.json(res, 401, { error: "That access key is not valid" });
       return;
     }
+    this.failedSignIns.delete(ip);
     const token = nodeCrypto.randomBytes(32).toString("base64url");
     const maxAge = 12 * 60 * 60;
     this.sessions.set(token, Date.now() + maxAge * 1000);
-    res.setHeader("Set-Cookie", `witness_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`);
+    // Behind a TLS proxy the cookie must also be marked Secure.
+    const secure = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+    res.setHeader("Set-Cookie", `witness_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
     this.json(res, 200, { ok: true });
   }
 
@@ -490,7 +520,8 @@ export class WitnessServer {
         tenantId, systemId, tools, agents,
         untrustedSensitiveAction: untrustedSensitiveAction ?? "review",
         decoyCount: decoys?.length ?? 0,
-        protectedResources: [...DEFAULT_PROTECTED_RESOURCES, ...(this.options.policy.protectedResources ?? [])],
+        defaultTool: this.options.policy.defaultTool ?? null,
+        protectedResources: protectedFor(this.options),
         escalation: this.options.policy.escalation ?? { maxViolations: 3, windowSec: 600 },
         baseline: this.options.policy.baseline ?? { warmup: 20, action: "review" },
         approvalTimeoutSec: this.options.approvalTimeoutSec ?? 120,
@@ -623,7 +654,8 @@ export class WitnessServer {
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
     if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
     const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jsonl": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png" };
-    res.writeHead(200, { "Content-Type": types[path.extname(file)] ?? "application/octet-stream" });
+    // no-cache: browsers revalidate, so an updated console is never served stale.
+    res.writeHead(200, { "Content-Type": types[path.extname(file)] ?? "application/octet-stream", "Cache-Control": "no-cache" });
     res.end(await fsp.readFile(file));
     return true;
   }

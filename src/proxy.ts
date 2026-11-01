@@ -40,6 +40,11 @@ export interface WitnessProxyOptions {
    * receives 403 with the verdict. Implies buffering (no streaming pass-through).
    */
   readonly guard?: WitnessGuard;
+  /**
+   * When set (inspected mode), callers must send it as `x-witness-key`, so a
+   * client cannot act under, or get frozen as, another agent's identity.
+   */
+  readonly gatewayKey?: string;
 }
 
 /** A tool call proposed by a model, extracted from an OpenAI or Anthropic response. */
@@ -343,6 +348,17 @@ export class WitnessProxy {
     const subjectId = (req.headers["x-subject-id"] as string) ?? "proxy_client";
     const guard = this.options.guard;
 
+    if (this.options.gatewayKey) {
+      const presented = Buffer.from(String(req.headers["x-witness-key"] ?? ""));
+      const expected = Buffer.from(this.options.gatewayKey);
+      if (presented.length !== expected.length || !nodeCrypto.timingSafeEqual(presented, expected)) {
+        req.resume();
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { type: "witness_unauthorized", message: "Missing or wrong x-witness-key header for the Witness gateway" } }));
+        return;
+      }
+    }
+
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of req) {
@@ -396,13 +412,22 @@ export class WitnessProxy {
 
     const targetUrl = new URL(req.url ?? "/", this.upstreamUrl);
     const headers: Record<string, string | string[] | undefined> = { ...req.headers, host: targetUrl.host, "content-length": String(body.length) };
-    for (const h of ["x-trace-id", "x-tenant-id", "x-system-id", "x-subject-id", "x-witness-session", "accept-encoding"]) delete headers[h];
+    for (const h of ["x-trace-id", "x-tenant-id", "x-system-id", "x-subject-id", "x-witness-session", "x-witness-key", "accept-encoding"]) delete headers[h];
 
     const upstream = await new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
       const requester = targetUrl.protocol === "https:" ? https.request : http.request;
       const up = requester(targetUrl, { method: req.method, headers }, (r) => {
         const parts: Buffer[] = [];
-        r.on("data", (c: Buffer) => parts.push(c));
+        let received = 0;
+        r.on("data", (c: Buffer) => {
+          // Buffered for inspection, so bounded like requests are.
+          received += c.length;
+          if (received > this.maxBodyBytes) {
+            r.destroy(new Error(`model response larger than ${this.maxBodyBytes} bytes`));
+            return;
+          }
+          parts.push(c);
+        });
         r.on("end", () => resolve({ status: r.statusCode ?? 502, headers: r.headers, body: Buffer.concat(parts) }));
         r.on("error", reject);
       });
