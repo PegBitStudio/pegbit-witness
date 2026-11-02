@@ -25,6 +25,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
       - name: Run Cryptographic & Integration Test Suites
         env:
           PYTHONPATH: python
