@@ -38,10 +38,13 @@ function stageOutput(targetDir) {
   fs.copyFileSync(path.join(rootDir, "proposal", "index.html"), path.join(targetDir, "proposal.html"));
   copyDir(path.join(rootDir, "proposal"), path.join(targetDir, "proposal"));
 
-  // 5. Witness Console (the new dashboard)
+  // 5. Not-found page
+  fs.copyFileSync(path.join(rootDir, "404.html"), path.join(targetDir, "404.html"));
+
+  // 6. Witness Console (the new dashboard)
   copyDir(path.join(rootDir, "console"), path.join(targetDir, "console"));
 
-  // 6. Demo
+  // 7. Demo
   if (fs.existsSync(path.join(rootDir, "data", "demo"))) {
     copyDir(path.join(rootDir, "data", "demo"), path.join(targetDir, "demo"));
   }
@@ -56,6 +59,18 @@ stageOutput(vercelStaticDir);
 const vercelConfig = {
   version: 3,
   routes: [
+    // Protective headers on every response: no framing (clickjacking), no MIME sniffing, no referrer leaks.
+    {
+      src: "/(.*)",
+      headers: {
+        "X-Frame-Options": "DENY",
+        "Content-Security-Policy": "frame-ancestors 'none'",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      },
+      continue: true,
+    },
     { src: "/", status: 308, headers: { Location: "/console/" } },
     { src: "/console", status: 308, headers: { Location: "/console/" } },
     { src: "/dashboard", status: 308, headers: { Location: "/console/" } },
@@ -64,7 +79,8 @@ const vercelConfig = {
     { src: "/brief", dest: "/brief.html" },
     { src: "/proposal", dest: "/proposal.html" },
     { handle: "filesystem" },
-    { src: "/(.*)", dest: "/index.html" }
+    // Anything else is a mistyped address: say so instead of showing the classic dashboard.
+    { src: "/(.*)", status: 404, dest: "/404.html" }
   ]
 };
 fs.writeFileSync(path.join(vercelOutputDir, "config.json"), JSON.stringify(vercelConfig, null, 2), "utf-8");
