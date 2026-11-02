@@ -10,7 +10,8 @@
  */
 
 import path from "node:path";
-import { anchorBatch, LocalMockTSA } from "./anchor.ts";
+import { anchorBatch, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt } from "./anchor.ts";
+import { canonical, sha256 } from "./audit.ts";
 import { FileAppendSink } from "./storage.ts";
 import { WitnessProxy } from "./proxy.ts";
 import { verifyEvidenceChain, verifyStreamingEvidenceFile } from "./verifier.ts";
@@ -43,6 +44,27 @@ async function loadEntriesFromFile(filePath: string): Promise<SealedEntry[]> {
   }
 
   return entries;
+}
+
+/** Checks each timestamp receipt against the entries it covers, and that no receipt was removed or edited. */
+async function verifyAnchorsFile(evidencePath: string, anchorsPath: string) {
+  const entries = await loadEntriesFromFile(evidencePath);
+  const bySeq = new Map(entries.map((e) => [e.seal.seq, e]));
+  const anchors = fs.readFileSync(anchorsPath, "utf-8").split("\n").filter((l) => l.trim())
+    .map((l) => JSON.parse(l) as { receipt: AnchorReceipt; prevRecordHash: string; recordHash: string; publicTsa: boolean });
+  const results: { batchId: string; ok: boolean; reason?: string }[] = [];
+  let prev = "genesis";
+  for (const a of anchors) {
+    const linkOk = a.prevRecordHash === prev && a.recordHash === (await sha256(canonical({ receipt: a.receipt, prevRecordHash: a.prevRecordHash, publicTsa: a.publicTsa })));
+    const covered: SealedEntry[] = [];
+    for (let s = a.receipt.firstSeq; s <= a.receipt.lastSeq; s++) { const e = bySeq.get(s); if (e) covered.push(e); }
+    const check = linkOk ? await verifyAnchorReceipt(a.receipt, covered) : { ok: false, reason: "Receipt chain broken: a receipt was removed or edited" };
+    results.push({ batchId: a.receipt.batchId, ...check });
+    prev = a.recordHash;
+  }
+  const lastAnchored = anchors.length ? anchors[anchors.length - 1]!.receipt.lastSeq : -1;
+  const lastSeq = entries.length ? entries[entries.length - 1]!.seal.seq : -1;
+  return { results, unanchored: Math.max(0, lastSeq - lastAnchored) };
 }
 
 /**
@@ -116,6 +138,7 @@ COMMANDS:
     --upstream <url>    Model API behind the gateway (default: https://api.anthropic.com)
     --anchor-interval <s>  Seconds between public timestamp anchors (default: 60, 0 = off)
     --offline-tsa       Use the local mock timestamp authority (no internet)
+    --no-auth           Allow listening beyond 127.0.0.1 with no access key (not recommended)
     Environment: WITNESS_API_KEY (require a key for write calls), WITNESS_SLACK_WEBHOOK,
     WITNESS_TEAMS_WEBHOOK, WITNESS_SPLUNK_HEC_URL + WITNESS_SPLUNK_HEC_TOKEN, WITNESS_SYSLOG
     (host:port[:tcp]), WITNESS_ALERT_WEBHOOK, WITNESS_ALERT_FILE,
@@ -164,12 +187,30 @@ EXAMPLES:
     console.log(`\n[PegBit Witness] Auditing cryptographic evidence chain: ${filePath}...`);
     try {
       const report = await verifyStreamingEvidenceFile(filePath);
+      // The chain alone cannot show a cut-off tail or a fully re-sealed copy; the timestamp receipts can.
+      const anchorsIdx = args.indexOf("--anchors");
+      const anchorsPath = anchorsIdx > 0 ? args[anchorsIdx + 1] : path.join(path.dirname(filePath), "anchors.jsonl");
 
       if (report.ok) {
-        console.log(`\n\x1b[32m✔ VERIFICATION SUCCESSFUL\x1b[0m`);
+        console.log(`\n\x1b[32m✔ CHAIN INTACT\x1b[0m`);
         console.log(`Total Blocks Checked: ${report.totalEntries}`);
         console.log(`Sequence Span:        ${report.firstSeq} to ${report.lastSeq}`);
-        console.log(`Integrity Status:     100% Continuous, Unaltered & Unbroken\n`);
+        if (anchorsPath && fs.existsSync(anchorsPath)) {
+          const anchors = await verifyAnchorsFile(filePath, anchorsPath);
+          const failed = anchors.results.filter((r) => !r.ok);
+          console.log(`Timestamp receipts:   ${anchors.results.length} checked from ${anchorsPath}`);
+          console.log(`Not yet timestamped:  ${anchors.unanchored} entr${anchors.unanchored === 1 ? "y" : "ies"} at the end`);
+          if (failed.length) {
+            console.error(`\n\x1b[31m✖ VERIFICATION FAILED\x1b[0m: ${failed.length} timestamp receipt(s) do not match this file`);
+            for (const f of failed.slice(0, 10)) console.error(`  ${f.batchId}: ${f.reason}`);
+            console.error("");
+            process.exit(1);
+          }
+          console.log(`Integrity Status:     Unaltered since sealing, and matches every timestamp receipt\n`);
+        } else {
+          console.log(`Integrity Status:     No entry edited, removed or reordered`);
+          console.log(`\x1b[33m! No timestamp receipts checked\x1b[0m (pass --anchors <anchors.jsonl>). Without them a cut-off ending or a fully re-sealed copy cannot be ruled out.\n`);
+        }
       } else {
         console.error(`\n\x1b[31m✖ VERIFICATION FAILED\x1b[0m`);
         console.error(`Broken at Block:      ${report.brokenAt}`);
@@ -350,6 +391,7 @@ EXAMPLES:
       host: opt("host") ?? "127.0.0.1",
       anchorIntervalSec: Number(opt("anchor-interval") ?? 60),
       offlineTsa: args.includes("--offline-tsa"),
+      allowNoAuth: args.includes("--no-auth"),
       secureCookies: args.includes("--secure-cookies") || process.env.WITNESS_SECURE_COOKIES === "1",
       trustProxy: args.includes("--trust-proxy") || process.env.WITNESS_TRUST_PROXY === "1",
       ...(process.env.WITNESS_API_KEY ? { apiKey: process.env.WITNESS_API_KEY } : {}),

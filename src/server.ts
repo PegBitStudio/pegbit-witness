@@ -43,6 +43,8 @@ export interface WitnessServerOptions {
   readonly port?: number;
   /** Interface to listen on. Default 127.0.0.1; use 0.0.0.0 in a container. */
   readonly host?: string;
+  /** Allow listening beyond this machine with no access key at all. Off by default: an open server can be steered by anyone who reaches it. */
+  readonly allowNoAuth?: boolean;
   /** Folder holding the built console (dist/). When set, the server serves it. */
   readonly dashboardDir?: string;
   /** Seconds between anchoring runs. 0 disables. Default 60. */
@@ -100,6 +102,7 @@ export class WitnessServer {
   private readonly sessions = new Map<string, { expires: number; scope: Scope }>();
   /** Failed sign-in times per client address, for throttling. */
   private readonly failedSignIns = new Map<string, number[]>();
+  private readonly failedKeys = new Map<string, number[]>();
   private readonly log: (line: string) => void;
 
   constructor(options: WitnessServerOptions) {
@@ -142,12 +145,23 @@ export class WitnessServer {
   resolveApproval(id: string, approved: boolean, approverId: string): boolean { return this.primary.resolveApproval(id, approved, approverId); }
 
   async start(): Promise<{ port: number; proxyPort?: number; proxyPorts: Record<string, number> }> {
+    const host = this.options.host ?? "127.0.0.1";
+    const local = host === "localhost" || host === "::1" || host.startsWith("127.");
+    if (!local && !this.authRequired && !this.options.allowNoAuth) {
+      throw new Error(`Refusing to listen on ${host} with no access key: anyone who reaches it could approve actions, unfreeze agents and change policy. Set WITNESS_API_KEY (or role keys), or pass --no-auth to accept the risk.`);
+    }
+    const short = [this.options.apiKey, ...[...this.workspaces.values()].map((w) => w.apiKey)].some((k) => k && k.length < 16);
+    if (!local && short) throw new Error("Access keys must be at least 16 characters when Witness listens beyond this machine.");
     for (const w of this.workspaces.values()) await w.start();
     this.server = http.createServer((req, res) => {
       this.handle(req, res).catch((err) => {
         if (res.headersSent) { res.end(); return; }
         const status = err instanceof HttpError ? err.status : typeof (err as { status?: number }).status === "number" ? (err as { status: number }).status : 500;
-        this.json(res, status, { error: err instanceof Error ? err.message : String(err) });
+        // Unexpected failures are logged here, not described to the caller.
+        if (status >= 500) this.log(`[Error] ${req.method} ${req.url?.split("?")[0]}: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
+        // An unread oversized body would poison a reused connection.
+        if (status === 413) res.setHeader("Connection", "close");
+        this.json(res, status, { error: status >= 500 ? "Internal error; see the Witness server log" : err instanceof Error ? err.message : String(err) });
       });
     });
     const port = await new Promise<number>((resolve, reject) => {
@@ -338,8 +352,21 @@ export class WitnessServer {
       return;
     }
 
+    // Slow down guessing of API keys too: 30 wrong keys per address per 10 minutes.
+    const ip = this.clientAddress(req);
+    const wrongKeys = (this.failedKeys.get(ip) ?? []).filter((t) => t > Date.now() - 600_000);
+    if (wrongKeys.length >= 30) {
+      res.setHeader("Retry-After", "600");
+      this.json(res, 429, { error: "Too many wrong access keys. Try again in 10 minutes." });
+      return;
+    }
     const scope = this.scopeOf(req);
     if (!scope) {
+      if (req.headers.authorization) {
+        if (this.failedKeys.size > 10_000) this.failedKeys.clear();
+        this.failedKeys.set(ip, [...wrongKeys, Date.now()]);
+        this.log(`[Auth] Wrong API key from ${ip} on ${req.method} ${p}`);
+      }
       this.json(res, 401, { error: "Sign in required: send an API key as a Bearer token or sign in at /api/session" });
       return;
     }
@@ -424,6 +451,7 @@ export class WitnessServer {
     }
     if (req.method === "PUT" && p === "/api/policy") {
       const b = await this.body(req);
+      if (!b.policy || typeof b.policy !== "object" || Array.isArray(b.policy)) throw new HttpError(400, "Send the new policy as { policy, reason }");
       const result = await w.updatePolicy(b.policy, this.actor(grant, b.actor, ""), String(b.reason ?? ""));
       this.json(res, 200, { ok: true, ...result, policy: w.publicPolicy() });
       return;
@@ -509,6 +537,12 @@ export class WitnessServer {
 
   private async handleGateway(p: string, req: http.IncomingMessage, res: http.ServerResponse, w: Workspace, b: any, grant: Grant): Promise<void> {
     if (req.method !== "POST") throw new HttpError(405, "Use POST");
+    // Every guard record names who acted and in which session; refuse rather than seal a nameless entry.
+    if (p.startsWith("/v1/guard/")) {
+      const need = p === "/v1/guard/ingest" ? ["agentId", "sessionId"] : ["agentId", "sessionId", "tool"];
+      const missing = need.filter((k) => typeof b[k] !== "string" || !b[k].trim());
+      if (missing.length) throw new HttpError(400, `Missing or empty: ${missing.join(", ")}`);
+    }
     if (p === "/v1/guard/ingest") {
       const { scan, record } = await w.guard.ingest(String(b.text ?? ""), {
         agentId: b.agentId, sessionId: b.sessionId, source: (b.source ?? "document") as ContentSource, origin: b.origin ?? "unknown", trusted: b.trusted,

@@ -13,7 +13,8 @@ services:
       - "127.0.0.1:3001:3001"
       - "127.0.0.1:8080:8080"
     environment:
-      - WITNESS_API_KEY=${WITNESS_API_KEY:-}
+      # Required: the server refuses to start open to the network without a key.
+      - WITNESS_API_KEY=${WITNESS_API_KEY:?set WITNESS_API_KEY (16+ random characters) in deploy/.env}
       - WITNESS_SLACK_WEBHOOK=${WITNESS_SLACK_WEBHOOK:-}
       - WITNESS_TEAMS_WEBHOOK=${WITNESS_TEAMS_WEBHOOK:-}
       - WITNESS_SPLUNK_HEC_URL=${WITNESS_SPLUNK_HEC_URL:-}

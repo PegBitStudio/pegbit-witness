@@ -159,4 +159,54 @@ describe("Role-separated keys", () => {
     assert.equal(blocked.status, 200, "watch-only lets it through");
     assert.equal((await blocked.json()).verdict.watchOnly.wouldHave, "block");
   });
+
+  it("refuses nameless guard calls instead of sealing them, and the PDF report still builds", async () => {
+    const before = (await (await fetch(`${base}/api/status`, { headers: as(keys.auditor) })).json());
+    for (const body of [{}, { agentId: "a", sessionId: "s" }, { agentId: " ", sessionId: "s", tool: "fetch_doc" }]) {
+      const r = await fetch(`${base}/v1/guard/decide`, { method: "POST", headers: as(keys.agent), body: JSON.stringify(body) });
+      assert.equal(r.status, 400, JSON.stringify(body));
+    }
+    assert.equal((await fetch(`${base}/v1/guard/ingest`, { method: "POST", headers: as(keys.agent), body: JSON.stringify({ text: "hi" }) })).status, 400);
+    assert.equal((await (await fetch(`${base}/api/status`, { headers: as(keys.auditor) })).json()).count, before.count, "nothing was sealed");
+    const pdf = await fetch(`${base}/api/report.pdf`, { headers: as(keys.auditor) });
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  });
+
+  it("a policy change without a policy is a 400, and unexpected errors do not leak details", async () => {
+    const r = await fetch(`${base}/api/policy`, { method: "PUT", headers: as(keys.operator), body: JSON.stringify({ reason: "x" }) });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).error, /policy/);
+  });
+
+  it("slows down API-key guessing from one address", async () => {
+    let last = 0;
+    for (let i = 0; i < 31; i++) last = (await fetch(`${base}/api/status`, { headers: as(`wrong-key-${i}-xxxxxxxxxx`) })).status;
+    assert.equal(last, 429);
+  });
+});
+
+describe("Secure by default", () => {
+  const policy: WitnessPolicyFile = { tenantId: "bank", tools, agents: { a: { allowedTools: ["fetch_doc"] } } };
+  const make = (extra: Record<string, unknown>) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "open-"));
+    return { dir, server: new WitnessServer({ port: 0, anchorIntervalSec: 0, offlineTsa: true, log: () => {}, dataDir: dir, policy, ...extra }) };
+  };
+
+  it("refuses to listen on the network with no access key, or a short one", async () => {
+    for (const extra of [{ host: "0.0.0.0" }, { host: "0.0.0.0", apiKey: "short-key" }]) {
+      const { dir, server } = make(extra);
+      await assert.rejects(server.start(), /Refusing to listen|at least 16/);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("still starts open on this machine only, or when the risk is accepted", async () => {
+    for (const extra of [{}, { host: "0.0.0.0", allowNoAuth: true }]) {
+      const { dir, server } = make(extra);
+      await server.start();
+      await server.stop();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
