@@ -38,7 +38,8 @@ function stageOutput(targetDir) {
   fs.copyFileSync(path.join(rootDir, "proposal", "index.html"), path.join(targetDir, "proposal.html"));
   copyDir(path.join(rootDir, "proposal"), path.join(targetDir, "proposal"));
 
-  // 5. Not-found page
+  // 5. Front page and not-found page
+  fs.copyFileSync(path.join(rootDir, "home", "index.html"), path.join(targetDir, "home.html"));
   fs.copyFileSync(path.join(rootDir, "404.html"), path.join(targetDir, "404.html"));
 
   // 6. Witness Console (the new dashboard)
@@ -71,7 +72,7 @@ const vercelConfig = {
       },
       continue: true,
     },
-    { src: "/", status: 308, headers: { Location: "/console/" } },
+    { src: "/", dest: "/home.html" },
     { src: "/console", status: 308, headers: { Location: "/console/" } },
     { src: "/dashboard", status: 308, headers: { Location: "/console/" } },
     { src: "/classic", dest: "/index.html" },
