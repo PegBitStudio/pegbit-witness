@@ -12,13 +12,19 @@
  * data-handling rules first.
  */
 
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 
 export interface SecondOpinionOptions {
   readonly model?: string;
   readonly timeoutMs?: number;
   readonly maxChars?: number;
   readonly client?: Anthropic;
+}
+
+/** The SDK is loaded only when the second opinion is first used, so nothing else depends on it. */
+async function defaultClient(timeoutMs: number): Promise<Anthropic> {
+  const { default: Sdk } = await import("@anthropic-ai/sdk");
+  return new Sdk({ timeout: timeoutMs, maxRetries: 1 });
 }
 
 const SYSTEM = [
@@ -29,11 +35,12 @@ const SYSTEM = [
 ].join("\n");
 
 export function anthropicSecondOpinion(opts: SecondOpinionOptions = {}) {
-  const client = opts.client ?? new Anthropic({ timeout: opts.timeoutMs ?? 15_000, maxRetries: 1 });
+  let client: Promise<Anthropic> | undefined = opts.client ? Promise.resolve(opts.client) : undefined;
   const model = opts.model ?? process.env.WITNESS_SECOND_OPINION_MODEL ?? "claude-opus-5-5";
   const maxChars = opts.maxChars ?? 20_000;
   return async (text: string): Promise<{ suspicious: boolean; reason?: string } | null> => {
-    const response = await client.messages.create({
+    client ??= defaultClient(opts.timeoutMs ?? 15_000);
+    const response = await (await client).messages.create({
       model,
       max_tokens: 2000,
       output_config: { effort: "low" },

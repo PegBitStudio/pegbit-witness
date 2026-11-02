@@ -181,6 +181,11 @@
         return { ...base, kind: "approval", level: "warn", icon: "hand", title: `Approval requested for ${tool ?? "an action"}`, decision: "Needs a person",
           story: `${agent} wanted to run ${tool ?? "an action"} after reading outside content, so Witness paused it for a person to approve or deny.` };
       case "tool_call_authorized": {
+        if (sec?.watchOnly) {
+          const blockWould = sec.watchOnly.wouldHave === "block";
+          return { ...base, kind: "threat", level: "warn", icon: "eye", title: `Would have ${blockWould ? "blocked" : "held"} ${tool ?? "a tool call"}`, decision: "Watch-only",
+            story: `Witness is in watch-only mode, so ${agent} was allowed to run ${tool ?? "this tool"}. With enforcement on, it would have been ${blockWould ? "blocked" : "held for a person to approve"}${top ? `: ${lower(top.description)}` : ""}.` };
+        }
         const approver = e.actionMetadata?.humanApproval?.approverId;
         return { ...base, kind: approver ? "approval" : "activity", level: "ok", icon: approver ? "approval" : "check",
           title: approver ? `Approved ${tool}` : `Allowed ${tool ?? "tool call"}`, decision: approver ? "Approved" : "Allowed",
@@ -566,7 +571,7 @@
   }
 
   async function freeze(agent) {
-    if (!requireLive()) return;
+    if (!requireLive() || !allowed("approver", "freeze agents")) return;
     const reason = await modal({
       title: `Freeze ${agent}?`,
       text: "Every tool call this agent makes will be refused until someone unfreezes it. The freeze and your reason are sealed into the evidence record.",
@@ -582,14 +587,17 @@
   }
 
   async function unfreeze(agent) {
-    if (!requireLive()) return;
-    const who = await modal({
-      title: `Unfreeze ${agent}?`,
-      text: "The agent will be able to act again under its normal policy. Your ID is sealed into the evidence record.",
-      fieldLabel: "Your ID", fieldValue: state.approver, fieldRequired: true, confirmLabel: "Unfreeze",
-    });
+    if (!requireLive() || !allowed("operator", "unfreeze agents")) return;
+    const named = keyName();
+    const who = named
+      ? (await modal({ title: `Unfreeze ${agent}?`, text: `The agent will be able to act again under its normal policy. This is sealed as ${named}.`, confirmLabel: "Unfreeze" })) && named
+      : await modal({
+        title: `Unfreeze ${agent}?`,
+        text: "The agent will be able to act again under its normal policy. Your ID is sealed into the evidence record.",
+        fieldLabel: "Your ID", fieldValue: state.approver, fieldRequired: true, confirmLabel: "Unfreeze",
+      });
     if (!who) return;
-    rememberApprover(who);
+    if (!named) rememberApprover(who);
     try {
       await post(`/api/agents/${encodeURIComponent(agent)}/unfreeze`, { operatorId: who });
       await refreshStatus();
@@ -600,9 +608,22 @@
 
   function rememberApprover(id) { state.approver = id; save("witness.approver", id); }
 
+  // What this key may do. The server enforces it; the console explains it.
+  const ROLE_RANK = { auditor: 1, approver: 2, operator: 3, admin: 4 };
+  const ROLE_NAME = { auditor: "Auditor (read-only)", approver: "Approver", operator: "Operator", admin: "Administrator" };
+  function myWorkspace() { return state.workspaces.find((w) => w.id === state.workspace); }
+  function myRole() { return myWorkspace()?.role ?? "admin"; }
+  function keyName() { return myWorkspace()?.keyName; }
+  function can(need) { return (ROLE_RANK[myRole()] ?? 4) >= ROLE_RANK[need]; }
+  function allowed(need, action) {
+    if (can(need)) return true;
+    toast("Your key cannot do this", `You are signed in as ${ROLE_NAME[myRole()] ?? myRole()}. Ask someone with ${need === "operator" ? "an operator" : "an approver"} key to ${action}.`, "warn");
+    return false;
+  }
+
   async function decide(approval, approved) {
-    if (!requireLive()) return;
-    let who = state.approver;
+    if (!requireLive() || !allowed("approver", "approve or deny actions")) return;
+    let who = keyName() || state.approver;
     if (!who) {
       who = await modal({ title: "Who is deciding?", text: "Every approval is sealed with the name of the person who made it.", fieldLabel: "Your ID or email", fieldRequired: true, confirmLabel: "Continue" });
       if (!who) return;
@@ -621,7 +642,7 @@
   }
 
   async function anchorNow() {
-    if (!requireLive()) return;
+    if (!requireLive() || !allowed("operator", "timestamp entries")) return;
     try {
       const r = await post("/api/anchor");
       if (!r.anchor) toast("Nothing new to anchor", "Every entry is already timestamped.", "ok");
@@ -668,7 +689,7 @@
 
   /** The policy as it is edited: the server's view without derived fields. Decoy values never reach the browser. */
   function editablePolicy(p) {
-    const out = { tenantId: p.tenantId, systemId: p.systemId, tools: p.tools, agents: p.agents, untrustedSensitiveAction: p.untrustedSensitiveAction,
+    const out = { tenantId: p.tenantId, systemId: p.systemId, mode: p.mode ?? "enforce", tools: p.tools, agents: p.agents, untrustedSensitiveAction: p.untrustedSensitiveAction,
       escalation: p.escalation, baseline: p.baseline };
     if (p.defaultTool) out.defaultTool = p.defaultTool;
     if (p.customProtectedResources?.length) out.protectedResources = p.customProtectedResources;
@@ -682,11 +703,11 @@
   }
 
   function editPolicy() {
-    if (!requireLive() || !state.policy) return;
+    if (!requireLive() || !state.policy || !allowed("operator", "change the policy")) return;
     const scrim = h("div", { class: "scrim top" });
     const area = h("textarea", { class: "input mono", id: "policy-json", spellcheck: "false", style: "width:100%;min-height:340px;font-size:12px;line-height:1.5;resize:vertical" });
     area.value = JSON.stringify(editablePolicy(state.policy), null, 2);
-    const actor = h("input", { class: "input", id: "policy-actor", value: state.approver, autocomplete: "off", placeholder: "e.g. jane.doe@bank.com" });
+    const actor = h("input", { class: "input", id: "policy-actor", value: keyName() || state.approver, ...(keyName() ? { readonly: "readonly" } : {}), autocomplete: "off", placeholder: "e.g. jane.doe@bank.com" });
     const reason = h("input", { class: "input", id: "policy-reason", autocomplete: "off", placeholder: "e.g. Allow the analyst to send reports to the audit mailbox" });
     const err = h("div", { class: "error-text", role: "alert", style: "white-space:pre-wrap" });
     const saveBtn = h("button", { class: "btn primary" }, "Save as new version");
@@ -804,11 +825,12 @@
       state.workspaces.length > 1 ? h("div", { class: "tenant" },
         h("label", { class: "tenant-label", for: "workspace-switch" }, "Workspace"),
         h("select", { class: "input", id: "workspace-switch", style: "width:100%;margin-top:6px", onchange: (ev) => switchWorkspace(ev.target.value) },
-          state.workspaces.map((w) => h("option", { value: w.id, selected: w.id === state.workspace ? "selected" : null }, w.name || w.id)))) : null,
+          state.workspaces.map((w) => h("option", { value: w.id, selected: w.id === state.workspace ? "selected" : null }, w.name || w.id)))) : "",
       h("div", { class: "tenant" },
         h("div", { class: "tenant-label" }, state.sample ? "Sample evidence" : "Tenant"),
         h("div", { class: "tenant-name" }, state.policy?.tenantId ?? state.chain[0]?.tenantId ?? "—"),
-        h("div", { class: "tenant-sys" }, state.policy?.systemId ?? state.chain[0]?.systemId ?? "")),
+        h("div", { class: "tenant-sys" }, state.policy?.systemId ?? state.chain[0]?.systemId ?? ""),
+        state.authRequired && !state.sample ? h("div", { class: "tenant-sys" }, `Signed in as ${ROLE_NAME[myRole()] ?? myRole()}${keyName() ? ` · ${keyName()}` : ""}`) : ""),
       h("nav", { class: "nav" },
         ROUTES.map((r) => {
           let badge = null;
@@ -1018,6 +1040,10 @@
     const frozen = frozenAgents();
     const pending = state.approvals.size;
     if (v && !v.ok) return { level: "crit", icon: "shieldX", title: "Evidence integrity failure", text: v.reason };
+    if (state.policy?.mode === "watch") {
+      const would = state.chain.filter((e) => e.security?.watchOnly).length;
+      return { level: "warn", icon: "eye", title: "Watch-only mode", text: `Witness records what it would stop but lets agents act${would ? ` (${would} action${would > 1 ? "s" : ""} would have been stopped so far)` : ""}. A manual freeze still works. Switch to enforce under Policy & integrations.` };
+    }
     if (pending || frozen.size) {
       const bits = [];
       if (pending) bits.push(`${pending} action${pending > 1 ? "s" : ""} waiting for a person`);
@@ -1452,7 +1478,7 @@
     const results = state.alertTest?.results ?? [];
     return h("div", null,
       pageHead("Policy & integrations", "How Witness decides, where alerts go, and how this deployment is configured.",
-        [h("button", { class: "btn primary", onclick: editPolicy, disabled: state.sample || !p }, icon("policy"), "Edit policy")]),
+        [h("button", { class: "btn primary", onclick: editPolicy, disabled: state.sample || !p || !can("operator"), title: can("operator") ? "" : "Needs an operator key" }, icon("policy"), "Edit policy")]),
       h("div", { class: "grid halves" },
         h("section", { class: "card" },
           h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Alert destinations"), h("div", { class: "card-sub" }, "Blocks, injections, freezes and approval requests are sent here"))),
@@ -1470,6 +1496,7 @@
           h("div", { class: "card-head" }, h("h2", { class: "card-title" }, "Deployment")),
           h("div", { class: "card-body" },
             h("dl", { class: "kv" },
+              h("dt", null, "Mode"), h("dd", null, p ? (p.mode === "watch" ? "Watch-only: records what would be stopped, stops nothing except manual freezes" : "Enforce: blocks and holds actions") : "—"),
               h("dt", null, "Model gateway"), h("dd", null, s?.proxy ? `Port ${s.proxy.port} → ${s.proxy.upstream}` : "Not running (SDK mode)"),
               h("dt", null, "Failure mode"), h("dd", null, s?.proxy?.failMode === "closed" ? "Fail-closed: nothing reaches the model unrecorded" : "—"),
               h("dt", null, "Untrusted input"), h("dd", null, p ? (p.untrustedSensitiveAction === "block" ? "Sensitive actions are blocked" : "Sensitive actions need a person's approval") : "—"),
@@ -1535,7 +1562,7 @@
       err.textContent = "";
       const res = await fetch(`${API}/api/session`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey: input.value }) }).catch(() => null);
       if (!res) { err.textContent = "Cannot reach the Witness server."; return; }
-      if (!res.ok) { err.textContent = "That access key is not valid."; input.select(); return; }
+      if (!res.ok) { err.textContent = (await res.json().catch(() => ({}))).error || "That access key is not valid."; input.select(); return; }
       state.authRequired = true;
       await loadWorkspaces();
       await Promise.all([refreshStatus(), refreshPolicy()]);

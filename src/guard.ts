@@ -250,6 +250,8 @@ export interface AgentPolicy {
   readonly maySpawn?: boolean;
   /** Whether it may change agent instructions and configuration files. Default false. */
   readonly mayModifyConfig?: boolean;
+  /** Overrides the workspace mode for this agent ("watch" records without stopping it). */
+  readonly mode?: GuardMode;
   /** Tool calls allowed per minute before calls are refused. */
   readonly maxActionsPerMinute?: number;
   /** Tool calls allowed per session before calls are refused. */
@@ -303,8 +305,17 @@ const MUTATING_COMMAND = /\b(rm|del|erase|rmdir|rd|mv|move|ren|rename|cp|copy|te
 /** One-line programs and shells: they can change files without a recognisable verb. */
 const INTERPRETER_COMMAND = /\b(python3?|py|node|deno|bun|perl|ruby|php|powershell|pwsh|bash|sh|zsh|cmd)(\.exe)?\s+(-c|-e|-command|\/c|-Command|--eval|-r)\b|\b(eval|invoke-expression|iex)\b|\|\s*(sh|bash|zsh|pwsh|powershell|python3?|node)\b/i;
 
+/**
+ * "enforce" blocks and holds actions. "watch" records what enforcement would
+ * have done but lets the action through, so a team can see the effect of a
+ * policy before switching it on. A manual freeze is enforced in both modes.
+ */
+export type GuardMode = "enforce" | "watch";
+
 export interface GuardOptions {
   readonly sink: AuditSink;
+  /** Default "enforce". */
+  readonly mode?: GuardMode;
   readonly tenantId: string;
   readonly systemId?: string;
   readonly tools: Readonly<Record<string, ToolPolicy>>;
@@ -438,7 +449,7 @@ export class WitnessGuard {
    * Apply a new policy immediately. Tenant and system stay fixed; freezes,
    * sessions and learned behaviour carry over.
    */
-  public updatePolicy(p: Pick<GuardOptions, "tools" | "agents"> & Partial<Pick<GuardOptions, "decoys" | "untrustedSensitiveAction" | "defaultTool" | "protectedResources" | "escalation" | "baseline">>): void {
+  public updatePolicy(p: Pick<GuardOptions, "tools" | "agents"> & Partial<Pick<GuardOptions, "mode" | "decoys" | "untrustedSensitiveAction" | "defaultTool" | "protectedResources" | "escalation" | "baseline">>): void {
     this.options = { ...this.options, ...p };
   }
 
@@ -768,6 +779,12 @@ export class WitnessGuard {
    */
   public async decide(agentId: string, sessionId: string, tool: string, args: unknown): Promise<SecurityVerdict> {
     let verdict = this.evaluate(agentId, sessionId, tool, args);
+    // Watch-only: keep the findings, let the action through, record what would
+    // have happened. A freeze someone applied by hand still stops the agent.
+    const watching = (this.options.agents[agentId]?.mode ?? this.options.mode ?? "enforce") === "watch";
+    if (watching && verdict.decision !== "allow" && !this.frozen.has(agentId)) {
+      verdict = { ...verdict, decision: "allow", watchOnly: { wouldHave: verdict.decision } };
+    }
     // Attempts count towards limits whether or not they are allowed: an agent
     // racing its rate limit is as telling as one that succeeds.
     const usage = this.usageOf(agentId);
@@ -831,10 +848,13 @@ export class WitnessGuard {
       throw new WitnessBlockedError(`Witness blocked ${tool}: ${verdict.findings.map((f) => f.rule).join(", ")}`, verdict, blocked);
     }
 
+    const would = verdict.watchOnly?.wouldHave;
     await this.seal({
       operation: "tool_call_authorized",
-      summary: `${agentId} → ${tool}${approval ? ` (approved by ${approval.approverId})` : ""}`,
-      outcome: "ok",
+      summary: would
+        ? `WATCH-ONLY ${agentId} → ${tool}: would have ${would === "block" ? "blocked" : "asked a person to approve"} (${verdict.findings[0]?.rule ?? "policy"})`
+        : `${agentId} → ${tool}${approval ? ` (approved by ${approval.approverId})` : ""}`,
+      outcome: would ? "flagged" : "ok",
       agentId,
       sessionId,
       verdict,

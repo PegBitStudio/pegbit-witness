@@ -21,7 +21,7 @@ import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig } f
 import { anchorBatch, HttpRFC3161Client, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt, type TimestampAuthorityClient } from "./anchor.ts";
 import type { SealedEntry } from "./contract.ts";
 import { IndexedEvidenceStore } from "./evidence-store.ts";
-import { DEFAULT_PROTECTED_RESOURCES, WitnessGuard, type AgentPolicy, type ApprovalRequest, type Capability, type GuardOptions, type ProtectedResource, type ToolPolicy } from "./guard.ts";
+import { DEFAULT_PROTECTED_RESOURCES, WitnessGuard, type AgentPolicy, type ApprovalRequest, type Capability, type GuardMode, type GuardOptions, type ProtectedResource, type ToolPolicy } from "./guard.ts";
 import { WitnessProxy } from "./proxy.ts";
 import { verifyStreamingEvidenceFile } from "./verifier.ts";
 
@@ -38,6 +38,24 @@ export interface WitnessPolicyFile {
   readonly baseline?: { warmup: number; action: "review" | "flag" };
   /** Policy for tools not listed in `tools` (otherwise they are blocked). */
   readonly defaultTool?: ToolPolicy;
+  /** "watch" records what would be blocked without stopping agents. Default "enforce". */
+  readonly mode?: GuardMode;
+}
+
+/**
+ * What a key may do in its workspace:
+ *  - agent: the tool and model gateways only. Cannot read evidence, approve, unfreeze or change policy.
+ *  - auditor: read everything, change nothing.
+ *  - approver: auditor, plus approve or deny held actions and freeze agents.
+ *  - operator: everything in the workspace, including policy, unfreezing and imports.
+ */
+export type KeyRole = "agent" | "auditor" | "approver" | "operator";
+
+export interface WorkspaceKey {
+  readonly role: KeyRole;
+  readonly key: string;
+  /** Person or system holding the key. Recorded as the actor for approvals, freezes and policy changes. */
+  readonly name?: string;
 }
 
 export interface WorkspaceConfig {
@@ -46,8 +64,14 @@ export interface WorkspaceConfig {
   readonly name?: string;
   readonly dataDir: string;
   readonly policy: WitnessPolicyFile;
-  /** Key that grants access to this workspace only. The server's admin key grants all. */
+  /**
+   * Key that grants everything in this workspace, gateway included. Kept for
+   * simple set-ups; prefer `keys`, so agents never hold a key that can approve
+   * their own actions. The server's admin key grants all workspaces.
+   */
   readonly apiKey?: string;
+  /** Keys with a single role each. */
+  readonly keys?: readonly WorkspaceKey[];
   /** Model gateway for this workspace. */
   readonly proxy?: { readonly port: number; readonly upstream: string };
   readonly alerts?: readonly AlertDestinationConfig[];
@@ -128,6 +152,10 @@ export function validatePolicy(p: unknown): string[] {
     if (a.validUntil !== undefined && Number.isNaN(Date.parse(a.validUntil))) errors.push(`Agent ${name}: validUntil must be a date`);
   }
   if (o.untrustedSensitiveAction && !["review", "block"].includes(o.untrustedSensitiveAction)) errors.push("untrustedSensitiveAction must be review or block");
+  if (o.mode !== undefined && !["enforce", "watch"].includes(o.mode)) errors.push("mode must be enforce or watch");
+  for (const [name, a] of Object.entries(o.agents ?? {})) {
+    if (a?.mode !== undefined && !["enforce", "watch"].includes(a.mode)) errors.push(`Agent ${name}: mode must be enforce or watch`);
+  }
   for (const r of o.protectedResources ?? []) {
     if (!r?.pattern || !["witness", "agent_config", "system"].includes(r.kind)) errors.push(`Protected resource ${JSON.stringify(r)} needs a pattern and kind witness, agent_config or system`);
   }
@@ -145,6 +173,7 @@ export class Workspace {
   readonly guard: WitnessGuard;
   readonly alerts: AlertDispatcher;
   readonly apiKey?: string;
+  readonly keys: readonly WorkspaceKey[];
   readonly proxyConfig?: { readonly port: number; readonly upstream: string };
   private policyNow: WitnessPolicyFile;
   private policyVersionNow = 0;
@@ -169,6 +198,11 @@ export class Workspace {
     this.name = config.name ?? config.id;
     this.dataDir = path.resolve(config.dataDir);
     this.apiKey = config.apiKey;
+    this.keys = config.keys ?? [];
+    for (const k of this.keys) {
+      if (!["agent", "auditor", "approver", "operator"].includes(k.role)) throw new Error(`Workspace ${config.id}: key role must be agent, auditor, approver or operator`);
+      if (!k.key || k.key.length < 16) throw new Error(`Workspace ${config.id}: each key must be at least 16 characters`);
+    }
     this.proxyConfig = config.proxy;
     fs.mkdirSync(this.dataDir, { recursive: true });
     this.evidencePath = path.join(this.dataDir, "evidence.jsonl");
@@ -202,13 +236,15 @@ export class Workspace {
     await this.resumePolicy();
 
     if (this.config.proxy) {
-      const gatewayKey = this.config.apiKey ?? this.rt.fallbackGatewayKey;
+      // Agents connect with agent keys (or the all-in-one workspace key).
+      const own = [...this.keys.filter((k) => k.role === "agent").map((k) => k.key), ...(this.config.apiKey ? [this.config.apiKey] : [])];
+      const gatewayKeys = own.length ? own : this.rt.fallbackGatewayKey ? [this.rt.fallbackGatewayKey] : [];
       this.proxy = new WitnessProxy({
         sink: this.store,
         upstreamBaseUrl: this.config.proxy.upstream,
         guard: this.guard,
         failMode: "closed",
-        ...(gatewayKey ? { gatewayKey } : {}),
+        ...(gatewayKeys.length ? { gatewayKeys } : {}),
         defaultTenantId: this.policyNow.tenantId,
         defaultSystemId: this.policyNow.systemId,
         onSealed: (e) => this.onSealed(e),
@@ -233,6 +269,7 @@ export class Workspace {
 
   private guardPolicy(p: WitnessPolicyFile) {
     return {
+      mode: p.mode ?? "enforce",
       tools: p.tools,
       agents: p.agents,
       decoys: p.decoys,
@@ -331,6 +368,7 @@ export class Workspace {
     return {
       ...rest,
       version: this.policyVersionNow,
+      mode: rest.mode ?? "enforce",
       untrustedSensitiveAction: rest.untrustedSensitiveAction ?? "review",
       decoyCount: decoys?.length ?? 0,
       defaultTool: rest.defaultTool ?? null,

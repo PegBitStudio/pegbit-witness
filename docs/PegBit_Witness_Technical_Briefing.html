@@ -125,6 +125,7 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
       <li><a href="#integrations">Ways to connect</a></li>
       <li><a href="#console">The console</a></li>
       <li><a href="#deploy">Deployment</a></li>
+      <li><a href="#rollout">Rollout and pilots</a></li>
       <li><a href="#api">API reference</a></li>
       <li><a href="#quality">Quality and numbers</a></li>
       <li><a href="#limits">What is not built</a></li>
@@ -309,7 +310,7 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
 
     <section id="security">
       <h2>Detection and control</h2>
-      <p class="sub">Several layers, each covering the weakness of the others.</p>
+      <p class="sub">Several layers, each covering the weakness of the others. Every layer can run in <b>watch-only mode</b> first: Witness records what it would have blocked or held, and alerts on it, without stopping agents. A manual freeze still works. Switching to enforce is a sealed policy change.</p>
       <div class="cols">
         <div class="panel"><h3>Detection</h3><ul>
           <li><b>Keyword rules:</b> instruction overrides, concealment, exfiltration, role hijacking, fake delimiters, tool coercion, false authority and urgency, and hidden text (zero-width and invisible Unicode characters). Precise, but narrow.</li>
@@ -391,7 +392,63 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
           <tr><td class="k">Cloud marketplace</td><td><code>docs/MARKETPLACE_LISTING.md</code></td><td>AWS and Azure listings. Seller registration is still to do.</td></tr>
         </tbody>
       </table></div>
-      <p>Hardening already in place: the admin key opens every workspace and a workspace key only its own; sign-in throttling (5 failures per address per 10 minutes, with <code>--trust-proxy</code> behind a load balancer); body-size and response-size caps; CORS closed by default; API keys in Gemini URLs redacted from evidence; the decoy values never sent to the browser.</p>
+      <p>Hardening already in place: keys have roles. An <b>agent</b> key reaches only the gateways, so an agent can never read the evidence, approve its own request, unfreeze itself or change the policy. <b>Auditor</b> keys read, <b>approver</b> keys approve and freeze, <b>operator</b> keys run the workspace, and the admin key opens every workspace. Other protections: sign-in throttling (5 failures per address per 10 minutes, with <code>--trust-proxy</code> behind a load balancer); body-size and response-size caps; CORS closed by default; API keys in Gemini URLs redacted from evidence; the decoy values never sent to the browser.</p>
+    </section>
+
+    <section id="rollout">
+      <h2>Rollout and pilots</h2>
+      <p class="sub">How a company actually starts using Witness, and where we can run our first pilots.</p>
+
+      <h3>Six ways a company can use it</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Way</th><th>Who it suits</th><th>What they do</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="k">1 · Model gateway in their network</td><td>Any team with AI apps or agents</td><td>Run the Docker image or Kubernetes deployment, then point the app's model address at Witness. No code changes.</td><td><span class="pill ok">Tested in Docker</span></td></tr>
+          <tr><td class="k">2 · SDK in their code</td><td>Engineering teams building their own agents</td><td>Wrap each tool with the TypeScript or Python SDK (LangChain and OpenAI helpers included).</td><td><span class="pill ok">Built</span></td></tr>
+          <tr><td class="k">3 · Coding-assistant hooks</td><td>Developer teams using Claude Code, Gemini CLI or Kiro</td><td>Add one hook script to each assistant's settings. Every command, edit and web fetch is checked.</td><td><span class="pill ok">Built</span></td></tr>
+          <tr><td class="k">4 · Hosted by PegBit</td><td>Pilots and mid-size customers</td><td>We run the server; each customer gets its own workspace, keys and evidence over HTTPS.</td><td><span class="pill ok">Tested in Docker</span></td></tr>
+          <tr><td class="k">5 · AWS or Azure Marketplace</td><td>Large enterprises buying through their cloud budget</td><td>Buy and deploy from their cloud account. Listing text is drafted; seller registration is still to do.</td><td><span class="pill warn">Not listed yet</span></td></tr>
+          <tr><td class="k">6 · Disconnected networks</td><td>Defence, government, some banks</td><td>Runs with no internet access, using the company's own timestamp server for anchoring.</td><td><span class="pill info">Supported, untested on site</span></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>What a pilot looks like (30 days)</h3>
+      <ol class="steps">
+        <li><div><b>Day 1 · Set-up (about an hour).</b> Deploy on their server or our hosted service. Create one key per role: an agent key for the agents, an approver key for the person who approves, an operator key for their AI or IT lead, and an auditor key for risk or audit. Connect one AI use case.</div></li>
+        <li><div><b>Week 1 · Watch-only.</b> Witness records everything and shows what it <i>would</i> have blocked or held, without stopping anything. Nothing breaks, and the team sees real findings from their own traffic.</div></li>
+        <li><div><b>Review meeting.</b> Go through the "would have" list together, adjust the policy in the console, and agree what should be blocked.</div></li>
+        <li><div><b>Weeks 2–4 · Enforce.</b> Switch on enforcement (a sealed policy change). Risky actions are now held for a person or blocked.</div></li>
+        <li><div><b>Day 30 · Results.</b> Hand over the auditor PDF and the numbers: actions recorded, threats stopped, approvals and how fast they were decided, false alarms, and whether the evidence verified cleanly. Decide on a paid contract.</div></li>
+      </ol>
+
+      <h3>What we need from a pilot company</h3>
+      <ul class="tight">
+        <li>One AI use case that matters to them (an assistant, an agent, or developers using coding assistants).</li>
+        <li>A server to run it on, or agreement to use our hosted service.</li>
+        <li>Their own model API key. It stays with them; Witness never needs to store it.</li>
+        <li>One named person to approve held actions, and one technical contact.</li>
+        <li>A 30-minute review at the end of week 1 and at day 30.</li>
+      </ul>
+
+      <h3>Where to run pilots, in order</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Where</th><th>Why</th><th>Effort</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td class="k">PegBit itself</td><td>Put the hooks on our own Claude Code use. Real data, free, and a story we can tell from first-hand use.</td><td><span class="pill ok">Low</span></td><td>This week</td></tr>
+          <tr><td class="k">Netwit</td><td>Their 30-day proof sprint is a pilot: their lab, their Hermes agents, their red-team suite. It also tests Witness on ARM hardware.</td><td><span class="pill info">Medium</span></td><td>After Wednesday, if they agree</td></tr>
+          <tr><td class="k">A developer team using coding assistants</td><td>Easiest first buyer: set-up takes minutes, and the risk (agents running commands, reading secrets) is easy to see.</td><td><span class="pill ok">Low</span></td><td>November</td></tr>
+          <tr><td class="k">A small regulated firm</td><td>A credit union, fintech or clinic group with one AI use case. Shows the compliance and audit value. Best run on our hosted service.</td><td><span class="pill info">Medium</span></td><td>December</td></tr>
+          <tr><td class="k">A large enterprise</td><td>Only after one or two reference pilots and a security pack (SOC 2 plan, pen test). Through Netwit or the cloud marketplaces.</td><td><span class="pill warn">High</span></td><td>2027</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>What a pilot would push us to build next</h3>
+      <ul class="tight">
+        <li>Company sign-in (SSO), so an approver's name is a verified person rather than a key name.</li>
+        <li>A policy form and starter templates, so non-engineers can edit policy without touching JSON.</li>
+        <li>A weekly summary for executives in business language.</li>
+        <li>Evidence stored on write-once storage, and a second server for high availability.</li>
+      </ul>
     </section>
 
     <section id="api">
@@ -446,7 +503,7 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
       <ul class="tight">
         <li><b>No customers in production yet.</b> Everything has been tested by us, not by a customer.</li>
         <li><b>No SOC 2 or ISO 27001.</b> No external penetration test yet.</li>
-        <li><b>No SSO</b> (SAML or OIDC) for the console; access is by key.</li>
+        <li><b>No SSO</b> (SAML or OIDC) for the console; access is by key. Keys have roles (agent, auditor, approver, operator) and a name that is recorded with every decision, but the name belongs to the key, not to a verified person.</li>
         <li><b>One server per deployment.</b> No clustering or high availability yet.</li>
         <li><b>No signed agent identities.</b> Agents are named in policy, not issued credentials.</li>
         <li><b>No Canadian law mappings</b> (Law 25, PIPEDA, CASL), and no voice-call controls.</li>

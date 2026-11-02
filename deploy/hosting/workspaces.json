@@ -5,7 +5,12 @@
       "name": "Acme Financial — Compliance AI",
       "dataDir": "/data/witness/acme",
       "policy": "/etc/witness/policies/default.json",
-      "apiKeyEnv": "WITNESS_KEY_ACME",
+      "keys": [
+        { "role": "agent", "name": "acme-agents", "keyEnv": "ACME_AGENT_KEY" },
+        { "role": "approver", "name": "acme-risk-desk", "keyEnv": "ACME_APPROVER_KEY" },
+        { "role": "operator", "name": "acme-ai-platform", "keyEnv": "ACME_OPERATOR_KEY" },
+        { "role": "auditor", "name": "acme-internal-audit", "keyEnv": "ACME_AUDITOR_KEY" }
+      ],
       "proxy": { "port": 8081, "upstream": "https://api.anthropic.com" }
     },
     {
@@ -13,7 +18,10 @@
       "name": "Globex — Support agents",
       "dataDir": "/data/witness/globex",
       "policy": "/etc/witness/policies/default.json",
-      "apiKeyEnv": "WITNESS_KEY_GLOBEX",
+      "keys": [
+        { "role": "agent", "name": "globex-agents", "keyEnv": "GLOBEX_AGENT_KEY" },
+        { "role": "operator", "name": "globex-it", "keyEnv": "GLOBEX_OPERATOR_KEY" }
+      ],
       "proxy": { "port": 8082, "upstream": "https://api.openai.com" },
       "alerts": []
     }

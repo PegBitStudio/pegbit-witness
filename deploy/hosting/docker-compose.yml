@@ -16,8 +16,12 @@ services:
     command: ["--config", "/etc/witness/workspaces.json", "--port", "3001", "--secure-cookies", "--trust-proxy"]
     environment:
       - WITNESS_API_KEY=${WITNESS_API_KEY:?set WITNESS_API_KEY in .env}
-      - WITNESS_KEY_ACME=${WITNESS_KEY_ACME:-}
-      - WITNESS_KEY_GLOBEX=${WITNESS_KEY_GLOBEX:-}
+      - ACME_AGENT_KEY=${ACME_AGENT_KEY:?set ACME_AGENT_KEY in .env}
+      - ACME_APPROVER_KEY=${ACME_APPROVER_KEY:?set ACME_APPROVER_KEY in .env}
+      - ACME_OPERATOR_KEY=${ACME_OPERATOR_KEY:?set ACME_OPERATOR_KEY in .env}
+      - ACME_AUDITOR_KEY=${ACME_AUDITOR_KEY:?set ACME_AUDITOR_KEY in .env}
+      - GLOBEX_AGENT_KEY=${GLOBEX_AGENT_KEY:?set GLOBEX_AGENT_KEY in .env}
+      - GLOBEX_OPERATOR_KEY=${GLOBEX_OPERATOR_KEY:?set GLOBEX_OPERATOR_KEY in .env}
       - WITNESS_DASHBOARD_URL=https://${WITNESS_DOMAIN}/console/
       - WITNESS_SECOND_OPINION=${WITNESS_SECOND_OPINION:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}

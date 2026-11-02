@@ -25,9 +25,9 @@ import type { AlertDestinationConfig, WitnessAlert } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
 import { WitnessBlockedError, type ContentSource } from "./guard.ts";
 import { buildAuditorReport } from "./report-pdf.ts";
-import { Workspace, type AnchorRecord, type PendingApproval, type WitnessPolicyFile, type WorkspaceConfig, type WorkspaceRuntime } from "./workspace.ts";
+import { Workspace, type AnchorRecord, type PendingApproval, type WitnessPolicyFile, type KeyRole, type WorkspaceConfig, type WorkspaceKey, type WorkspaceRuntime } from "./workspace.ts";
 
-export type { AnchorRecord, PendingApproval, WitnessPolicyFile, WorkspaceConfig } from "./workspace.ts";
+export type { AnchorRecord, KeyRole, PendingApproval, WitnessPolicyFile, WorkspaceConfig, WorkspaceKey } from "./workspace.ts";
 
 export interface WitnessServerOptions {
   /** Single-workspace form: evidence folder, policy and gateway. */
@@ -35,6 +35,8 @@ export interface WitnessServerOptions {
   readonly policy?: WitnessPolicyFile;
   readonly proxy?: { readonly port: number; readonly upstream: string };
   readonly alerts?: readonly AlertDestinationConfig[];
+  /** Single-workspace form: keys with one role each (see WorkspaceKey). */
+  readonly keys?: readonly WorkspaceKey[];
   /** Multi-workspace form. When set, the single-workspace fields above are ignored. */
   readonly workspaces?: readonly WorkspaceConfig[];
   /** Dashboard API, tool gateway and live feed. Default 3001. */
@@ -75,7 +77,12 @@ export interface WitnessServerOptions {
 }
 
 /** What a request may reach: every workspace, or a set of them. */
-type Scope = { readonly all: true } | { readonly all: false; readonly ids: ReadonlySet<string> };
+/** What a key may do in one workspace. "full" is the all-in-one workspace key. */
+type Grant = { readonly role: KeyRole | "full"; readonly name?: string };
+/** What a request may reach: every workspace (admin key), or named workspaces with a role in each. */
+type Scope = { readonly all: true } | { readonly all: false; readonly grants: ReadonlyMap<string, Grant> };
+const RANK: Record<string, number> = { auditor: 1, approver: 2, operator: 3, full: 3 };
+const ROLE_LABEL: Record<string, string> = { agent: "an agent key", auditor: "an auditor key", approver: "an approver key", operator: "an operator key" };
 
 class HttpError extends Error {
   readonly status: number;
@@ -100,7 +107,7 @@ export class WitnessServer {
     this.log = options.log ?? ((l) => console.log(l));
     const configs: WorkspaceConfig[] = options.workspaces?.length
       ? [...options.workspaces]
-      : [{ id: "default", dataDir: requireOpt(options.dataDir, "dataDir"), policy: requireOpt(options.policy, "policy"), proxy: options.proxy, alerts: options.alerts }];
+      : [{ id: "default", dataDir: requireOpt(options.dataDir, "dataDir"), policy: requireOpt(options.policy, "policy"), proxy: options.proxy, alerts: options.alerts, ...(options.keys ? { keys: options.keys } : {}) }];
     const runtime = {
       anchorIntervalSec: options.anchorIntervalSec ?? 60,
       approvalTimeoutSec: options.approvalTimeoutSec ?? 120,
@@ -160,7 +167,7 @@ export class WitnessServer {
   // ── Auth ──────────────────────────────────────────────────────────────────
 
   private get authRequired(): boolean {
-    return !!this.options.apiKey || [...this.workspaces.values()].some((w) => w.apiKey);
+    return !!this.options.apiKey || [...this.workspaces.values()].some((w) => w.apiKey || w.keys.length);
   }
 
   /** Which workspaces a presented key opens, or null if it opens none. */
@@ -173,8 +180,13 @@ export class WitnessServer {
       return a.length === b.length && nodeCrypto.timingSafeEqual(a, b);
     };
     if (matches(this.options.apiKey)) return { all: true };
-    const ids = [...this.workspaces.values()].filter((w) => matches(w.apiKey)).map((w) => w.id);
-    return ids.length ? { all: false, ids: new Set(ids) } : null;
+    const grants = new Map<string, Grant>();
+    for (const w of this.workspaces.values()) {
+      if (matches(w.apiKey)) { grants.set(w.id, { role: "full" }); continue; }
+      const k = w.keys.find((x) => matches(x.key));
+      if (k) grants.set(w.id, { role: k.role, ...(k.name ? { name: k.name } : {}) });
+    }
+    return grants.size ? { all: false, grants } : null;
   }
 
   private sessionToken(req: http.IncomingMessage): string | undefined {
@@ -194,7 +206,27 @@ export class WitnessServer {
   }
 
   private visible(scope: Scope): Workspace[] {
-    return [...this.workspaces.values()].filter((w) => scope.all || scope.ids.has(w.id));
+    return [...this.workspaces.values()].filter((w) => scope.all || scope.grants.has(w.id));
+  }
+
+  /** Workspaces this scope may open in the console (agent keys cannot). */
+  private consoleVisible(scope: Scope): Workspace[] {
+    return this.visible(scope).filter((w) => this.grantFor(scope, w).role !== "agent");
+  }
+
+  private grantFor(scope: Scope, w: Workspace): Grant {
+    return scope.all ? { role: "full" } : scope.grants.get(w.id)!;
+  }
+
+  /** Refuses the request unless the key's role allows it. */
+  private requireRole(grant: Grant, need: KeyRole, action: string): void {
+    const ok = need === "agent" ? grant.role === "agent" || grant.role === "full" : grant.role !== "agent" && (RANK[grant.role] ?? 0) >= RANK[need]!;
+    if (!ok) throw new HttpError(403, `${grant.role === "full" ? "This key" : `This is ${ROLE_LABEL[grant.role]}; it`} cannot ${action}`);
+  }
+
+  /** The person recorded for an action: the key's name when it has one, otherwise what they typed. */
+  private actor(grant: Grant, typed: unknown, fallback: string): string {
+    return grant.name ?? (String(typed ?? "").trim() || fallback);
   }
 
   /** The workspace a request names (query, header or body), defaulting to the first it may see. */
@@ -202,14 +234,15 @@ export class WitnessServer {
     const id = requested || this.visible(scope)[0]?.id;
     const w = id ? this.workspaces.get(id) : undefined;
     if (!w) throw new HttpError(404, `No workspace ${requested ?? ""}`.trim());
-    if (!scope.all && !scope.ids.has(w.id)) throw new HttpError(403, `This key does not open workspace ${w.id}`);
+    if (!scope.all && !scope.grants.has(w.id)) throw new HttpError(403, `This key does not open workspace ${w.id}`);
     return w;
   }
 
   /** POST signs in and sets an HttpOnly cookie; DELETE signs out; GET reports state. */
   private async handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     if (req.method === "GET") {
-      this.json(res, 200, { required: this.authRequired, signedIn: !!this.scopeOf(req) });
+      const s = this.scopeOf(req);
+      this.json(res, 200, { required: this.authRequired, signedIn: !!s && this.consoleVisible(s).length > 0 });
       return;
     }
     if (req.method === "DELETE") {
@@ -234,6 +267,10 @@ export class WitnessServer {
       return;
     }
     const scope = this.scopeForKey(typeof b.apiKey === "string" ? b.apiKey : undefined);
+    if (scope && !this.consoleVisible(scope).length) {
+      this.json(res, 403, { error: "This is an agent key. Agent keys connect agents to Witness and cannot sign in to the console." });
+      return;
+    }
     if (!scope) {
       this.failedSignIns.set(ip, [...recent, Date.now()]);
       this.log(`[Auth] Failed console sign-in from ${ip}`);
@@ -247,7 +284,7 @@ export class WitnessServer {
     // Behind a TLS proxy the cookie must also be marked Secure.
     const secure = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
     res.setHeader("Set-Cookie", `witness_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
-    this.json(res, 200, { ok: true, workspaces: this.visible(scope).map((w) => w.id) });
+    this.json(res, 200, { ok: true, workspaces: this.consoleVisible(scope).map((w) => w.id) });
   }
 
   // ── Routing ───────────────────────────────────────────────────────────────
@@ -277,6 +314,9 @@ export class WitnessServer {
     }
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
+    // Stop other sites framing the console to trick a click on Approve or Unfreeze.
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
     if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
 
     const p = url.pathname;
@@ -306,14 +346,27 @@ export class WitnessServer {
     const requested = url.searchParams.get("workspace") ?? (req.headers["x-witness-workspace"] as string | undefined);
 
     if (req.method === "GET" && p === "/api/workspaces") {
-      this.json(res, 200, { admin: scope.all, workspaces: await Promise.all(this.visible(scope).map((w) => w.summary())) });
+      const list = this.consoleVisible(scope);
+      if (!list.length) throw new HttpError(403, "Agent keys cannot use the console API");
+      this.json(res, 200, {
+        admin: scope.all,
+        workspaces: await Promise.all(list.map(async (w) => {
+          const g = this.grantFor(scope, w);
+          return { ...(await w.summary()), role: scope.all ? "admin" : g.role === "full" ? "operator" : g.role, ...(g.name ? { keyName: g.name } : {}) };
+        })),
+      });
       return;
     }
 
     // The tool gateway names its workspace in the body as well.
     if (p.startsWith("/v1/")) {
       const b = await this.body(req, p === "/v1/import" ? 50 * 1024 * 1024 : undefined);
-      await this.handleGateway(p, req, res, this.pick(scope, b.workspace ?? requested), b);
+      const w = this.pick(scope, b.workspace ?? requested);
+      const grant = this.grantFor(scope, w);
+      // Imports are an operator's job; the guard routes are for agents.
+      if (p === "/v1/import") this.requireRole(grant, "operator", "import records");
+      else this.requireRole(grant, "agent", "use the agent gateway");
+      await this.handleGateway(p, req, res, w, b, grant);
       return;
     }
 
@@ -322,6 +375,12 @@ export class WitnessServer {
   }
 
   private async handleWorkspace(p: string, url: URL, req: http.IncomingMessage, res: http.ServerResponse, w: Workspace, scope: Scope): Promise<void> {
+    const grant = this.grantFor(scope, w);
+    if (grant.role === "agent") throw new HttpError(403, "This is an agent key; it can only use the gateway, not read or change Witness");
+    if (req.method !== "GET") {
+      const approverAction = /^\/api\/approvals\/[^/]+$/.test(p) || /^\/api\/agents\/[^/]+\/freeze$/.test(p);
+      this.requireRole(grant, approverAction ? "approver" : "operator", approverAction ? "approve, deny or freeze" : "change this workspace");
+    }
     if (req.method === "GET" && p === "/api/status") {
       const anchors = await w.readAnchors();
       this.json(res, 200, {
@@ -365,7 +424,7 @@ export class WitnessServer {
     }
     if (req.method === "PUT" && p === "/api/policy") {
       const b = await this.body(req);
-      const result = await w.updatePolicy(b.policy, String(b.actor ?? ""), String(b.reason ?? ""));
+      const result = await w.updatePolicy(b.policy, this.actor(grant, b.actor, ""), String(b.reason ?? ""));
       this.json(res, 200, { ok: true, ...result, policy: w.publicPolicy() });
       return;
     }
@@ -406,7 +465,7 @@ export class WitnessServer {
     const approvalMatch = /^\/api\/approvals\/([^/]+)$/.exec(p);
     if (req.method === "POST" && approvalMatch) {
       const b = await this.body(req);
-      const approverId = String(b.approverId ?? "").trim();
+      const approverId = this.actor(grant, b.approverId, "");
       if (!approverId) throw new HttpError(400, "approverId is required: every decision is recorded with the person who made it");
       const found = w.resolveApproval(decodeURIComponent(approvalMatch[1]!), b.approved === true, approverId);
       this.json(res, found ? 200 : 404, found ? { ok: true } : { error: "No pending approval with that id (it may have timed out)" });
@@ -440,15 +499,15 @@ export class WitnessServer {
       const b = await this.body(req);
       const agentId = decodeURIComponent(freeze[1]!);
       const entry = freeze[2] === "freeze"
-        ? await w.guard.freeze(agentId, b.reason ?? "Frozen by operator from the console")
-        : await w.guard.unfreeze(agentId, b.operatorId ?? "console_operator");
+        ? await w.guard.freeze(agentId, `${b.reason ?? "Frozen from the console"}${grant.name ? ` (by ${grant.name})` : ""}`)
+        : await w.guard.unfreeze(agentId, this.actor(grant, b.operatorId, "console_operator"));
       this.json(res, 200, { ok: true, frozen: Object.fromEntries(w.guard.frozenAgents()), evidence: { seq: entry.seal.seq, hash: entry.seal.hash } });
       return;
     }
     this.json(res, 404, { error: "Not found" });
   }
 
-  private async handleGateway(p: string, req: http.IncomingMessage, res: http.ServerResponse, w: Workspace, b: any): Promise<void> {
+  private async handleGateway(p: string, req: http.IncomingMessage, res: http.ServerResponse, w: Workspace, b: any, grant: Grant): Promise<void> {
     if (req.method !== "POST") throw new HttpError(405, "Use POST");
     if (p === "/v1/guard/ingest") {
       const { scan, record } = await w.guard.ingest(String(b.text ?? ""), {
@@ -476,7 +535,7 @@ export class WitnessServer {
       return;
     }
     if (p === "/v1/import") {
-      const result = await w.importRecords(String(b.source ?? ""), b.records, String(b.importedBy ?? "api"));
+      const result = await w.importRecords(String(b.source ?? ""), b.records, this.actor(grant, b.importedBy, "api"));
       this.json(res, 200, { ok: true, workspace: w.id, ...result });
       return;
     }

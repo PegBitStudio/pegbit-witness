@@ -16,7 +16,7 @@ import { WitnessProxy } from "./proxy.ts";
 import { verifyEvidenceChain, verifyStreamingEvidenceFile } from "./verifier.ts";
 import { generateComplianceReport } from "./report.ts";
 import { WitnessWatcher } from "./watcher.ts";
-import { WitnessServer, type WitnessPolicyFile, type WorkspaceConfig } from "./server.ts";
+import { WitnessServer, type WitnessPolicyFile, type WorkspaceConfig, type WorkspaceKey } from "./server.ts";
 import { destinationsFromEnv } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
 import fs from "node:fs";
@@ -57,6 +57,12 @@ function loadWorkspaces(file: string): WorkspaceConfig[] {
     const keyEnv = w.apiKeyEnv as string | undefined;
     if (w.apiKey) throw new Error(`Workspace ${String(w.id)}: put the key in an environment variable and name it in apiKeyEnv, not in the file`);
     if (keyEnv && !process.env[keyEnv]) throw new Error(`Workspace ${String(w.id)}: environment variable ${keyEnv} is not set`);
+    const keys = (Array.isArray(w.keys) ? w.keys : []).map((k: Record<string, unknown>) => {
+      if (k.key) throw new Error(`Workspace ${String(w.id)}: put each key in an environment variable and name it in keyEnv, not in the file`);
+      const env = String(k.keyEnv ?? "");
+      if (!env || !process.env[env]) throw new Error(`Workspace ${String(w.id)}: environment variable ${env || "(keyEnv missing)"} for the ${String(k.role)} key is not set`);
+      return { role: k.role, key: process.env[env]!, ...(k.name ? { name: String(k.name) } : {}) } as WorkspaceKey;
+    });
     const policy = typeof w.policy === "string" ? JSON.parse(fs.readFileSync(path.resolve(base, w.policy), "utf-8")) : w.policy;
     return {
       id: String(w.id),
@@ -64,10 +70,27 @@ function loadWorkspaces(file: string): WorkspaceConfig[] {
       dataDir: path.resolve(base, String(w.dataDir ?? `./data/${String(w.id)}`)),
       policy: policy as WitnessPolicyFile,
       ...(keyEnv ? { apiKey: process.env[keyEnv]! } : {}),
+      ...(keys.length ? { keys } : {}),
       ...(w.proxy ? { proxy: w.proxy as WorkspaceConfig["proxy"] } : {}),
       ...(Array.isArray(w.alerts) ? { alerts: w.alerts as WorkspaceConfig["alerts"] } : {}),
     } as WorkspaceConfig;
   });
+}
+
+/**
+ * Single-workspace keys from the environment, one role each. Comma-separate
+ * several keys for one role; add a name with name:key (e.g. "jane@bank.com:k3y…").
+ */
+function keysFromEnv(): WorkspaceKey[] {
+  const roles = { WITNESS_AGENT_KEYS: "agent", WITNESS_AUDITOR_KEYS: "auditor", WITNESS_APPROVER_KEYS: "approver", WITNESS_OPERATOR_KEYS: "operator" } as const;
+  const out: WorkspaceKey[] = [];
+  for (const [env, role] of Object.entries(roles)) {
+    for (const item of (process.env[env] ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+      const i = item.lastIndexOf(":");
+      out.push(i > 0 ? { role, name: item.slice(0, i), key: item.slice(i + 1) } : { role, key: item });
+    }
+  }
+  return out;
 }
 
 async function main() {
@@ -95,7 +118,10 @@ COMMANDS:
     --offline-tsa       Use the local mock timestamp authority (no internet)
     Environment: WITNESS_API_KEY (require a key for write calls), WITNESS_SLACK_WEBHOOK,
     WITNESS_TEAMS_WEBHOOK, WITNESS_SPLUNK_HEC_URL + WITNESS_SPLUNK_HEC_TOKEN, WITNESS_SYSLOG
-    (host:port[:tcp]), WITNESS_ALERT_WEBHOOK, WITNESS_ALERT_FILE
+    (host:port[:tcp]), WITNESS_ALERT_WEBHOOK, WITNESS_ALERT_FILE,
+    WITNESS_SECOND_OPINION=anthropic + ANTHROPIC_API_KEY (optional AI second opinion),
+    WITNESS_AGENT_KEYS, WITNESS_AUDITOR_KEYS, WITNESS_APPROVER_KEYS, WITNESS_OPERATOR_KEYS
+    (keys with one role each; "name:key", comma-separated)
 
   proxy                 Start the zero-code reverse proxy gateway
     --port <number>     Port to listen on (default: 8080)
@@ -318,6 +344,7 @@ EXAMPLES:
           policy: JSON.parse(fs.readFileSync(path.resolve(policyPath!), "utf-8")) as WitnessPolicyFile,
           ...(proxyPort ? { proxy: { port: Number(proxyPort), upstream: opt("upstream") ?? "https://api.anthropic.com" } } : {}),
           alerts: destinationsFromEnv(),
+          keys: keysFromEnv(),
         }),
       port,
       host: opt("host") ?? "127.0.0.1",

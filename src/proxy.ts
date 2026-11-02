@@ -45,6 +45,8 @@ export interface WitnessProxyOptions {
    * client cannot act under, or get frozen as, another agent's identity.
    */
   readonly gatewayKey?: string;
+  /** Several accepted gateway keys, e.g. one per agent. */
+  readonly gatewayKeys?: readonly string[];
 }
 
 /** A tool call proposed by a model, extracted from an OpenAI or Anthropic response. */
@@ -386,10 +388,14 @@ export class WitnessProxy {
     const subjectId = (req.headers["x-subject-id"] as string) ?? "proxy_client";
     const guard = this.options.guard;
 
-    if (this.options.gatewayKey) {
+    const accepted = [...(this.options.gatewayKey ? [this.options.gatewayKey] : []), ...(this.options.gatewayKeys ?? [])];
+    if (accepted.length) {
       const presented = Buffer.from(String(req.headers["x-witness-key"] ?? ""));
-      const expected = Buffer.from(this.options.gatewayKey);
-      if (presented.length !== expected.length || !nodeCrypto.timingSafeEqual(presented, expected)) {
+      const ok = accepted.some((k) => {
+        const expected = Buffer.from(k);
+        return presented.length === expected.length && nodeCrypto.timingSafeEqual(presented, expected);
+      });
+      if (!ok) {
         req.resume();
         res.writeHead(401, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: { type: "witness_unauthorized", message: "Missing or wrong x-witness-key header for the Witness gateway" } }));
