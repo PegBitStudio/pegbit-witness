@@ -23,10 +23,12 @@ const server = http.createServer((req, res) => {
   let pathname = decodeURIComponent(url.pathname);
 
   // Route alias mapping
-  if (pathname === "/" || pathname === "/dashboard" || pathname === "/console") {
+  if (pathname === "/dashboard" || pathname === "/console") {
     res.writeHead(302, { Location: "/console/" });
     res.end();
     return;
+  } else if (pathname === "/") {
+    pathname = "/home.html";
   } else if (pathname === "/classic") {
     pathname = "/index.html";
   } else if (pathname === "/verifier") {

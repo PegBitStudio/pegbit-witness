@@ -14,10 +14,7 @@
     },
     {
       "src": "/",
-      "status": 308,
-      "headers": {
-        "Location": "/console/"
-      }
+      "dest": "/home.html"
     },
     {
       "src": "/console",
