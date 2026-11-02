@@ -72,7 +72,7 @@ class PdfDoc {
 
   private wrap(text: string, width: number, size: number, font: Font): string[] {
     const lines: string[] = [];
-    for (const para of text.split("\n")) {
+    for (const para of String(text ?? "").split("\n")) {
       let line = "";
       for (const word of para.split(/\s+/)) {
         const next = line ? `${line} ${word}` : word;

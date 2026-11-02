@@ -15,6 +15,7 @@
     "serve": "node scripts/serve.js",
     "live": "node scripts/live-bridge.js",
     "stream": "node scripts/live-bridge.js",
+    "typecheck": "tsc -p .",
     "test": "node --experimental-strip-types --test src/*.test.ts",
     "test:py": "python -m unittest discover -s python",
     "test:all": "npm test && npm run test:py",
