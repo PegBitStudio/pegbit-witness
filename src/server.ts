@@ -1,18 +1,19 @@
 /**
  * PegBit Witness — Server
  *
- * One process that customers run beside their AI systems:
+ * One process that hosts one or many workspaces (each a governed AI system or
+ * a customer) and serves:
  *
  *   - Tool gateway (HTTP): agents in any language ask the guard before each
- *     tool call and report what they read. Same guard, same record.
- *   - Model gateway: the guarded, fail-closed proxy in front of OpenAI or
- *     Anthropic, sharing the guard, so injection seen in one path taints the
- *     session in the other.
- *   - Live feed for the dashboard (SSE), chain verification, and a real kill
- *     switch: freezing an agent here blocks its next tool call everywhere.
- *   - Automatic anchoring: every interval, new entries are batched into a
- *     Merkle tree and timestamped by a public RFC 3161 authority. Receipts are
- *     themselves chained, so a deleted receipt is visible too.
+ *     tool call, report what they read and what tools returned.
+ *   - Model gateways: a guarded, fail-closed proxy per workspace in front of
+ *     OpenAI, Anthropic or Gemini.
+ *   - The Witness Console, its live feed, approvals, kill switch, policy
+ *     editing, the auditor report and vendor-log import.
+ *   - Automatic RFC 3161 anchoring of every workspace's evidence.
+ *
+ * Access: the admin key opens every workspace; a workspace key opens only its
+ * own. Either works as a Bearer token or through console sign-in.
  */
 
 import fs from "node:fs";
@@ -20,40 +21,27 @@ import fsp from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import nodeCrypto from "node:crypto";
-import { canonical, record, sha256 } from "./audit.ts";
-import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig, type WitnessAlert } from "./alerts.ts";
-import { anchorBatch, HttpRFC3161Client, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt, type TimestampAuthorityClient } from "./anchor.ts";
+import type { AlertDestinationConfig, WitnessAlert } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
-import { DEFAULT_PROTECTED_RESOURCES, WitnessBlockedError, WitnessGuard, type AgentPolicy, type ApprovalRequest, type ContentSource, type ProtectedResource, type ToolPolicy } from "./guard.ts";
-import { WitnessProxy } from "./proxy.ts";
-import { FileAppendSink } from "./storage.ts";
-import { verifyStreamingEvidenceFile } from "./verifier.ts";
+import { WitnessBlockedError, type ContentSource } from "./guard.ts";
+import { buildAuditorReport } from "./report-pdf.ts";
+import { Workspace, type AnchorRecord, type PendingApproval, type WitnessPolicyFile, type WorkspaceConfig, type WorkspaceRuntime } from "./workspace.ts";
 
-export interface WitnessPolicyFile {
-  readonly tenantId: string;
-  readonly systemId?: string;
-  readonly tools: Record<string, ToolPolicy>;
-  readonly agents: Record<string, AgentPolicy>;
-  readonly decoys?: string[];
-  readonly untrustedSensitiveAction?: "review" | "block";
-  /** Extra resources no agent may change, added to the built-in list. */
-  readonly protectedResources?: ProtectedResource[];
-  readonly escalation?: { maxViolations: number; windowSec: number };
-  readonly baseline?: { warmup: number; action: "review" | "flag" };
-  /** Policy for tools not listed in `tools` (otherwise they are blocked). */
-  readonly defaultTool?: ToolPolicy;
-}
+export type { AnchorRecord, PendingApproval, WitnessPolicyFile, WorkspaceConfig } from "./workspace.ts";
 
 export interface WitnessServerOptions {
-  readonly dataDir: string;
-  readonly policy: WitnessPolicyFile;
+  /** Single-workspace form: evidence folder, policy and gateway. */
+  readonly dataDir?: string;
+  readonly policy?: WitnessPolicyFile;
+  readonly proxy?: { readonly port: number; readonly upstream: string };
+  readonly alerts?: readonly AlertDestinationConfig[];
+  /** Multi-workspace form. When set, the single-workspace fields above are ignored. */
+  readonly workspaces?: readonly WorkspaceConfig[];
   /** Dashboard API, tool gateway and live feed. Default 3001. */
   readonly port?: number;
-  /** Model gateway. Omit to run without one. */
-  readonly proxy?: { readonly port: number; readonly upstream: string };
   /** Interface to listen on. Default 127.0.0.1; use 0.0.0.0 in a container. */
   readonly host?: string;
-  /** Folder holding the built dashboard (dist/). When set, the server serves it at /. */
+  /** Folder holding the built console (dist/). When set, the server serves it. */
   readonly dashboardDir?: string;
   /** Seconds between anchoring runs. 0 disables. Default 60. */
   readonly anchorIntervalSec?: number;
@@ -61,353 +49,167 @@ export interface WitnessServerOptions {
   readonly tsaUrl?: string;
   /** Use the local mock TSA instead of a public one (offline development only). */
   readonly offlineTsa?: boolean;
-  /**
-   * Seconds a "review" decision waits for a person to approve or deny it from
-   * the dashboard before it is refused. Default 120.
-   */
+  /** Seconds a "review" decision waits for a person before it is refused. Default 120. */
   readonly approvalTimeoutSec?: number;
-  /** Where security alerts are delivered (Slack, Teams, Splunk, syslog/CEF, webhook, file). */
-  readonly alerts?: readonly AlertDestinationConfig[];
-  /** Link included in alerts so responders can open the dashboard. */
+  /** Link included in alerts so responders can open the console. */
   readonly dashboardUrl?: string;
   /**
-   * When set, every endpoint except /api/health requires the key, sent as
-   * `Authorization: Bearer <key>` or exchanged at POST /api/session for an
-   * HttpOnly session cookie (how the dashboard signs in).
+   * Admin key. When set, every endpoint except /api/health requires a key:
+   * this one (all workspaces) or a workspace's own key (that workspace only).
    */
   readonly apiKey?: string;
-  /**
-   * Browser origins allowed to call the API from another site (CORS). Empty by
-   * default: the dashboard is served by this server, so it needs none, and a
-   * wildcard would let any website a user visits drive the API.
-   */
+  /** Browser origins allowed to call the API from another site (CORS). Empty by default. */
   readonly corsOrigins?: readonly string[];
+  /**
+   * Behind a reverse proxy (TLS terminator, load balancer): take the client address
+   * from the last X-Forwarded-For entry, which the proxy itself adds.
+   */
+  readonly trustProxy?: boolean;
   /** Mark the session cookie Secure (set when the console is served over HTTPS). */
   readonly secureCookies?: boolean;
+  /** Load each workspace's configured policy as a new version even when edited versions exist. */
+  readonly forcePolicyFromConfig?: boolean;
   readonly log?: (line: string) => void;
+  /** Optional AI second opinion on untrusted content (see second-opinion.ts). Off by default. */
+  readonly secondOpinion?: WorkspaceRuntime["secondOpinion"];
 }
 
-export interface AnchorRecord {
-  readonly receipt: AnchorReceipt;
-  /** Hash of the previous AnchorRecord line, or "genesis". */
-  readonly prevRecordHash: string;
-  readonly recordHash: string;
-  /** False when the receipt came from the local mock TSA. */
-  readonly publicTsa: boolean;
-}
+/** What a request may reach: every workspace, or a set of them. */
+type Scope = { readonly all: true } | { readonly all: false; readonly ids: ReadonlySet<string> };
 
-/** A sensitive action waiting for a person's decision. */
-export interface PendingApproval {
-  readonly id: string;
-  readonly agentId: string;
-  readonly sessionId: string;
-  readonly tool: string;
-  readonly args: unknown;
-  readonly riskScore: number;
-  readonly reasons: readonly string[];
-  readonly requestedAt: string;
-  readonly expiresAt: string;
-}
-
-/** Built-in protected resources, this server's own data folder, and the policy's additions. */
-function protectedFor(o: WitnessServerOptions): ProtectedResource[] {
-  return [
-    ...DEFAULT_PROTECTED_RESOURCES,
-    { pattern: path.resolve(o.dataDir).replace(/\\/g, "/"), kind: "witness" },
-    ...(o.policy.protectedResources ?? []),
-  ];
+class HttpError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export class WitnessServer {
-  readonly evidencePath: string;
-  readonly anchorsPath: string;
-  readonly sink: FileAppendSink;
-  readonly guard: WitnessGuard;
-  readonly alerts: AlertDispatcher;
+  readonly workspaces = new Map<string, Workspace>();
   private readonly options: WitnessServerOptions;
-  private readonly clients = new Set<http.ServerResponse>();
   private server: http.Server | null = null;
-  private proxy: WitnessProxy | null = null;
-  private anchorTimer: NodeJS.Timeout | null = null;
-  private anchoring = false;
-  private readonly emitted = new Set<string>();
-  /** Dashboard sign-in sessions: token → expiry (ms). */
-  private readonly sessions = new Map<string, number>();
+  /** Console sign-in sessions: token → expiry and scope. */
+  private readonly sessions = new Map<string, { expires: number; scope: Scope }>();
   /** Failed sign-in times per client address, for throttling. */
   private readonly failedSignIns = new Map<string, number[]>();
-  private readonly approvals = new Map<string, { approval: PendingApproval; settle: (answer: { approved: boolean; approverId: string }) => void }>();
   private readonly log: (line: string) => void;
 
   constructor(options: WitnessServerOptions) {
     this.options = options;
     this.log = options.log ?? ((l) => console.log(l));
-    fs.mkdirSync(options.dataDir, { recursive: true });
-    this.evidencePath = path.join(options.dataDir, "evidence.jsonl");
-    this.anchorsPath = path.join(options.dataDir, "anchors.jsonl");
-    this.sink = new FileAppendSink({ filePath: this.evidencePath });
-    this.alerts = new AlertDispatcher({
-      destinations: (options.alerts ?? []).map(destinationFromConfig),
+    const configs: WorkspaceConfig[] = options.workspaces?.length
+      ? [...options.workspaces]
+      : [{ id: "default", dataDir: requireOpt(options.dataDir, "dataDir"), policy: requireOpt(options.policy, "policy"), proxy: options.proxy, alerts: options.alerts }];
+    const runtime = {
+      anchorIntervalSec: options.anchorIntervalSec ?? 60,
+      approvalTimeoutSec: options.approvalTimeoutSec ?? 120,
+      offlineTsa: !!options.offlineTsa,
+      tsaUrl: options.tsaUrl,
       dashboardUrl: options.dashboardUrl,
+      host: options.host ?? "127.0.0.1",
+      fallbackGatewayKey: options.apiKey,
+      secondOpinion: options.secondOpinion,
       log: this.log,
-    });
-    this.guard = new WitnessGuard({
-      sink: this.sink,
-      tenantId: options.policy.tenantId,
-      systemId: options.policy.systemId,
-      tools: options.policy.tools,
-      agents: options.policy.agents,
-      decoys: options.policy.decoys,
-      untrustedSensitiveAction: options.policy.untrustedSensitiveAction,
-      defaultTool: options.policy.defaultTool,
-      protectedResources: protectedFor(options),
-      escalation: options.policy.escalation,
-      baseline: options.policy.baseline,
-      approver: (request) => this.requestApproval(request),
-      onEvent: (e) => this.onSealed(e),
-    });
+    };
+    for (const c of configs) {
+      if (this.workspaces.has(c.id)) throw new Error(`Workspace id ${c.id} is used twice`);
+      this.workspaces.set(c.id, new Workspace({ ...c, forcePolicyFromConfig: c.forcePolicyFromConfig ?? options.forcePolicyFromConfig }, runtime));
+    }
   }
 
-  async start(): Promise<{ port: number; proxyPort?: number }> {
-    await this.sink.init();
-    // A restart must not lift a freeze or forget what normal looks like.
-    this.guard.restore(await this.readChain());
+  // ── Single-workspace conveniences (the first workspace) ──────────────────
+
+  /** The first workspace: the only one in single-workspace deployments. */
+  get primary(): Workspace { return this.workspaces.values().next().value!; }
+  get guard() { return this.primary.guard; }
+  get alerts() { return this.primary.alerts; }
+  get sink() { return this.primary.store; }
+  get evidencePath() { return this.primary.evidencePath; }
+  get anchorsPath() { return this.primary.anchorsPath; }
+  readChain(): Promise<SealedEntry[]> { return this.primary.readChain(); }
+  readAnchors(): Promise<AnchorRecord[]> { return this.primary.readAnchors(); }
+  anchorNow(): Promise<AnchorRecord | null> { return this.primary.anchorNow(); }
+  verify() { return this.primary.verify(); }
+  pendingApprovals(): PendingApproval[] { return this.primary.pendingApprovals(); }
+  resolveApproval(id: string, approved: boolean, approverId: string): boolean { return this.primary.resolveApproval(id, approved, approverId); }
+
+  async start(): Promise<{ port: number; proxyPort?: number; proxyPorts: Record<string, number> }> {
+    for (const w of this.workspaces.values()) await w.start();
     this.server = http.createServer((req, res) => {
       this.handle(req, res).catch((err) => {
-        if (!res.headersSent) this.json(res, 500, { error: err instanceof Error ? err.message : String(err) });
+        if (res.headersSent) { res.end(); return; }
+        const status = err instanceof HttpError ? err.status : typeof (err as { status?: number }).status === "number" ? (err as { status: number }).status : 500;
+        this.json(res, status, { error: err instanceof Error ? err.message : String(err) });
       });
     });
     const port = await new Promise<number>((resolve, reject) => {
       this.server!.on("error", reject);
       this.server!.listen(this.options.port ?? 3001, this.options.host ?? "127.0.0.1", () => resolve((this.server!.address() as { port: number }).port));
     });
-
-    let proxyPort: number | undefined;
-    if (this.options.proxy) {
-      this.proxy = new WitnessProxy({
-        sink: this.sink,
-        upstreamBaseUrl: this.options.proxy.upstream,
-        guard: this.guard,
-        failMode: "closed",
-        // With a key set, agents must present it, so nobody can act or get frozen under another agent's name.
-        ...(this.options.apiKey ? { gatewayKey: this.options.apiKey } : {}),
-        defaultTenantId: this.options.policy.tenantId,
-        defaultSystemId: this.options.policy.systemId,
-        onSealed: (e) => this.onSealed(e),
-      });
-      proxyPort = (await this.proxy.listen(this.options.proxy.port, this.options.host ?? "127.0.0.1")).port;
-    }
-
-    const interval = this.options.anchorIntervalSec ?? 60;
-    if (interval > 0) {
-      this.anchorTimer = setInterval(() => void this.anchorNow().catch((e) => this.log(`[Anchor] ${e.message}`)), interval * 1000);
-      this.anchorTimer.unref();
-    }
-    return { port, proxyPort };
+    const proxyPorts: Record<string, number> = {};
+    for (const w of this.workspaces.values()) if (w.proxyPort) proxyPorts[w.id] = w.proxyPort;
+    return { port, proxyPort: this.primary.proxyPort, proxyPorts };
   }
 
   async stop(): Promise<void> {
-    if (this.anchorTimer) clearInterval(this.anchorTimer);
-    for (const c of this.clients) c.end();
-    await this.proxy?.close();
+    for (const w of this.workspaces.values()) await w.stop();
     await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
   }
 
-  /** Anchor every entry not yet covered by a receipt. Returns null when there is nothing new. */
-  async anchorNow(): Promise<AnchorRecord | null> {
-    if (this.anchoring) return null;
-    this.anchoring = true;
-    try {
-      const anchors = await this.readAnchors();
-      const last = anchors[anchors.length - 1];
-      const fromSeq = last ? last.receipt.lastSeq + 1 : 0;
-      const entries = (await this.readChain()).filter((e) => e.seal.seq >= fromSeq);
-      if (entries.length === 0) return null;
+  // ── Auth ──────────────────────────────────────────────────────────────────
 
-      let tsa: TimestampAuthorityClient = this.options.offlineTsa
-        ? new LocalMockTSA("PegBit Local Dev TSA (mock)")
-        : new HttpRFC3161Client(this.options.tsaUrl ?? "http://timestamp.digicert.com", "DigiCert Public TSA (RFC 3161)");
-      let publicTsa = !this.options.offlineTsa;
-      const batchId = `batch_${String(fromSeq).padStart(6, "0")}_${entries[entries.length - 1]!.seal.seq}`;
-      let anchored;
-      try {
-        anchored = await anchorBatch(batchId, entries, tsa);
-      } catch (err) {
-        // Never lose an anchoring run: fall back, and say so on the receipt.
-        this.log(`[Anchor] Public TSA failed (${err instanceof Error ? err.message : err}); using local mock for this batch`);
-        tsa = new LocalMockTSA("PegBit Local Dev TSA (mock, public TSA unreachable)");
-        publicTsa = false;
-        anchored = await anchorBatch(batchId, entries, tsa);
-      }
-
-      const prevRecordHash = last ? last.recordHash : "genesis";
-      const recordHash = await sha256(canonical({ receipt: anchored.receipt, prevRecordHash, publicTsa }));
-      const rec: AnchorRecord = { receipt: anchored.receipt, prevRecordHash, recordHash, publicTsa };
-      await fsp.appendFile(this.anchorsPath, JSON.stringify(rec) + "\n", "utf-8");
-      this.broadcast({ type: "anchor", anchor: rec });
-      this.log(`[Anchor] Seq ${anchored.receipt.firstSeq}-${anchored.receipt.lastSeq} timestamped by ${anchored.receipt.tsaAuthority}`);
-      return rec;
-    } finally {
-      this.anchoring = false;
-    }
+  private get authRequired(): boolean {
+    return !!this.options.apiKey || [...this.workspaces.values()].some((w) => w.apiKey);
   }
 
-  /** Verify the chain and every anchor receipt against the entries it covers. */
-  async verify() {
-    const chainReport = fs.existsSync(this.evidencePath)
-      ? await verifyStreamingEvidenceFile(this.evidencePath)
-      : { ok: true, totalEntries: 0, firstSeq: null, lastSeq: null, verifiedAt: new Date().toISOString() };
-    const chain = await this.readChain();
-    const anchors = await this.readAnchors();
-    const anchorResults: { batchId: string; ok: boolean; reason?: string; publicTsa: boolean }[] = [];
-    let prev = "genesis";
-    for (const a of anchors) {
-      const linkOk = a.prevRecordHash === prev && a.recordHash === (await sha256(canonical({ receipt: a.receipt, prevRecordHash: a.prevRecordHash, publicTsa: a.publicTsa })));
-      const covered = chain.filter((e) => e.seal.seq >= a.receipt.firstSeq && e.seal.seq <= a.receipt.lastSeq);
-      const check = linkOk ? await verifyAnchorReceipt(a.receipt, covered) : { ok: false, reason: "Anchor receipt chain broken: a receipt was removed or edited" };
-      anchorResults.push({ batchId: a.receipt.batchId, ok: check.ok, reason: check.reason, publicTsa: a.publicTsa });
-      prev = a.recordHash;
-    }
-    const lastAnchored = anchors.length ? anchors[anchors.length - 1]!.receipt.lastSeq : -1;
-    return {
-      ok: chainReport.ok && anchorResults.every((r) => r.ok),
-      chain: chainReport,
-      anchors: anchorResults,
-      unanchoredEntries: chain.filter((e) => e.seal.seq > lastAnchored).length,
+  /** Which workspaces a presented key opens, or null if it opens none. */
+  private scopeForKey(candidate: string | undefined): Scope | null {
+    if (!candidate) return null;
+    const matches = (key: string | undefined) => {
+      if (!key) return false;
+      const a = Buffer.from(candidate);
+      const b = Buffer.from(key);
+      return a.length === b.length && nodeCrypto.timingSafeEqual(a, b);
     };
-  }
-
-  async readChain(): Promise<SealedEntry[]> {
-    if (!fs.existsSync(this.evidencePath)) return [];
-    const raw = await fsp.readFile(this.evidencePath, "utf-8");
-    return raw.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as SealedEntry);
-  }
-
-  async readAnchors(): Promise<AnchorRecord[]> {
-    if (!fs.existsSync(this.anchorsPath)) return [];
-    const raw = await fsp.readFile(this.anchorsPath, "utf-8");
-    return raw.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as AnchorRecord);
-  }
-
-  /** Sensitive actions currently waiting for a person. */
-  pendingApprovals(): PendingApproval[] {
-    return [...this.approvals.values()].map((a) => a.approval);
-  }
-
-  /** Record a person's decision on a pending action. Returns false if it no longer exists. */
-  resolveApproval(id: string, approved: boolean, approverId: string): boolean {
-    const pending = this.approvals.get(id);
-    if (!pending) return false;
-    pending.settle({ approved, approverId });
-    return true;
-  }
-
-  /**
-   * The guard's approver: seal that a person was asked, show the request on
-   * the dashboard, and wait for Approve or Deny. No answer in time is a refusal.
-   */
-  private async requestApproval(request: ApprovalRequest): Promise<{ approved: boolean; approverId: string }> {
-    const timeoutSec = this.options.approvalTimeoutSec ?? 120;
-    const now = Date.now();
-    const approval: PendingApproval = {
-      id: nodeCrypto.randomUUID(),
-      agentId: request.agentId,
-      sessionId: request.sessionId,
-      tool: request.tool,
-      args: request.args,
-      riskScore: request.verdict.riskScore,
-      reasons: request.verdict.findings.map((f) => f.description),
-      requestedAt: new Date(now).toISOString(),
-      expiresAt: new Date(now + timeoutSec * 1000).toISOString(),
-    };
-
-    const asked = await record(this.sink, {
-      traceId: request.sessionId,
-      at: approval.requestedAt,
-      subjectId: request.agentId,
-      tenantId: this.options.policy.tenantId,
-      ...(this.options.policy.systemId ? { systemId: this.options.policy.systemId } : {}),
-      operation: "approval_requested",
-      summary: `Human approval requested: ${request.agentId} → ${request.tool} (${approval.reasons[0] ?? "policy"})`,
-      outcome: "flagged",
-      provider: "witness_guard",
-      payloadProof: { inputHash: await sha256(canonical(request.args ?? null)), outputHash: "" },
-      actionMetadata: { toolName: request.tool },
-      security: request.verdict,
-    });
-    this.onSealed(asked);
-
-    const answer = await new Promise<{ approved: boolean; approverId: string }>((resolve) => {
-      const settle = (a: { approved: boolean; approverId: string }) => {
-        clearTimeout(timer);
-        this.approvals.delete(approval.id);
-        resolve(a);
-      };
-      const timer = setTimeout(() => settle({ approved: false, approverId: `no response within ${timeoutSec}s` }), timeoutSec * 1000);
-      this.approvals.set(approval.id, { approval, settle });
-      this.broadcast({ type: "approval_request", approval });
-    });
-    this.broadcast({ type: "approval_resolved", id: approval.id, ...answer });
-    return answer;
-  }
-
-  private onSealed(entry: SealedEntry): void {
-    // The guard and the gateway can both report the same sealed entry.
-    if (this.emitted.has(entry.seal.hash)) return;
-    this.emitted.add(entry.seal.hash);
-    if (this.emitted.size > 2000) this.emitted.delete(this.emitted.values().next().value!);
-    this.broadcast({ type: "append", block: entry });
-    // Fire and forget: the decision is already sealed; delivery must not delay it.
-    if (this.alerts.size > 0) void this.alerts.dispatchEntry(entry);
-  }
-
-  private broadcast(data: unknown): void {
-    const payload = `data: ${JSON.stringify(data)}\n\n`;
-    for (const c of this.clients) {
-      try { c.write(payload); } catch { this.clients.delete(c); }
-    }
-  }
-
-  private json(res: http.ServerResponse, status: number, body: unknown): void {
-    res.writeHead(status, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(body));
-  }
-
-  private async body(req: http.IncomingMessage): Promise<any> {
-    let raw = "";
-    for await (const c of req) {
-      raw += c;
-      if (raw.length > 5 * 1024 * 1024) throw new Error("Request body too large");
-    }
-    return raw ? JSON.parse(raw) : {};
-  }
-
-  private keyMatches(candidate: string | undefined): boolean {
-    const key = this.options.apiKey;
-    if (!key || !candidate) return false;
-    const a = Buffer.from(candidate);
-    const b = Buffer.from(key);
-    return a.length === b.length && nodeCrypto.timingSafeEqual(a, b);
+    if (matches(this.options.apiKey)) return { all: true };
+    const ids = [...this.workspaces.values()].filter((w) => matches(w.apiKey)).map((w) => w.id);
+    return ids.length ? { all: false, ids: new Set(ids) } : null;
   }
 
   private sessionToken(req: http.IncomingMessage): string | undefined {
-    const cookie = req.headers.cookie ?? "";
-    return /(?:^|;\s*)witness_session=([A-Za-z0-9_-]+)/.exec(cookie)?.[1];
+    return /(?:^|;\s*)witness_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "")?.[1];
   }
 
-  private isAuthorized(req: http.IncomingMessage): boolean {
+  private scopeOf(req: http.IncomingMessage): Scope | null {
+    if (!this.authRequired) return { all: true };
     const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
-    if (this.keyMatches(bearer)) return true;
+    const byKey = this.scopeForKey(bearer);
+    if (byKey) return byKey;
     const token = this.sessionToken(req);
-    const expires = token ? this.sessions.get(token) : undefined;
-    if (expires && expires > Date.now()) return true;
+    const s = token ? this.sessions.get(token) : undefined;
+    if (s && s.expires > Date.now()) return s.scope;
     if (token) this.sessions.delete(token);
-    return false;
+    return null;
   }
 
-  /** POST signs in with the API key and sets an HttpOnly cookie; DELETE signs out; GET reports state. */
+  private visible(scope: Scope): Workspace[] {
+    return [...this.workspaces.values()].filter((w) => scope.all || scope.ids.has(w.id));
+  }
+
+  /** The workspace a request names (query, header or body), defaulting to the first it may see. */
+  private pick(scope: Scope, requested: string | null | undefined): Workspace {
+    const id = requested || this.visible(scope)[0]?.id;
+    const w = id ? this.workspaces.get(id) : undefined;
+    if (!w) throw new HttpError(404, `No workspace ${requested ?? ""}`.trim());
+    if (!scope.all && !scope.ids.has(w.id)) throw new HttpError(403, `This key does not open workspace ${w.id}`);
+    return w;
+  }
+
+  /** POST signs in and sets an HttpOnly cookie; DELETE signs out; GET reports state. */
   private async handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     if (req.method === "GET") {
-      this.json(res, 200, { required: !!this.options.apiKey, signedIn: !this.options.apiKey || this.isAuthorized(req) });
+      this.json(res, 200, { required: this.authRequired, signedIn: !!this.scopeOf(req) });
       return;
     }
     if (req.method === "DELETE") {
@@ -417,12 +219,9 @@ export class WitnessServer {
       this.json(res, 200, { ok: true });
       return;
     }
-    if (req.method !== "POST") {
-      this.json(res, 405, { error: "Use POST to sign in or DELETE to sign out" });
-      return;
-    }
+    if (req.method !== "POST") throw new HttpError(405, "Use POST to sign in or DELETE to sign out");
     // Slow down key guessing: 5 failures per address per 10 minutes.
-    const ip = req.socket.remoteAddress ?? "unknown";
+    const ip = this.clientAddress(req);
     const recent = (this.failedSignIns.get(ip) ?? []).filter((t) => t > Date.now() - 600_000);
     if (recent.length >= 5) {
       res.setHeader("Retry-After", "600");
@@ -430,24 +229,41 @@ export class WitnessServer {
       return;
     }
     const b = await this.body(req);
-    if (!this.options.apiKey) {
+    if (!this.authRequired) {
       this.json(res, 200, { ok: true, required: false });
       return;
     }
-    if (!this.keyMatches(typeof b.apiKey === "string" ? b.apiKey : undefined)) {
+    const scope = this.scopeForKey(typeof b.apiKey === "string" ? b.apiKey : undefined);
+    if (!scope) {
       this.failedSignIns.set(ip, [...recent, Date.now()]);
-      this.log(`[Auth] Failed dashboard sign-in from ${ip}`);
+      this.log(`[Auth] Failed console sign-in from ${ip}`);
       this.json(res, 401, { error: "That access key is not valid" });
       return;
     }
     this.failedSignIns.delete(ip);
     const token = nodeCrypto.randomBytes(32).toString("base64url");
     const maxAge = 12 * 60 * 60;
-    this.sessions.set(token, Date.now() + maxAge * 1000);
+    this.sessions.set(token, { expires: Date.now() + maxAge * 1000, scope });
     // Behind a TLS proxy the cookie must also be marked Secure.
     const secure = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
     res.setHeader("Set-Cookie", `witness_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
-    this.json(res, 200, { ok: true });
+    this.json(res, 200, { ok: true, workspaces: this.visible(scope).map((w) => w.id) });
+  }
+
+  // ── Routing ───────────────────────────────────────────────────────────────
+
+  private json(res: http.ServerResponse, status: number, body: unknown): void {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(body));
+  }
+
+  private async body(req: http.IncomingMessage, limit = 5 * 1024 * 1024): Promise<any> {
+    let raw = "";
+    for await (const c of req) {
+      raw += c;
+      if (raw.length > limit) throw new HttpError(413, "Request body too large");
+    }
+    try { return raw ? JSON.parse(raw) : {}; } catch { throw new HttpError(400, "Body must be JSON"); }
   }
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -456,8 +272,8 @@ export class WitnessServer {
     if (origin && (this.options.corsOrigins ?? []).includes(origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Vary", "Origin");
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Witness-Workspace");
     }
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
@@ -467,7 +283,7 @@ export class WitnessServer {
 
     // Unauthenticated: liveness for container health checks, and signing in.
     if (req.method === "GET" && p === "/api/health") {
-      this.json(res, 200, { ok: true, auth: this.options.apiKey ? "required" : "none" });
+      this.json(res, 200, { ok: true, auth: this.authRequired ? "required" : "none" });
       return;
     }
     if (p === "/api/session") {
@@ -476,89 +292,126 @@ export class WitnessServer {
     }
 
     const isApi = p.startsWith("/api/") || p.startsWith("/v1/");
-    if (isApi && this.options.apiKey && !this.isAuthorized(req)) {
-      this.json(res, 401, { error: "Sign in required: send the API key as a Bearer token or sign in at /api/session" });
+    if (!isApi) {
+      if (req.method === "GET" && this.options.dashboardDir && (await this.serveStatic(p, res))) return;
+      this.json(res, 404, { error: "Not found" });
       return;
     }
 
+    const scope = this.scopeOf(req);
+    if (!scope) {
+      this.json(res, 401, { error: "Sign in required: send an API key as a Bearer token or sign in at /api/session" });
+      return;
+    }
+    const requested = url.searchParams.get("workspace") ?? (req.headers["x-witness-workspace"] as string | undefined);
+
+    if (req.method === "GET" && p === "/api/workspaces") {
+      this.json(res, 200, { admin: scope.all, workspaces: await Promise.all(this.visible(scope).map((w) => w.summary())) });
+      return;
+    }
+
+    // The tool gateway names its workspace in the body as well.
+    if (p.startsWith("/v1/")) {
+      const b = await this.body(req, p === "/v1/import" ? 50 * 1024 * 1024 : undefined);
+      await this.handleGateway(p, req, res, this.pick(scope, b.workspace ?? requested), b);
+      return;
+    }
+
+    const w = this.pick(scope, requested);
+    await this.handleWorkspace(p, url, req, res, w, scope);
+  }
+
+  private async handleWorkspace(p: string, url: URL, req: http.IncomingMessage, res: http.ServerResponse, w: Workspace, scope: Scope): Promise<void> {
     if (req.method === "GET" && p === "/api/status") {
-      const chain = await this.readChain();
-      const anchors = await this.readAnchors();
+      const anchors = await w.readAnchors();
       this.json(res, 200, {
         ok: true,
         product: "PegBit Witness Server",
-        targetDir: this.options.dataDir,
-        monitoring: this.evidencePath,
-        count: chain.length,
+        workspace: w.id,
+        workspaceName: w.name,
+        workspaces: this.visible(scope).map((x) => ({ id: x.id, name: x.name })),
+        count: w.count(),
         anchors: anchors.length,
         lastAnchor: anchors[anchors.length - 1]?.receipt ?? null,
-        proxy: this.options.proxy ? { port: this.options.proxy.port, upstream: this.options.proxy.upstream, failMode: "closed" } : null,
-        frozenAgents: Object.fromEntries(this.guard.frozenAgents()),
-        pendingApprovals: this.approvals.size,
-        alertDestinations: this.alerts.names(),
-        subscribers: this.clients.size,
+        proxy: w.proxyConfig ? { port: w.proxyPort ?? w.proxyConfig.port, upstream: w.proxyConfig.upstream, failMode: "closed" } : null,
+        frozenAgents: Object.fromEntries(w.guard.frozenAgents()),
+        pendingApprovals: w.pendingApprovals().length,
+        alertDestinations: w.alerts.names(),
+        policyVersion: w.policyVersion,
+        subscribers: w.subscriberCount(),
       });
       return;
     }
     if (req.method === "GET" && p === "/api/chain") {
-      const chain = await this.readChain();
-      this.json(res, 200, { ok: true, count: chain.length, chain });
+      // Paged: the latest `limit` entries, or `limit` entries before entry `before`.
+      const total = w.count();
+      const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 5000) || 5000, 1), 20000);
+      const before = url.searchParams.has("before") ? Number(url.searchParams.get("before")) : total;
+      const chain = await w.store.range(Math.max(0, before - limit), before - 1);
+      this.json(res, 200, { ok: true, count: total, total, chain, from: chain[0]?.seal.seq ?? null });
       return;
     }
     if (req.method === "GET" && p === "/api/anchors") {
-      this.json(res, 200, { ok: true, anchors: await this.readAnchors() });
+      this.json(res, 200, { ok: true, anchors: await w.readAnchors() });
       return;
     }
     if (req.method === "GET" && p === "/api/verify") {
-      this.json(res, 200, await this.verify());
+      this.json(res, 200, await w.verify());
       return;
     }
     if (req.method === "GET" && p === "/api/policy") {
-      // Decoy values are deliberately not returned: they only work while secret.
-      const { tenantId, systemId, tools, agents, untrustedSensitiveAction, decoys } = this.options.policy;
-      this.json(res, 200, {
-        tenantId, systemId, tools, agents,
-        untrustedSensitiveAction: untrustedSensitiveAction ?? "review",
-        decoyCount: decoys?.length ?? 0,
-        defaultTool: this.options.policy.defaultTool ?? null,
-        protectedResources: protectedFor(this.options),
-        escalation: this.options.policy.escalation ?? { maxViolations: 3, windowSec: 600 },
-        baseline: this.options.policy.baseline ?? { warmup: 20, action: "review" },
-        approvalTimeoutSec: this.options.approvalTimeoutSec ?? 120,
-        anchorIntervalSec: this.options.anchorIntervalSec ?? 60,
+      this.json(res, 200, w.publicPolicy());
+      return;
+    }
+    if (req.method === "PUT" && p === "/api/policy") {
+      const b = await this.body(req);
+      const result = await w.updatePolicy(b.policy, String(b.actor ?? ""), String(b.reason ?? ""));
+      this.json(res, 200, { ok: true, ...result, policy: w.publicPolicy() });
+      return;
+    }
+    if (req.method === "GET" && p === "/api/policy/history") {
+      // Without the policies themselves: decoy values must never leave the server.
+      const history = (await w.policyHistory()).map(({ policy: _p, ...meta }) => meta);
+      this.json(res, 200, { versions: history });
+      return;
+    }
+    if (req.method === "GET" && p === "/api/report.pdf") {
+      const pdf = await buildAuditorReport(w, {
+        from: url.searchParams.get("from") ?? undefined,
+        to: url.searchParams.get("to") ?? undefined,
       });
+      res.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="witness-audit-report-${w.id}-${new Date().toISOString().slice(0, 10)}.pdf"`,
+        "Cache-Control": "no-store",
+      });
+      res.end(pdf);
       return;
     }
     if (req.method === "GET" && p === "/api/agents") {
-      this.json(res, 200, { agents: this.options.policy.agents, frozen: Object.fromEntries(this.guard.frozenAgents()) });
+      this.json(res, 200, { agents: w.policy.agents, frozen: Object.fromEntries(w.guard.frozenAgents()) });
       return;
     }
     if (req.method === "GET" && p === "/api/stream") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
-      this.clients.add(res);
-      res.write(`data: ${JSON.stringify({ type: "init", chain: await this.readChain(), anchors: await this.readAnchors(), approvals: this.pendingApprovals(), dir: this.options.dataDir, file: path.basename(this.evidencePath), live: true })}\n\n`);
+      await w.subscribe(res);
       const ping = setInterval(() => res.write(": ping\n\n"), 20000);
-      req.on("close", () => { clearInterval(ping); this.clients.delete(res); });
+      req.on("close", () => { clearInterval(ping); w.unsubscribe(res); });
       return;
     }
-
     if (req.method === "GET" && p === "/api/approvals") {
-      this.json(res, 200, { approvals: this.pendingApprovals() });
+      this.json(res, 200, { approvals: w.pendingApprovals() });
       return;
     }
     const approvalMatch = /^\/api\/approvals\/([^/]+)$/.exec(p);
     if (req.method === "POST" && approvalMatch) {
       const b = await this.body(req);
       const approverId = String(b.approverId ?? "").trim();
-      if (!approverId) {
-        this.json(res, 400, { error: "approverId is required: every decision is recorded with the person who made it" });
-        return;
-      }
-      const found = this.resolveApproval(decodeURIComponent(approvalMatch[1]!), b.approved === true, approverId);
+      if (!approverId) throw new HttpError(400, "approverId is required: every decision is recorded with the person who made it");
+      const found = w.resolveApproval(decodeURIComponent(approvalMatch[1]!), b.approved === true, approverId);
       this.json(res, found ? 200 : 404, found ? { ok: true } : { error: "No pending approval with that id (it may have timed out)" });
       return;
     }
-
     if (req.method === "POST" && p === "/api/alerts/test") {
       const test: WitnessAlert = {
         id: `test_${Date.now()}`,
@@ -569,34 +422,44 @@ export class WitnessServer {
         operation: "alert_test",
         agentId: "witness_server",
         sessionId: "alert_test",
-        tenantId: this.options.policy.tenantId,
+        tenantId: w.policy.tenantId,
         riskScore: 0,
         findings: [],
         evidence: { seq: -1, hash: "none" },
         ...(this.options.dashboardUrl ? { dashboardUrl: this.options.dashboardUrl } : {}),
       };
-      this.json(res, 200, { results: await this.alerts.send(test) });
+      this.json(res, 200, { results: await w.alerts.send(test) });
       return;
     }
-
     if (req.method === "POST" && p === "/api/anchor") {
-      this.json(res, 200, { ok: true, anchor: await this.anchorNow() });
+      this.json(res, 200, { ok: true, anchor: await w.anchorNow() });
       return;
     }
-
-    if (req.method === "POST" && p === "/v1/guard/ingest") {
+    const freeze = /^\/api\/agents\/([^/]+)\/(freeze|unfreeze)$/.exec(p);
+    if (req.method === "POST" && freeze) {
       const b = await this.body(req);
-      const { scan, record } = await this.guard.ingest(String(b.text ?? ""), {
+      const agentId = decodeURIComponent(freeze[1]!);
+      const entry = freeze[2] === "freeze"
+        ? await w.guard.freeze(agentId, b.reason ?? "Frozen by operator from the console")
+        : await w.guard.unfreeze(agentId, b.operatorId ?? "console_operator");
+      this.json(res, 200, { ok: true, frozen: Object.fromEntries(w.guard.frozenAgents()), evidence: { seq: entry.seal.seq, hash: entry.seal.hash } });
+      return;
+    }
+    this.json(res, 404, { error: "Not found" });
+  }
+
+  private async handleGateway(p: string, req: http.IncomingMessage, res: http.ServerResponse, w: Workspace, b: any): Promise<void> {
+    if (req.method !== "POST") throw new HttpError(405, "Use POST");
+    if (p === "/v1/guard/ingest") {
+      const { scan, record } = await w.guard.ingest(String(b.text ?? ""), {
         agentId: b.agentId, sessionId: b.sessionId, source: (b.source ?? "document") as ContentSource, origin: b.origin ?? "unknown", trusted: b.trusted,
       });
-      this.json(res, 200, { scan, sessionTrust: this.guard.sessionTrust(b.sessionId), evidence: { seq: record.seal.seq, hash: record.seal.hash } });
+      this.json(res, 200, { scan, sessionTrust: w.guard.sessionTrust(b.sessionId), evidence: { seq: record.seal.seq, hash: record.seal.hash } });
       return;
     }
-
-    if (req.method === "POST" && p === "/v1/guard/decide") {
-      const b = await this.body(req);
+    if (p === "/v1/guard/decide") {
       try {
-        const verdict = await this.guard.decide(b.agentId, b.sessionId, b.tool, b.args);
+        const verdict = await w.guard.decide(b.agentId, b.sessionId, b.tool, b.args);
         this.json(res, 200, { allowed: true, verdict });
       } catch (err) {
         if (!(err instanceof WitnessBlockedError)) throw err;
@@ -604,34 +467,28 @@ export class WitnessServer {
       }
       return;
     }
-
-    if (req.method === "POST" && p === "/v1/guard/result") {
-      const b = await this.body(req);
-      const entry = await this.guard.recordResult({
+    if (p === "/v1/guard/result") {
+      const entry = await w.guard.recordResult({
         agentId: b.agentId, sessionId: b.sessionId, tool: b.tool, ok: b.ok !== false,
         inputHash: b.inputHash, outputHash: b.outputHash, latencyMs: b.latencyMs, error: b.error,
       });
       this.json(res, 200, { evidence: { seq: entry.seal.seq, hash: entry.seal.hash } });
       return;
     }
-
-    const freeze = /^\/api\/agents\/([^/]+)\/(freeze|unfreeze)$/.exec(p);
-    if (req.method === "POST" && freeze) {
-      const b = await this.body(req);
-      const agentId = decodeURIComponent(freeze[1]!);
-      const entry = freeze[2] === "freeze"
-        ? await this.guard.freeze(agentId, b.reason ?? "Frozen by operator from the dashboard")
-        : await this.guard.unfreeze(agentId, b.operatorId ?? "dashboard_operator");
-      this.json(res, 200, { ok: true, frozen: Object.fromEntries(this.guard.frozenAgents()), evidence: { seq: entry.seal.seq, hash: entry.seal.hash } });
+    if (p === "/v1/import") {
+      const result = await w.importRecords(String(b.source ?? ""), b.records, String(b.importedBy ?? "api"));
+      this.json(res, 200, { ok: true, workspace: w.id, ...result });
       return;
     }
-
-    if (req.method === "GET" && this.options.dashboardDir && (await this.serveStatic(p, res))) return;
-
     this.json(res, 404, { error: "Not found" });
   }
 
-  /** Serves the built dashboard so one address gives the UI and the API. */
+  private clientAddress(req: http.IncomingMessage): string {
+    const forwarded = this.options.trustProxy ? String(req.headers["x-forwarded-for"] ?? "").split(",").map((s) => s.trim()).filter(Boolean).pop() : undefined;
+    return forwarded ?? req.socket.remoteAddress ?? "unknown";
+  }
+
+  /** Serves the built console so one address gives the UI and the API. */
   private async serveStatic(urlPath: string, res: http.ServerResponse): Promise<boolean> {
     // The console loads its own files by relative path, so it lives at /console/.
     if (urlPath === "/" || urlPath === "/dashboard" || urlPath === "/console") {
@@ -640,11 +497,7 @@ export class WitnessServer {
       return true;
     }
     const root = path.resolve(this.options.dashboardDir!);
-    const aliases: Record<string, string> = {
-      "/verifier": "verifier.html",
-      "/brief": "brief.html",
-      "/proposal": "proposal.html",
-    };
+    const aliases: Record<string, string> = { "/verifier": "verifier.html", "/brief": "brief.html", "/proposal": "proposal.html" };
     const rel = aliases[urlPath] ?? decodeURIComponent(urlPath).replace(/^\/+/, "");
     // Only the console and the read-only pages. The classic dashboard renders
     // evidence text as HTML and must never be served next to live data.
@@ -659,4 +512,9 @@ export class WitnessServer {
     res.end(await fsp.readFile(file));
     return true;
   }
+}
+
+function requireOpt<T>(v: T | undefined, name: string): T {
+  if (v === undefined) throw new Error(`WitnessServer needs ${name} (or a workspaces list)`);
+  return v;
 }

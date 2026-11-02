@@ -1,6 +1,6 @@
 # COMMERCIAL & TECHNICAL PROPOSAL
 
-## PegBit Witness™: The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI
+## PegBit Witness™: The Tamper-Evident Evidence and Control Layer for Enterprise AI
 
 **Document Reference:** PBW-PROP-2026-V2.0  
 **Confidentiality:** Enterprise Client Confidential / Proprietary  
@@ -11,7 +11,7 @@
 
 ### Executive Summary
 
-As enterprises transition from experimental generative AI to autonomous, agentic workflows (credit adjudication, claims processing, medical summarization, algorithmic trade reconciliation, and automated customer interaction), **the legal and regulatory exposure shifts from model accuracy to non-repudiation and chain of custody.**
+As enterprises transition from experimental generative AI to autonomous, agentic workflows (credit adjudication, claims processing, medical summarization, algorithmic trade reconciliation, and automated customer interaction), **the legal and regulatory exposure shifts from model accuracy to provable records and chain of custody.**
 
 Today, enterprises rely on internal logging frameworks (APM, Datadog, Elasticsearch, CloudWatch) to track AI behavior. **In an investigation, regulatory enforcement action, or civil lawsuit, mutable application logs are legally insufficient.** Any system where an internal system administrator or database engineer can alter, drop, or re-order log entries fails the threshold of independent legal evidence.
 
@@ -35,12 +35,12 @@ Enterprises deploying AI without cryptographic evidence face acute statutory and
 |---|---|---|
 | **EU AI Act (Articles 12 & 19)** | High-risk AI systems must automatically log events over their lifetime to ensure traceability of outputs and post-market compliance. | Mutable database logs fail the requirement for independent technical traceability. |
 | **SEC Rule 17a-4 / FINRA 4511** | Books, records, and algorithmic decision pathways must be stored in Write-Once-Read-Many (WORM) unalterable formats. | Cloud APM / relational databases allow schema modifications and record truncation by root admins. |
-| **HIPAA & HITECH Act** | Strict audit trails recording every access, transmission, or autonomous modification of Protected Health Information (PHI). | Lack of cryptographic non-repudiation makes it impossible to prove an agent was not manipulated. |
-| **Federal Rules of Evidence (FRE 902(13)/(14))** | Self-authenticating electronic evidence requires certification by a qualified person and verifiable cryptographic hash check. | Unsealed text logs require extensive and disputable digital forensics in litigation. |
+| **HIPAA & HITECH Act** | Strict audit trails recording every access, transmission, or autonomous modification of Protected Health Information (PHI). | Without tamper-evident records it is hard to show an agent was not manipulated. |
+| **Federal Rules of Evidence (FRE 902(13)/(14))** | Self-authentication requires a certification by a qualified person; verifiable hash checks support that person's review. | Unsealed text logs require extensive and disputable digital forensics in litigation. |
 
 ---
 
-### 2. Technical Architecture & Non-Repudiation Model
+### 2. Technical Architecture & Evidence Model
 
 PegBit Witness establishes a mathematically unalterable chain-of-custody through four architectural pillars:
 
@@ -85,7 +85,7 @@ PegBit Witness establishes a mathematically unalterable chain-of-custody through
    Where $\text{Canonical}()$ enforces deterministic RFC 8785 JSON key-ordering. If any party alters a single character in the customer's vault, the payload hash decouples from the immutable chain.
 
 #### B. Anti-Truncation via RFC 3161 Merkle Anchoring
-* While internal hash chaining guarantees that no historical record can be modified or re-ordered, it leaves the "tail-truncation" vector open (i.e., a rogue administrator deleting the most recent 100 blocks).
+* While internal hash chaining makes any change or reordering of historical records detectable, it leaves the "tail-truncation" vector open (i.e., a rogue administrator deleting the most recent 100 blocks).
 * PegBit Witness aggregates consecutive blocks into an hourly Merkle Tree.
 * The Merkle Root is submitted to a globally trusted, external **RFC 3161 Timestamp Authority (TSA)** signed by a FIPS 140-2 Level 3 Hardware Security Module.
 * **Result:** Rolling back, truncating or rebuilding the audit log no longer matches the publicly timestamped Merkle roots, so the change is detected. Receipts are themselves chained, so a deleted receipt is detected too.

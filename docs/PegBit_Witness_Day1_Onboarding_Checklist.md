@@ -110,7 +110,7 @@ node --experimental-strip-types src/cli.ts keygen --out-private ./keys/witness_p
 ```
 
 ### Step 4.2: Configure Public RFC 3161 TSA
-Select your organization's certified TSA endpoint:
+Select your organization's trusted timestamp authority (TSA) endpoint:
 - DigiCert TSA: `http://timestamp.digicert.com`
 - Sectigo / Comodo: `http://timestamp.sectigo.com`
 - FreeTSA: `https://freetsa.org/tsr`

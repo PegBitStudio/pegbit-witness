@@ -37,7 +37,8 @@ Run the agents in a second terminal.
 | 5. Kill switch (1 min) | "Your team can freeze any agent by hand." | **Agents** page: Unfreeze, then Freeze with a reason; run the normal task again and it is refused. Unfreeze. |
 | 6. Python too (1 min) | "Most of your agents are Python. Same protection, a decorator per tool." | `python examples/demo/python_agent.py` |
 | 7. Cover-up (3 min) | "An insider edits the log to hide the block." | `npm run demo:tamper` — detected and located. Then `npm run demo:tamper -- --rebuild` — every hash recomputed; caught anyway by the DigiCert timestamps. `npm run demo:tamper -- --restore`. On **Evidence & integrity**, click **Verify now** after tampering to show the failure, and again after restoring. |
-| 8. Proof (2 min) | "This is what you hand your auditor." | **Evidence & integrity**: the DigiCert anchors and **Export evidence**. Then **Open offline verifier**. |
+| 8. Proof (2 min) | "This is what you hand your auditor." | **Evidence & integrity**: the DigiCert anchors, **Auditor report (PDF)** (open it: summary, security events, approvals, policy history, how to verify) and **Export evidence**. Then **Open offline verifier**. |
+| 8b. Change control (1 min, optional) | "Policy changes are evidence too." | **Policy & integrations → Edit policy**: change `untrustedSensitiveAction` to `block`, enter your name and a reason, save. Version 2 is live at once, appears in **Policy versions**, and a "Policy changed" row appears in **Activity**. Change it back afterwards the same way. |
 | 9. Deployment (1 min) | "Installing it is one command in your environment." | Show `docker compose -f deploy/docker-compose.yml up -d --build` and the Slack/Teams/Splunk/Sentinel alert settings. |
 
 ## If something goes wrong

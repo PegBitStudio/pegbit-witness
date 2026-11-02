@@ -1,6 +1,6 @@
 # PegBit Witness™ — Enterprise Outbound Outreach Sequences
 **Target Audience:** Chief Risk Officers (CRO), Chief Information Security Officers (CISO), Heads of Model Risk Management (MRM), General Counsels.  
-**Tone:** Institutional, technically authoritative, risk-oriented, non-hype. Avoid buzzwords like "supercharge" or "revolutionize." Speak the language of board oversight, court admissibility (FRE 902(13)), and statutory compliance (ISO 42001, EU AI Act, OCC 2011-12).
+**Tone:** Institutional, technically authoritative, risk-oriented, non-hype. Avoid buzzwords like "supercharge" or "revolutionize." Speak the language of board oversight, evidence integrity (supporting FRE 902(13) review), and the frameworks buyers already use (ISO 42001, EU AI Act, OCC 2011-12).
 
 ---
 
@@ -8,19 +8,19 @@
 **Target Titles:** Chief Risk Officer, Head of Model Risk Management, Head of Algorithmic Governance  
 **Pain Point:** Credit underwriting, fraud screening, and wealth advising LLMs generating decisions that examiners (OCC, CFPB, Fed) or plaintiffs can challenge as untraceable or post-hoc fabricated.
 
-### Email 1: The Initial Inquiry (The Courtroom & Examiner Blindspot)
+### Email 1: The Initial Inquiry (The Examiner Blindspot)
 **Subject:** Model risk question regarding [Company]'s LLM credit/risk pipelines  
 
 `{{FirstName}}`,
 
 When [Company]'s commercial lending or fraud models make an automated or AI-assisted adverse decision, how does your Model Risk Management team prove to the OCC or in federal court that the logged prompt, context chunks, and model output were not altered retroactively?
 
-In standard architectures, audit logs reside in standard relational databases or CloudWatch. Opposing counsel and regulators readily point out that any database administrator or compromised service account could mutate or backdate those records, failing Federal Rules of Evidence 902(13)/(14) self-authentication.
+In standard architectures, audit logs reside in standard relational databases or CloudWatch. Opposing counsel and regulators readily point out that any database administrator or compromised service account could mutate or backdate those records, which makes them hard to authenticate under Federal Rules of Evidence 902(13)/(14).
 
 We built **PegBit Witness™** to solve this:
 1. **Zero-Knowledge Split Plane:** Customer PII stays 100% inside your VPC/CMEK. Only canonical SHA-256 state hashes leave.
 2. **Cryptographic Sealing:** Every decision is linked via deterministic hash chaining (RFC 8785 canonical JSON) and RFC 6962 Merkle trees.
-3. **Public Non-Repudiation:** Periodic batches are timestamped against independent RFC 3161 public authorities, creating mathematical proof of exact decision state.
+3. **Public timestamps:** Periodic batches are timestamped by independent RFC 3161 public authorities, so anyone can check what was recorded and when.
 
 We are running 30-day production pilots with Tier-1 risk teams—integrated in 15 minutes via a zero-code drop-in proxy.
 
@@ -41,7 +41,7 @@ Following up on my note below.
 
 Most Model Risk teams we speak with assume their existing observability platforms (Datadog, Arize, LangSmith) satisfy governance requirements. However:
 - Observability platforms track *performance and latency*.
-- They do **not** provide cryptographic non-repudiation or tamper-evidence.
+- They do **not** provide cryptographic tamper-evidence or public timestamps.
 - Under ISO/IEC 42001:2023 (Clause 9/10) and EU AI Act (Art. 12/19), regulators require unalterable event logging that proves chain-of-custody.
 
 We published an independent, air-gapped HTML verifier that allows external auditors to drop an evidence file into a disconnected browser and verify cryptographic mathematical integrity in under 200ms.
@@ -73,7 +73,7 @@ Best regards,
 
 ### LinkedIn InMail / Connection Message (Banking CRO)
 > **Connection Request Note (300 char limit):**  
-> `{{FirstName}}`, quick question: If examiners ask for unalterable proof of an automated credit or risk LLM decision from 6 months ago, can [Company] cryptographically prove the log wasn't edited in your database? We built the cryptographic evidence layer for AI model risk (FRE 902(13)). Worth a brief connection?
+> `{{FirstName}}`, quick question: If examiners ask for verifiable proof of an automated credit or risk LLM decision from 6 months ago, can [Company] cryptographically prove the log wasn't edited in your database? We built a tamper-evident evidence layer for AI model risk. Worth a brief connection?
 
 ---
 
@@ -82,13 +82,13 @@ Best regards,
 **Pain Point:** Clinical documentation copilots, prior authorization LLMs, and triage assistants hallucinating or drifting, triggering massive HIPAA liability and medical malpractice claims where records must be unimpeachable.
 
 ### Email 1: The Clinical Risk & Malpractice Blindspot
-**Subject:** Admissibility of clinical AI logs in patient disputes at [Company]  
+**Subject:** Proving what your clinical AI did at [Company]  
 
 `{{FirstName}}`,
 
 When a clinical summarization copilot or automated prior-authorization pipeline assists in patient diagnosis or billing approval, what level of cryptographic proof does [Company] retain to defend the system during a malpractice review or CMS audit?
 
-If patient encounter logs reside in mutable database tables, defense counsel cannot assert non-repudiation under FRE 902(13) or HIPAA Security Rule §164.312(c)(2) (Data Integrity).
+If patient encounter logs reside in mutable database tables, it is hard to show they were not changed, which matters for FRE 902(13) authentication and the HIPAA Security Rule §164.312(c)(2) (Data Integrity).
 
 **PegBit Witness™** provides clinical enterprises with an air-gapped, zero-knowledge cryptographic evidence layer:
 - **Zero PHI Exposure:** Patient notes and identifiable health data never leave your HIPAA-compliant VPC. Only SHA-256 hashes are anchored.
@@ -104,7 +104,7 @@ PegBit Witness™
 ---
 
 ### Email 2: Clinical Citation Verification & Drift
-**Subject:** Re: Admissibility of clinical AI logs in patient disputes at [Company]  
+**Subject:** Re: Proving what your clinical AI did at [Company]  
 
 `{{FirstName}}`,
 

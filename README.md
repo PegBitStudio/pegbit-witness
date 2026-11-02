@@ -1,6 +1,6 @@
 # PegBit Witness™
 
-**The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI.**
+**The tamper-evident evidence and control layer for enterprise AI.**
 
 > *"Can you show me what your AI has been doing, and mathematically prove under oath that nobody edited that?"*
 
@@ -10,7 +10,7 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 
 ## 1. Why PegBit Witness Exists
 
-1. **AI Accountability is Legal, Not Just Technical:** Regulated industries (financial services, healthcare, defense, insurance, legal) cannot rely on mutable database logs. If an admin or database engineer can modify a log entry, it is inadmissible as legal evidence.
+1. **AI Accountability is Legal, Not Just Technical:** Regulated industries (financial services, healthcare, defense, insurance, legal) cannot rely on mutable database logs. If an admin or database engineer can modify a log entry, it is hard to rely on as evidence.
 2. **Zero-Trust Split-Plane Privacy:** Sensitive customer PII, banking records, and trade secrets remain inside the client's private VPC. Witness seals only canonical SHA-256 hashes, sequence numbers, and cryptographic proofs.
 3. **Anti-Truncation via RFC 3161 Merkle Anchoring:** Continuous SHA-256 chains are batched into Merkle trees and notarized by a public RFC 3161 Timestamp Authority (tested against DigiCert's public TSA; a local mock is used for offline development).
 4. **Independent Offline Verifiability:** Auditors from PwC, EY, Deloitte, or regulators can verify evidence bundles offline in an air-gapped browser without relying on PegBit servers.
@@ -48,7 +48,7 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 │   ├── alerts.ts              # Alerts to Slack, Teams, Splunk HEC, CEF/syslog (Sentinel, QRadar), webhooks
 │   ├── proxy.ts               # Model gateway (fail-open streaming, or fail-closed + guarded)
 │   ├── storage.ts             # Append-only durable JSONL storage sink (fdatasync + mutex)
-│   ├── anchor.ts              # RFC 3161 Timestamping & Ed25519 digital signatures (FRE 902(13))
+│   ├── anchor.ts              # RFC 3161 Timestamping & Ed25519 digital signatures (supports FRE 902(13) review)
 │   ├── assured.ts             # Rung 2: Witness Assured (Traffic synthesis & drift scoring)
 │   ├── ground.ts              # Rung 3: Witness Ground (Deterministic citation verification)
 │   ├── route.ts               # Rung 4: Witness Route (Policy routing, failover, GDPR data residency)
@@ -108,6 +108,18 @@ See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) for the full script.
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 Dashboard and API on http://localhost:3001; point agents' model base URL at http://localhost:8080. Set `WITNESS_API_KEY` and alert variables (`WITNESS_SLACK_WEBHOOK`, `WITNESS_TEAMS_WEBHOOK`, `WITNESS_SPLUNK_HEC_URL`/`_TOKEN`, `WITNESS_SYSLOG`) in the environment. Without Docker: `npm run build && npm run serve:witness -- --policy ./policy.json --proxy-port 8080`.
+
+### Hosted, several customers, HTTPS
+`deploy/hosting/` runs Witness behind Caddy (automatic TLS) with one workspace per customer or team, each with its own key, evidence and model gateway: `witness serve --config workspaces.json`. Guide: [docs/HOSTING.md](docs/HOSTING.md). Marketplace listing drafts: [docs/MARKETPLACE_LISTING.md](docs/MARKETPLACE_LISTING.md).
+
+### Enterprise features
+- **Policy editing in the console** (Policy & integrations → Edit policy). Each change needs a name and a reason, applies live, is kept as a hash-chained version and is sealed in the evidence.
+- **Auditor report (PDF)** from Evidence & integrity, or `GET /api/report.pdf?from=&to=`.
+- **Models:** OpenAI, Anthropic and Gemini request formats through the gateway (API keys in URLs are redacted from evidence).
+- **Other AI products' audit logs:** `witness import export.csv --source chatgpt-enterprise` seals vendor exports (JSON, JSON Lines, CSV), marked as not seen or controlled by Witness.
+- **Large evidence:** indexed store; the console loads the latest 5,000 entries and pages back with "Load older".
+- **Injection detection:** keyword rules plus a trained detector (`scripts/train-detector.ts`). On 25 hand-written attacks it never saw, the rules alone catch 8% and rules plus detector 68%, with no false alarms on 28 normal texts, including agent rule books. The taint controls cover what detection misses: after reading outside content, sensitive actions need approval or are blocked.
+- **Optional AI second opinion:** `WITNESS_SECOND_OPINION=anthropic` with `ANTHROPIC_API_KEY` asks Claude about outside content the local checks passed. It can only add suspicion, never clear it, and sends that content to Anthropic, so it is off by default.
 
 ### AI coding assistants (Claude Code, Gemini CLI, Kiro CLI)
 One hook script lets Witness approve or block every command, edit and web fetch these assistants make, using their own hook features. Setup, policy template and per-tool settings: [docs/CODING_AGENTS.md](docs/CODING_AGENTS.md).
@@ -184,7 +196,7 @@ node --experimental-strip-types src/cli.ts verify ./data/evidence.jsonl
 # Anchor batch to external RFC 3161 Timestamp Authority
 node --experimental-strip-types src/cli.ts anchor ./data/evidence.jsonl --batch q4_fintech_01
 
-# Generate a formal, printable ISO 42001 & FRE 902(13) HTML compliance report
+# Generate a printable evidence report mapped to ISO 42001 and FRE 902(13)
 node --experimental-strip-types src/cli.ts export-report ./data/evidence.jsonl --out ./reports/compliance.html
 ```
 
@@ -199,7 +211,7 @@ npm run test:all
 * **TypeScript:** 56 tests across 18 test suites (Node.js 24 native test runner).
 * **Python:** 6 tests covering cross-language JCS hash parity, sealing, and decorators (Python 3.12+).
 * **CI/CD Compliance Gate:** `npm run gate` validates cryptographic continuity and drift limits.
-* **Audit Package Generator:** `npm run report` exports courtroom-admissible evidentiary certificates.
+* **Audit Package Generator:** `npm run report` exports a printable evidence report with a draft custodian declaration for a qualified person to review.
 * **Result:** 100% passing in < 600ms.
 
 ---

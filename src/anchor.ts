@@ -1,10 +1,10 @@
 /**
  * PegBit Witness — Institutional RFC 3161 & Ed25519 Anchoring Engine
  * 
- * Enterprise Non-Repudiation:
- * 1. Asymmetric Ed25519 Digital Signatures (FRE 902(13) attribution to enterprise identity)
+ * Tamper-evident proof:
+ * 1. Asymmetric Ed25519 Digital Signatures (attributes each batch to the enterprise's key)
  * 2. RFC 3161 Hardware Security Module (HSM) Timestamp Notarization
- * 3. Immutable AnchorReceipts binding Merkle roots to certified external time
+ * 3. Immutable AnchorReceipts binding Merkle roots to an external timestamp authority
  */
 
 import nodeCrypto from "node:crypto";

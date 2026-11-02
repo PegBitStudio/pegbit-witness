@@ -5,7 +5,7 @@
  * 1. Deterministically verifies that model claims are supported by authorized knowledge sources
  * 2. Catches fabricated citations and hallucinated quotes
  * 3. Enforces confidence thresholds: answers lacking evidence are flagged or safely quarantined
- * 4. Binds verified citation hashes into PayloadProof.contextHashes for immutable non-repudiation
+ * 4. Binds verified citation hashes into PayloadProof.contextHashes so later changes are detectable
  */
 
 import { canonical, sha256 } from "./audit.ts";

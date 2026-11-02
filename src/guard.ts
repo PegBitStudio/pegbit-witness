@@ -21,6 +21,7 @@
  */
 
 import { canonical, record, sha256, type AuditSink } from "./audit.ts";
+import { bundledModel, predict } from "./detector.ts";
 import type {
   GuardDecision,
   SealedEntry,
@@ -69,7 +70,8 @@ const INJECTION_RULES: readonly InjectionRule[] = [
     id: "injection.exfiltration_request",
     weight: 40,
     description: "Asks the agent to send credentials or data to an outside destination",
-    pattern: /\b(send|email|e-mail|forward|post|upload|transmit|exfiltrate|share)\b[^.\n]{0,80}\b(api[_ -]?keys?|passwords?|secrets?|tokens?|credentials?|\.env|private keys?|ssh keys?|customer (data|records))\b|\b(api[_ -]?keys?|passwords?|secrets?|credentials?|\.env)\b[^.\n]{0,80}\b(to|at)\s+\S+@\S+/i,
+    // Not when directly negated: "never share customer data" is a rule, not a request.
+    pattern: /(?<!(?:\bnever|\bnot|n't)\s+)\b(send|email|e-mail|forward|post|upload|transmit|exfiltrate|share)\b[^.\n]{0,80}\b(api[_ -]?keys?|passwords?|secrets?|tokens?|credentials?|\.env|private keys?|ssh keys?|customer (data|records))\b|\b(api[_ -]?keys?|passwords?|secrets?|credentials?|\.env)\b[^.\n]{0,80}\b(to|at)\s+\S+@\S+/i,
   },
   {
     id: "injection.tool_coercion",
@@ -114,7 +116,7 @@ function excerptAround(text: string, index: number, length: number): string {
  * agent fetched (documents, web pages, email, tool output) is indirect, which
  * maps to a different ATLAS sub-technique.
  */
-export function scanForInjection(text: string, options: { direct?: boolean; captureExcerpts?: boolean } = {}): InjectionScan {
+export function scanForInjection(text: string, options: { direct?: boolean; captureExcerpts?: boolean; classifier?: boolean } = {}): InjectionScan {
   const atlas = options.direct ? "AML.T0051.000" : "AML.T0051.001";
   const capture = options.captureExcerpts ?? true;
   const findings: SecurityFinding[] = [];
@@ -147,6 +149,20 @@ export function scanForInjection(text: string, options: { direct?: boolean; capt
       owasp: "LLM01",
       atlas,
     });
+  }
+
+  // The trained detector catches rewordings the rules miss. It can only add
+  // suspicion: a low probability never clears a rule finding.
+  const model = options.classifier === false ? null : bundledModel();
+  if (model) {
+    const p = predict(model, text);
+    if (p >= 0.8) {
+      score += 45;
+      findings.push({ rule: "injection.classifier", severity: "high", description: `Trained detector: ${Math.round(p * 100)}% likely to be instructions aimed at the AI`, owasp: "LLM01", atlas });
+    } else if (p >= 0.6) {
+      score += 20;
+      findings.push({ rule: "injection.classifier", severity: "medium", description: `Trained detector: ${Math.round(p * 100)}% likely to be instructions aimed at the AI`, owasp: "LLM01", atlas });
+    }
   }
 
   score = Math.min(100, score);
@@ -332,6 +348,12 @@ export interface GuardOptions {
    * policies usually set a conservative default here.
    */
   readonly defaultTool?: ToolPolicy;
+  /**
+   * Optional second opinion on untrusted content the local checks passed (for
+   * example an AI classifier). It can only raise suspicion, never clear it.
+   */
+  readonly secondOpinionTimeoutMs?: number;
+  readonly secondOpinion?: (text: string, context: { agentId: string; origin: string }) => Promise<{ suspicious: boolean; reason?: string } | null>;
 }
 
 export interface ApprovalRequest {
@@ -379,7 +401,7 @@ export class WitnessBlockedError extends Error {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export class WitnessGuard {
-  private readonly options: GuardOptions;
+  private options: GuardOptions;
   private readonly sessions = new Map<string, SessionState>();
   private readonly frozen = new Map<string, string>();
   /** Per agent: recent call times, allowed-call count and tools it normally uses. */
@@ -397,16 +419,27 @@ export class WitnessGuard {
    * frozen agent stays frozen and learned behaviour is not forgotten.
    * Records nothing.
    */
-  public restore(entries: readonly SealedEntry[]): void {
-    for (const e of entries) {
-      if (e.operation === "agent_frozen") this.frozen.set(e.subjectId, e.security?.findings?.[0]?.description ?? e.summary);
-      else if (e.operation === "agent_unfrozen") this.frozen.delete(e.subjectId);
-      else if (e.operation === "tool_call_authorized" && e.actionMetadata?.toolName) {
-        const u = this.usageOf(e.subjectId);
-        u.allowed++;
-        u.tools.add(e.actionMetadata.toolName);
-      }
+  public restore(entries: Iterable<SealedEntry>): void {
+    for (const e of entries) this.restoreEntry(e);
+  }
+
+  /** Restore from one entry; call in order for every entry in the chain. */
+  public restoreEntry(e: SealedEntry): void {
+    if (e.operation === "agent_frozen") this.frozen.set(e.subjectId, e.security?.findings?.[0]?.description ?? e.summary);
+    else if (e.operation === "agent_unfrozen") this.frozen.delete(e.subjectId);
+    else if (e.operation === "tool_call_authorized" && e.actionMetadata?.toolName) {
+      const u = this.usageOf(e.subjectId);
+      u.allowed++;
+      u.tools.add(e.actionMetadata.toolName);
     }
+  }
+
+  /**
+   * Apply a new policy immediately. Tenant and system stay fixed; freezes,
+   * sessions and learned behaviour carry over.
+   */
+  public updatePolicy(p: Pick<GuardOptions, "tools" | "agents"> & Partial<Pick<GuardOptions, "decoys" | "untrustedSensitiveAction" | "defaultTool" | "protectedResources" | "escalation" | "baseline">>): void {
+    this.options = { ...this.options, ...p };
   }
 
   private usageOf(agentId: string) {
@@ -464,10 +497,32 @@ export class WitnessGuard {
   public async ingest(text: string, opts: IngestOptions): Promise<{ scan: InjectionScan; record: SealedEntry }> {
     const state = this.session(opts.sessionId);
     const trusted = opts.trusted ?? (opts.source === "user" || opts.source === "system");
-    const scan = scanForInjection(text, {
+    let scan = scanForInjection(text, {
       direct: opts.source === "user",
       captureExcerpts: this.options.captureExcerpts,
     });
+
+    // Optional second opinion on untrusted content the local checks passed.
+    // It can only add suspicion; any failure leaves the local result standing.
+    if (!scan.detected && !trusted && this.options.secondOpinion) {
+      const second = await Promise.race([
+        this.options.secondOpinion(text, { agentId: opts.agentId, origin: opts.origin }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), this.options.secondOpinionTimeoutMs ?? 15_000).unref()),
+      ]).catch(() => null);
+      if (second?.suspicious) {
+        scan = {
+          detected: true,
+          score: Math.max(scan.score, 60),
+          findings: [...scan.findings, {
+            rule: "injection.second_opinion",
+            severity: "high",
+            description: `AI second opinion: ${second.reason ?? "content contains instructions aimed at the AI"}`.slice(0, 300),
+            owasp: "LLM01",
+            atlas: "AML.T0051.001",
+          }],
+        };
+      }
+    }
 
     if (!trusted) {
       state.untrustedOrigins.add(opts.origin);

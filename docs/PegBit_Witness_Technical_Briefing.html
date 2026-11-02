@@ -1,0 +1,533 @@
+<title>Witness Technical Briefing</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky contents rail on the left, one reading column on the right; one column on phones. */
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --ink: #18202c;
+  --muted: #5a6577;
+  --line: #dde2ea;
+  --accent: #1d56c2;
+  --accent-soft: #e6eefb;
+  --seal: #a25b06;
+  --seal-soft: #fbf0e1;
+  --ok: #1d7a4b; --ok-soft: #e3f3ea;
+  --warn: #9a6400; --warn-soft: #fcf1da;
+  --crit: #b4322b; --crit-soft: #fbe6e4;
+  --code-bg: #eef1f5;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141c; --surface: #161d28; --ink: #e5eaf2; --muted: #9aa6b8; --line: #2a3443;
+    --accent: #7aa7ff; --accent-soft: #1b2a45; --seal: #e7a95a; --seal-soft: #33260f;
+    --ok: #6fd3a0; --ok-soft: #13301f; --warn: #f1c46b; --warn-soft: #33290f; --crit: #ff8f86; --crit-soft: #3a1714;
+    --code-bg: #1d2533; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141c; --surface: #161d28; --ink: #e5eaf2; --muted: #9aa6b8; --line: #2a3443;
+  --accent: #7aa7ff; --accent-soft: #1b2a45; --seal: #e7a95a; --seal-soft: #33260f;
+  --ok: #6fd3a0; --ok-soft: #13301f; --warn: #f1c46b; --warn-soft: #33290f; --crit: #ff8f86; --crit-soft: #3a1714;
+  --code-bg: #1d2533; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.62 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 14px; }
+nav.toc .label { font: 600 11px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: s; }
+nav.toc a { display: flex; gap: 10px; padding: 5px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+nav.toc a::before { counter-increment: s; content: counter(s, decimal-leading-zero); font: 500 12px/1.7 var(--mono); color: var(--muted); }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); outline: none; }
+main { min-width: 0; display: grid; gap: 64px; }
+header.cover { display: grid; gap: 18px; padding-bottom: 32px; border-bottom: 1px solid var(--line); }
+.eyebrow { font: 600 12px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--seal); }
+h1 { font: 800 clamp(34px, 5vw, 52px)/1.05 var(--display); letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+h2 { font: 700 28px/1.15 var(--display); letter-spacing: -.01em; margin: 0 0 6px; text-wrap: balance; }
+h3 { font: 700 18px/1.3 var(--display); margin: 28px 0 8px; }
+p { margin: 0 0 14px; max-width: 70ch; }
+.lede { font-size: 19px; color: var(--muted); max-width: 64ch; }
+section { display: grid; gap: 6px; scroll-margin-top: 24px; }
+section > .sub { color: var(--muted); margin-bottom: 14px; max-width: 70ch; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--mono); font-size: .9em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+pre.code { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 13px/1.6 var(--mono); margin: 0 0 14px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.facts div { background: var(--surface); padding: 14px 16px; display: grid; gap: 2px; }
+.facts b { font: 700 24px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.facts span { font-size: 13px; color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin-bottom: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { font: 600 12px/1.3 var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.k { font-weight: 600; white-space: nowrap; }
+.pill { display: inline-block; font: 600 12px/1 var(--body); padding: 5px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.crit { background: var(--crit-soft); color: var(--crit); }
+.pill.info { background: var(--accent-soft); color: var(--accent); }
+.note { border: 1px solid var(--line); border-left: 4px solid var(--seal); background: var(--seal-soft); border-radius: 8px; padding: 14px 16px; margin: 6px 0 16px; }
+.note p:last-child { margin: 0; }
+.note.blue { border-left-color: var(--accent); background: var(--accent-soft); }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 14px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.panel h3 { margin-top: 0; }
+.panel ul { margin: 0; padding-left: 18px; }
+ul.tight { margin: 0 0 14px; padding-left: 20px; max-width: 70ch; }
+ul.tight li { margin-bottom: 6px; }
+ol.steps { list-style: none; counter-reset: st; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; max-width: 76ch; }
+ol.steps li { counter-increment: st; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; }
+ol.steps li::before { content: counter(st); font: 700 14px/30px var(--display); text-align: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; margin-bottom: 14px; }
+.diagram svg { display: block; min-width: 760px; width: 100%; height: auto; }
+.diagram text { font-family: var(--body); fill: var(--ink); }
+.diagram .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.diagram .core { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.diagram .store { fill: var(--seal-soft); stroke: var(--seal); stroke-width: 1.5; }
+.diagram .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+.diagram .small { font-size: 12px; fill: var(--muted); }
+.diagram .title { font-weight: 600; font-size: 14px; }
+.diagram .grp { font: 600 11px var(--body); letter-spacing: .1em; fill: var(--muted); }
+dl.qa { display: grid; gap: 14px; margin: 0; max-width: 76ch; }
+dl.qa dt { font-weight: 600; }
+dl.qa dd { margin: 4px 0 0; color: var(--ink); }
+dl.qa dd p { margin-bottom: 6px; }
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 18px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 24px 60px; }
+  nav.toc { position: static; }
+  nav.toc ol { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Contents">
+    <div class="label">Contents</div>
+    <ol>
+      <li><a href="#summary">In one page</a></li>
+      <li><a href="#netwit">Who we are meeting</a></li>
+      <li><a href="#architecture">Architecture</a></li>
+      <li><a href="#flow">One action, end to end</a></li>
+      <li><a href="#security">Detection and control</a></li>
+      <li><a href="#evidence">Evidence and proof</a></li>
+      <li><a href="#integrations">Ways to connect</a></li>
+      <li><a href="#console">The console</a></li>
+      <li><a href="#deploy">Deployment</a></li>
+      <li><a href="#api">API reference</a></li>
+      <li><a href="#quality">Quality and numbers</a></li>
+      <li><a href="#limits">What is not built</a></li>
+      <li><a href="#demo">Demo day</a></li>
+      <li><a href="#qa">Hard questions</a></li>
+      <li><a href="#repo">Repository map</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="cover">
+      <div class="eyebrow">PegBit Studio · Internal · Head of Technology briefing</div>
+      <h1>PegBit Witness, from top to bottom</h1>
+      <p class="lede">Witness sits between AI agents and the tools and models they use. It checks every action against policy before it runs, stops attacks hidden in content, contains agents that go too far, and keeps a tamper-evident record that anyone can verify offline.</p>
+      <div class="meta">
+        <span>State as of 1 November 2026</span>
+        <span>Branch <code>feature/enterprise-expansion</code> (commit <code>463585e</code>)</span>
+        <span>Frozen demo build: tag <code>demo-2026-11-04</code></span>
+        <span>Partner demo: Wednesday 4 November 2026</span>
+      </div>
+      <div class="cols" style="margin:0">
+        <div class="panel"><h3>Witness, live</h3><p style="margin:0"><a href="https://witness.pegbitstudio.com" target="_blank" rel="noopener">witness.pegbitstudio.com</a><br><span style="color:var(--muted);font-size:14px">Opens the console. With no server attached it shows a recorded sample run.</span></p></div>
+        <div class="panel"><h3>Netwit partner brief</h3><p style="margin:0"><a href="https://drive.google.com/file/d/1w19RJeGQ5FCSiTIFsV07bmbolLGASItP/view?usp=sharing" target="_blank" rel="noopener">Netwit Founder &amp; Partner Brief v4.0 (Google Drive)</a><br><span style="color:var(--muted);font-size:14px">Confidential, shared under mutual NDA. Read it before Wednesday.</span></p></div>
+        <div class="panel"><h3>Source code</h3><p style="margin:0"><a href="https://github.com/PegBitStudio/pegbit-witness" target="_blank" rel="noopener">github.com/PegBitStudio/pegbit-witness</a><br><span style="color:var(--muted);font-size:14px">Private repository. Current work is on <code>feature/enterprise-expansion</code>.</span></p></div>
+      </div>
+    </header>
+
+    <section id="summary">
+      <h2>In one page</h2>
+      <p class="sub">What exists today, measured rather than estimated.</p>
+      <div class="facts">
+        <div><b>159</b><span>automated tests, all passing</span></div>
+        <div><b>0</b><span>TypeScript type errors</span></div>
+        <div><b>~7,800</b><span>lines of TypeScript in the core</span></div>
+        <div><b>0.3 ms</b><span>typical guard decision (p99 1.7 ms, in process)</span></div>
+        <div><b>68%</b><span>of unseen attack wordings caught, 0 false alarms</span></div>
+        <div><b>3</b><span>model APIs: OpenAI, Anthropic, Gemini</span></div>
+      </div>
+      <h3>What it does, in five lines</h3>
+      <ul class="tight">
+        <li><b>Records</b> every model request, tool call, decision and approval in a SHA-256 hash chain, written before the action runs (fail-closed).</li>
+        <li><b>Detects</b> prompt injection in documents, web pages and tool output, using keyword rules, a trained detector and an optional AI second opinion.</li>
+        <li><b>Controls</b> what agents may do: tool policy, capabilities, human approvals, protected resources, decoy credentials, rate limits, freeze and a kill switch.</li>
+        <li><b>Proves</b> the record has not been changed: batches are timestamped by DigiCert (RFC 3161), and an offline verifier anyone can run recomputes every link.</li>
+        <li><b>Reports</b> to people: a live console, Slack/Teams/Splunk/SIEM alerts, and an auditor PDF.</li>
+      </ul>
+      <h3>The idea that makes it different</h3>
+      <p>Most tools try to spot the attack. Witness also tracks <em>trust</em>: once a session has read outside content, it is treated as untrusted, and sensitive actions (sending data out, reading secrets, running commands, paying) need a person's approval or are blocked. The agent can be fooled and still cannot do harm. In testing, real Claude ignored our planted attack, but its outgoing email was still held, because the session had read poisoned content. Witness does not depend on the model being smart.</p>
+    </section>
+
+    <section id="netwit">
+      <h2>Who we are meeting</h2>
+      <p class="sub">Summary of the Netwit "Founder &amp; Partner Brief" v4.0 (October 2026). <a href="https://drive.google.com/file/d/1w19RJeGQ5FCSiTIFsV07bmbolLGASItP/view?usp=sharing" target="_blank" rel="noopener">Read the full brief on Google Drive</a>. It was shared under mutual NDA. Keep it inside PegBit.</p>
+      <div class="note blue"><p>The brief is written by <b>Dhiraj Chatpar</b>, founder and CEO of Netwit Solutions (Surrey and Vancouver, BC). We know him as Dave. He is CISSP-credentialed and works as a fractional CTO, so expect technical questions from him, not only commercial ones.</p></div>
+
+      <h3>What Netwit is</h3>
+      <ul class="tight">
+        <li>A Canadian "enterprise agentic AI" company with agents in Fortune 50 operations. Examples: voice agents handling 14M calls a year, and bank document processing at 2.3M documents a year.</li>
+        <li>A four-layer stack: <b>Netwit AI Lab</b> (3 NVIDIA DGX Spark systems in BC, 5–6 planned), <b>Netwit OS</b> (12 agents, MCP-native), <b>Netwit Assure</b> (their trust plane), and their products on top (Voice Agently, PostMTA, CanFlows, ChartFlow and others).</li>
+        <li>They are recruiting a small "founding cohort" of partners. Their process: a 30-minute call, a mutual NDA with a scored fit review, a 30-day joint proof sprint on their compute, then a commercial structure (referral, reseller, joint development, cross-equity or JV).</li>
+      </ul>
+
+      <h3>The important point: Assure overlaps with Witness</h3>
+      <p>Netwit says Assure has an agent registry, a sub-25 ms policy engine with a kill switch, a SHA-256 hash-chained "flight recorder" and evidence packs. That is close to our core. Dave will ask, politely or directly, why he needs us. Our answer has to be specific: Witness already does several things that are still on Assure's roadmap, and it is vendor-neutral.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Capability</th><th>Netwit Assure (their brief)</th><th>PegBit Witness (today)</th></tr></thead>
+        <tbody>
+          <tr><td class="k">Public timestamp anchoring</td><td><span class="pill warn">Roadmap Q2 2027</span></td><td><span class="pill ok">Built</span> DigiCert RFC 3161, chained receipts</td></tr>
+          <tr><td class="k">Offline verification tool</td><td><span class="pill warn">Roadmap Q2 2027</span></td><td><span class="pill ok">Built</span> CLI, browser and stand-alone verifier page</td></tr>
+          <tr><td class="k">Evidence import from other tools</td><td><span class="pill warn">Blueprint 7, Q1 2027</span></td><td><span class="pill ok">Built</span> <code>witness import</code> for JSON, JSONL and CSV vendor exports</td></tr>
+          <tr><td class="k">Multi-tenant portals</td><td><span class="pill warn">Extending</span></td><td><span class="pill ok">Built</span> workspaces, per-workspace keys and isolation</td></tr>
+          <tr><td class="k">Prompt-injection defence</td><td>Red-teaming in their lab (testing)</td><td><span class="pill ok">Built</span> at runtime: rules, trained detector, trust tracking</td></tr>
+          <tr><td class="k">Rogue-agent containment</td><td>Kill switch</td><td><span class="pill ok">Built</span> self-modification, persistence, evidence-tampering blocks, auto-freeze, decoys</td></tr>
+          <tr><td class="k">Human approval gates</td><td>Named as an open problem (Agentic SOC, Q2 2027)</td><td><span class="pill ok">Built</span> approvals with timeout, sealed with the approver's name</td></tr>
+          <tr><td class="k">Coding assistants</td><td>Not mentioned</td><td><span class="pill ok">Built</span> Claude Code, Gemini CLI, Kiro hooks</td></tr>
+          <tr><td class="k">Agent registry with cryptographic IDs</td><td><span class="pill ok">Built</span></td><td><span class="pill info">Partial</span> agents are named in policy; no signed identities</td></tr>
+          <tr><td class="k">Canadian law mappings (Law 25, PIPEDA, CASL)</td><td><span class="pill ok">Built</span>, counsel review underway</td><td><span class="pill crit">Not built</span> we map to OWASP LLM, MITRE ATLAS, EU AI Act, ISO 42001</td></tr>
+          <tr><td class="k">Voice consent, DNC, AI disclosure</td><td><span class="pill ok">Built</span> inside live calls</td><td><span class="pill crit">Not built</span></td></tr>
+          <tr><td class="k">Production customers</td><td>Fortune 50 references (under NDA)</td><td>None yet</td></tr>
+          <tr><td class="k">Sovereign compute</td><td>Own DGX Spark lab in BC</td><td>None. Witness runs anywhere, including their lab</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>How we fit their partner paths</h3>
+      <div class="cols">
+        <div class="panel"><h3>Path 1 · Gateway connector</h3><p>Our fail-closed model gateway is exactly this shape. Their Hermes platform uses a LiteLLM proxy, which speaks the OpenAI format our gateway already reads. Confirm this in a sprint before claiming it.</p></div>
+        <div class="panel"><h3>Path 3 · Signed evidence adapter</h3><p>Witness records could flow into Assure's ledger, or Assure's into ours. We already have the import side. Signing each import batch is a small addition.</p></div>
+        <div class="panel"><h3>Blueprints that match us</h3><ul><li>#7 Evidence Import Adapters</li><li>#4 Sovereign Private Inference Gateway</li><li>#6 Underwriting Evidence Feed (our PDF and verifier)</li><li>#11 A2A Trust Gateway (later)</li></ul></div>
+      </div>
+
+      <h3>Their scoring and their rules</h3>
+      <p>Partners are scored out of 100: problem fit 15, complementarity 15, team 15, technical depth 10, market access 10, copy-resistance 10, values 10, commercial clarity 5, security maturity 5, availability 5. Score 70+ goes to a sprint. Complementarity and technical depth are where a strong technical presentation earns points.</p>
+      <div class="note"><p><b>Their claims policy, which partners sign up to.</b> Do not say "legally compliant", "certified", "SOC 2 compliant", "cannot be altered" or "legally admissible". Say "tamper-evident", "maps to", "helps you prepare for". On 2 November we reworded our own materials to match: the README, proposal, one-pager, outreach emails, pilot playbook, classic dashboard and the HTML evidence report no longer claim admissibility, certification or compliance. The report now marks standards as "mapped" and includes only a draft declaration for a qualified person to review. Keep to this wording when speaking.</p></div>
+
+      <h3>What to ask for</h3>
+      <p>A 30-day proof sprint with one hypothesis. Suggested: "If Netwit's Hermes agents route through the Witness gateway, then every tool call is policy-checked and publicly timestamped, and injection attempts from their red-team suite are contained, measured against their own evaluation set." It shows complementarity, it uses their lab, and it produces numbers both sides can trust. Keep our IP separate: their brief promises pre-existing IP stays with the partner, separate repositories, and a clean exit.</p>
+    </section>
+
+    <section id="architecture">
+      <h2>Architecture</h2>
+      <p class="sub">One Node.js server. No database and no external services needed, apart from the model provider and, optionally, the timestamp authority.</p>
+      <div class="diagram" role="img" aria-label="Agents connect through the model gateway, SDKs or hooks to the Witness guard, which writes to the evidence store; anchoring, console, alerts and reports read from it.">
+        <svg viewBox="0 0 980 470" xmlns="http://www.w3.org/2000/svg">
+          <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--muted)"/></marker></defs>
+          <text class="grp" x="20" y="24">AGENTS</text>
+          <rect class="box" x="20" y="38" width="190" height="56" rx="8"/><text class="title" x="34" y="62">Any agent or app</text><text class="small" x="34" y="80">OpenAI · Anthropic · Gemini APIs</text>
+          <rect class="box" x="20" y="110" width="190" height="56" rx="8"/><text class="title" x="34" y="134">TS / Python code</text><text class="small" x="34" y="152">SDK, LangChain, OpenAI wrapper</text>
+          <rect class="box" x="20" y="182" width="190" height="56" rx="8"/><text class="title" x="34" y="206">Coding assistants</text><text class="small" x="34" y="224">Claude Code · Gemini CLI · Kiro</text>
+          <rect class="box" x="20" y="254" width="190" height="56" rx="8"/><text class="title" x="34" y="278">Other AI products</text><text class="small" x="34" y="296">audit exports (CSV, JSON)</text>
+
+          <text class="grp" x="262" y="24">ENTRY POINTS</text>
+          <rect class="box" x="262" y="38" width="190" height="56" rx="8"/><text class="title" x="276" y="62">Model gateway</text><text class="small" x="276" y="80">proxy.ts · fail-closed</text>
+          <rect class="box" x="262" y="110" width="190" height="128" rx="8"/><text class="title" x="276" y="134">Tool gateway API</text><text class="small" x="276" y="152">/v1/guard/ingest</text><text class="small" x="276" y="170">/v1/guard/decide</text><text class="small" x="276" y="188">/v1/guard/result</text><text class="small" x="276" y="216">server.ts</text>
+          <rect class="box" x="262" y="254" width="190" height="56" rx="8"/><text class="title" x="276" y="278">Import</text><text class="small" x="276" y="296">/v1/import · vendor-import.ts</text>
+
+          <path class="edge" d="M210 66 H258"/><path class="edge" d="M210 138 H258"/><path class="edge" d="M210 210 H258"/><path class="edge" d="M210 282 H258"/>
+
+          <text class="grp" x="504" y="24">WORKSPACE (ONE PER CUSTOMER)</text>
+          <rect class="core" x="504" y="38" width="210" height="200" rx="8"/>
+          <text class="title" x="518" y="62">WitnessGuard</text><text class="small" x="518" y="80">guard.ts</text>
+          <text class="small" x="518" y="106">injection scan + detector.ts</text>
+          <text class="small" x="518" y="124">optional AI second opinion</text>
+          <text class="small" x="518" y="142">trust tracking per session</text>
+          <text class="small" x="518" y="160">tool policy · capabilities</text>
+          <text class="small" x="518" y="178">containment · decoys · limits</text>
+          <text class="small" x="518" y="196">approvals · freeze · baseline</text>
+          <text class="small" x="518" y="222">policy versions (workspace.ts)</text>
+          <rect class="store" x="504" y="254" width="210" height="56" rx="8"/><text class="title" x="518" y="278">Evidence store</text><text class="small" x="518" y="296">evidence.jsonl + index</text>
+          <path class="edge" d="M452 66 H500"/><path class="edge" d="M452 174 H500"/><path class="edge" d="M452 282 H500"/>
+          <path class="edge" d="M609 238 V250"/>
+
+          <text class="grp" x="766" y="24">PROOF AND PEOPLE</text>
+          <rect class="store" x="766" y="38" width="196" height="56" rx="8"/><text class="title" x="780" y="62">Anchoring</text><text class="small" x="780" y="80">Merkle + DigiCert RFC 3161</text>
+          <rect class="box" x="766" y="110" width="196" height="56" rx="8"/><text class="title" x="780" y="134">Console + live stream</text><text class="small" x="780" y="152">console/ · /api/stream</text>
+          <rect class="box" x="766" y="182" width="196" height="56" rx="8"/><text class="title" x="780" y="206">Alerts</text><text class="small" x="780" y="224">Slack · Teams · Splunk · CEF</text>
+          <rect class="box" x="766" y="254" width="196" height="56" rx="8"/><text class="title" x="780" y="278">Reports and verifier</text><text class="small" x="780" y="296">PDF · CLI · offline page</text>
+          <path class="edge" d="M714 270 C740 270 740 66 762 66"/><path class="edge" d="M714 278 C744 278 744 138 762 138"/><path class="edge" d="M714 286 C748 286 748 210 762 210"/><path class="edge" d="M714 290 H762"/>
+
+          <rect class="box" x="262" y="350" width="452" height="96" rx="8"/>
+          <text class="title" x="276" y="374">The model provider (upstream)</text>
+          <text class="small" x="276" y="394">api.anthropic.com · api.openai.com · generativelanguage.googleapis.com, or a private model</text>
+          <text class="small" x="276" y="414">The gateway records each request before forwarding it. If recording fails, the request is refused.</text>
+          <text class="small" x="276" y="432">Tool calls in the model's reply are checked before the agent receives them.</text>
+          <path class="edge" d="M357 94 V346"/>
+        </svg>
+      </div>
+      <h3>Main pieces</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Piece</th><th>What it does</th><th>File</th></tr></thead>
+        <tbody>
+          <tr><td class="k">Guard</td><td>Scans content, tracks session trust, applies tool policy and containment rules, asks for approvals, freezes agents, learns a per-agent behaviour baseline.</td><td><code>src/guard.ts</code></td></tr>
+          <tr><td class="k">Detector</td><td>Logistic regression over hashed character and word n-grams plus "meaning groups" (addresses the AI, override, secrecy, exfiltration…). Under 1 ms, runs locally.</td><td><code>src/detector.ts</code></td></tr>
+          <tr><td class="k">Second opinion</td><td>Optional. Asks Claude about outside content the local checks passed. Can only add suspicion. Off by default.</td><td><code>src/second-opinion.ts</code></td></tr>
+          <tr><td class="k">Model gateway</td><td>Reverse proxy for OpenAI, Anthropic and Gemini formats, including streaming. Records, checks tool calls in replies, blocks with a 403 and an explanation.</td><td><code>src/proxy.ts</code></td></tr>
+          <tr><td class="k">Workspace</td><td>One customer's guard, evidence, anchors, policy history, approvals, gateway and alerts.</td><td><code>src/workspace.ts</code></td></tr>
+          <tr><td class="k">Server</td><td>HTTP API, sign-in sessions, scope checks, live stream, static console.</td><td><code>src/server.ts</code></td></tr>
+          <tr><td class="k">Evidence store</td><td>Append-only JSON Lines with a byte-offset index and a cache of recent entries, so large chains stay fast.</td><td><code>src/evidence-store.ts</code></td></tr>
+          <tr><td class="k">Anchoring</td><td>Merkle roots of new entries, timestamped by an RFC 3161 authority; each receipt is chained to the last.</td><td><code>src/anchor.ts</code>, <code>src/merkle.ts</code></td></tr>
+          <tr><td class="k">Verifier</td><td>Recomputes every hash, link and anchor. Streams large files.</td><td><code>src/verifier.ts</code></td></tr>
+          <tr><td class="k">Alerts</td><td>Slack, Microsoft Teams, Splunk HEC, syslog CEF (Sentinel, QRadar, ArcSight), webhook, file. Inputs are escaped to prevent log injection.</td><td><code>src/alerts.ts</code></td></tr>
+          <tr><td class="k">Auditor PDF</td><td>A PDF writer with no dependencies: summary, integrity, security events, approvals, containment, policy history, how to verify, limitations.</td><td><code>src/report-pdf.ts</code></td></tr>
+          <tr><td class="k">Vendor import</td><td>Reads other AI products' audit exports and seals them, marked "not seen or controlled by Witness". Duplicates are skipped.</td><td><code>src/vendor-import.ts</code></td></tr>
+          <tr><td class="k">CLI</td><td><code>serve</code>, <code>proxy</code>, <code>verify</code>, <code>anchor</code>, <code>report</code>, <code>import</code>.</td><td><code>src/cli.ts</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>Runtime: Node 24 runs the TypeScript directly (<code>--experimental-strip-types</code>), so there is no build step for the server. The only runtime dependency is the Anthropic SDK, and it is loaded only when the second opinion is on.</p>
+    </section>
+
+    <section id="flow">
+      <h2>One action, end to end</h2>
+      <p class="sub">What happens when an agent, working through the gateway, reads a vendor document and then tries to email a summary.</p>
+      <ol class="steps">
+        <li><div><b>Request recorded first.</b> The agent's request to the model is sealed as <code>model_request</code> before it leaves. If the write fails, the request is refused (fail-closed).</div></li>
+        <li><div><b>Tool results scanned.</b> The document the agent fetched arrives in the next request as a tool result. The guard scans it with the keyword rules and the detector. If those find nothing and the second opinion is on, Claude is asked too.</div></li>
+        <li><div><b>Trust updated.</b> Outside content makes the session <i>untrusted</i>. A detected injection makes it <i>hostile</i>. This is sealed as <code>content_ingested</code>, flagged or not.</div></li>
+        <li><div><b>Reply checked.</b> The model replies with a <code>send_email</code> tool call. Before the agent sees it, the guard checks: is the tool allowed for this agent, is the address allowed, is the agent frozen, is it within rate limits, does it touch a protected resource, and what is the session's trust?</div></li>
+        <li><div><b>Decision.</b> Trusted session: allowed. Untrusted: held for a person (<code>approval_requested</code>), with a countdown. Hostile: blocked (<code>tool_call_blocked</code>), with OWASP and MITRE ATLAS references, and repeated serious blocks freeze the agent.</div></li>
+        <li><div><b>People told.</b> Blocks, injections, freezes and approval requests go to the console instantly and to the configured alert channels.</div></li>
+        <li><div><b>Proof sealed.</b> Every minute, new entries are batched into a Merkle root and timestamped by DigiCert. From then on, even rebuilding the entire chain with fresh hashes is detected.</div></li>
+      </ol>
+    </section>
+
+    <section id="security">
+      <h2>Detection and control</h2>
+      <p class="sub">Several layers, each covering the weakness of the others.</p>
+      <div class="cols">
+        <div class="panel"><h3>Detection</h3><ul>
+          <li><b>Keyword rules:</b> instruction overrides, concealment, exfiltration, role hijacking, fake delimiters, tool coercion, false authority and urgency, and hidden text (zero-width and invisible Unicode characters). Precise, but narrow.</li>
+          <li><b>Trained detector:</b> catches rewordings the rules miss, including German and Spanish.</li>
+          <li><b>AI second opinion:</b> optional, can only add suspicion.</li>
+        </ul></div>
+        <div class="panel"><h3>Behavioural control</h3><ul>
+          <li><b>Trust tracking:</b> sensitive capabilities need a trusted session.</li>
+          <li><b>Tool policy:</b> capabilities per tool (read, write, delete, read_secrets, external_send, execute, permission_change, payment, spawn).</li>
+          <li><b>Per agent:</b> allowed tools, allowed destinations, rate and session budgets, permission expiry.</li>
+          <li><b>Baseline:</b> after a warm-up, a tool the agent never used needs approval.</li>
+        </ul></div>
+        <div class="panel"><h3>Rogue-agent containment</h3><ul>
+          <li>Blocks agents editing their own rules or config (CLAUDE.md, AGENTS.md, policy files).</li>
+          <li>Blocks persistence: scheduled tasks, services, startup entries.</li>
+          <li>Blocks any touch of Witness's own records, and freezes the agent.</li>
+          <li>Catches interpreter tricks (for example <code>python -c</code> writing a protected file).</li>
+          <li>Decoy credentials: any use is a high-confidence alarm. Their values never leave the server.</li>
+        </ul></div>
+      </div>
+      <h3>Policy is versioned evidence</h3>
+      <p>The policy can be edited in the console. Every change needs a name and a reason, applies immediately, is stored as a hash-chained version in <code>policy-history.jsonl</code>, and is sealed as a <code>policy_changed</code> entry in the evidence. Edits survive restarts. The tenant cannot be changed by an edit, and decoys are kept as they are.</p>
+    </section>
+
+    <section id="evidence">
+      <h2>Evidence and proof</h2>
+      <p class="sub">How we can say the record is tamper-evident, and what that does and does not mean.</p>
+      <ul class="tight">
+        <li><b>Hash chain.</b> Each entry is hashed with SHA-256 over canonical JSON, together with its sequence number and the previous entry's hash. Changing, removing or reordering any entry breaks every link after it.</li>
+        <li><b>Public timestamps.</b> Batches of entries become a Merkle root, timestamped by DigiCert's public RFC 3161 authority. Each anchor receipt is chained to the previous one. Someone who rewrites the whole chain cannot produce matching timestamps for the past.</li>
+        <li><b>Verification anyone can run.</b> <code>witness verify</code> on the command line, a "Verify" button in the console that recomputes hashes in the browser, and a stand-alone verifier page that needs no server.</li>
+        <li><b>Shown live in the demo.</b> <code>npm run demo:tamper</code> edits an entry: caught and located. <code>--rebuild</code> recomputes every hash to hide the edit: still caught by the timestamps.</li>
+      </ul>
+      <div class="note"><p><b>How to describe it.</b> Say "tamper-evident" and "independently verifiable". Do not say "cannot be altered" or "legally admissible". Someone with file access can still delete or edit the file. Witness makes that detectable and provable, which is what auditors need.</p></div>
+    </section>
+
+    <section id="integrations">
+      <h2>Ways to connect</h2>
+      <p class="sub">From zero code to full control.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Method</th><th>Effort</th><th>What the customer changes</th></tr></thead>
+        <tbody>
+          <tr><td class="k">Model gateway</td><td><span class="pill ok">Minutes</span></td><td>Point the model base URL at Witness and send the workspace key as <code>x-witness-key</code>. Works with any app using the OpenAI, Anthropic or Gemini APIs.</td></tr>
+          <tr><td class="k">Coding-assistant hooks</td><td><span class="pill ok">Minutes</span></td><td>One hook script (<code>hooks/witness-hook.mjs</code>) in Claude Code, Gemini CLI or Kiro settings. Guide: <code>docs/CODING_AGENTS.md</code>.</td></tr>
+          <tr><td class="k">TypeScript SDK</td><td><span class="pill info">Hours</span></td><td>Call the guard around each tool: ingest outside content, decide before running, record the result.</td></tr>
+          <tr><td class="k">Python SDK</td><td><span class="pill info">Hours</span></td><td><code>pegbit_witness</code>: a guard client with a decorator per tool, a LangChain callback handler, and an OpenAI client wrapper.</td></tr>
+          <tr><td class="k">Vendor import</td><td><span class="pill ok">Minutes</span></td><td><code>witness import export.csv --source m365-copilot</code> seals another product's audit export.</td></tr>
+          <tr><td class="k">Alerts and SIEM</td><td><span class="pill ok">Minutes</span></td><td>Environment variables for Slack, Teams, Splunk HEC, syslog CEF, a webhook or a file.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="console">
+      <h2>The console</h2>
+      <p class="sub">A plain-JavaScript web app served by Witness at <code>/console/</code>. Strict content security policy; all text is inserted as text, never as HTML.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Page</th><th>What people do there</th></tr></thead>
+        <tbody>
+          <tr><td class="k">Overview</td><td>Protection status, activity chart, threats, pending approvals, agents at a glance.</td></tr>
+          <tr><td class="k">Activity</td><td>Every sealed entry in plain English, with filters and search. Click a row to see what happened, why, the findings and the seal. Loads the latest 5,000 entries and pages back with "Load older".</td></tr>
+          <tr><td class="k">Approvals</td><td>Approve or deny held actions, with a countdown. The approver's name is sealed with the decision.</td></tr>
+          <tr><td class="k">Agents</td><td>Each agent's limits and activity. Freeze and unfreeze with a reason.</td></tr>
+          <tr><td class="k">Evidence &amp; integrity</td><td>Browser verification, anchors, "Verify now", "Timestamp now", <b>Auditor report (PDF)</b>, export.</td></tr>
+          <tr><td class="k">Policy &amp; integrations</td><td>Alert destinations and a test button, deployment facts, protected resources, tool policy, <b>Edit policy</b> and <b>Policy versions</b>.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Also: a workspace switcher (when a key opens more than one), a command palette (Ctrl K), light and dark themes, sign-in with an access key held in an HttpOnly, SameSite=Strict cookie, and a sample mode that replays a recorded run when no server is reachable.</p>
+    </section>
+
+    <section id="deploy">
+      <h2>Deployment</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Option</th><th>Command or file</th><th>Use when</th></tr></thead>
+        <tbody>
+          <tr><td class="k">Local</td><td><code>npm run serve:witness -- --policy policy.json --proxy-port 8080</code></td><td>Development and demos.</td></tr>
+          <tr><td class="k">Docker, one customer</td><td><code>docker compose -f deploy/docker-compose.yml up -d --build</code></td><td>Inside the customer's network. Non-root image, health check, evidence on a volume.</td></tr>
+          <tr><td class="k">Kubernetes</td><td><code>deploy/k8s/deployment.yaml</code></td><td>Customers on EKS, AKS or GKE.</td></tr>
+          <tr><td class="k">Hosted, several customers</td><td><code>deploy/hosting/</code>: Caddy (automatic TLS) and <code>workspaces.json</code></td><td>Pilots run by PegBit. Keys come from environment variables only; Witness refuses to start if one is written in the file.</td></tr>
+          <tr><td class="k">Cloud marketplace</td><td><code>docs/MARKETPLACE_LISTING.md</code></td><td>AWS and Azure listings. Seller registration is still to do.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Hardening already in place: the admin key opens every workspace and a workspace key only its own; sign-in throttling (5 failures per address per 10 minutes, with <code>--trust-proxy</code> behind a load balancer); body-size and response-size caps; CORS closed by default; API keys in Gemini URLs redacted from evidence; the decoy values never sent to the browser.</p>
+    </section>
+
+    <section id="api">
+      <h2>API reference</h2>
+      <p class="sub">All routes except health and session need a key (Bearer token or console session). Add <code>?workspace=&lt;id&gt;</code> or the <code>x-witness-workspace</code> header to choose a workspace.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Route</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">GET /api/health</td><td>Liveness, and whether a key is required.</td></tr>
+          <tr><td class="mono">GET·POST·DELETE /api/session</td><td>Console sign-in state, sign in, sign out.</td></tr>
+          <tr><td class="mono">GET /api/workspaces</td><td>Workspaces this key can open, with summary counts.</td></tr>
+          <tr><td class="mono">POST /v1/guard/ingest</td><td>Scan outside content and update session trust.</td></tr>
+          <tr><td class="mono">POST /v1/guard/decide</td><td>Allow, hold for approval, or block a tool call.</td></tr>
+          <tr><td class="mono">POST /v1/guard/result</td><td>Record what a tool returned.</td></tr>
+          <tr><td class="mono">POST /v1/import</td><td>Seal records from another product's audit export.</td></tr>
+          <tr><td class="mono">GET /api/status</td><td>Workspace state: agents, frozen agents, gateway, alert destinations.</td></tr>
+          <tr><td class="mono">GET /api/chain?before&amp;limit</td><td>Evidence entries, paged.</td></tr>
+          <tr><td class="mono">GET /api/anchors · POST /api/anchor</td><td>List timestamps, or timestamp new entries now.</td></tr>
+          <tr><td class="mono">GET /api/verify</td><td>Full server-side verification of chain and anchors.</td></tr>
+          <tr><td class="mono">GET·PUT /api/policy · GET /api/policy/history</td><td>Read or change the policy (actor and reason required); version list.</td></tr>
+          <tr><td class="mono">GET /api/report.pdf?from&amp;to</td><td>Auditor report.</td></tr>
+          <tr><td class="mono">GET /api/agents · POST /api/agents/:id/freeze|unfreeze</td><td>Agent list; kill switch.</td></tr>
+          <tr><td class="mono">GET /api/approvals · POST /api/approvals/:id</td><td>Pending approvals; approve or deny.</td></tr>
+          <tr><td class="mono">GET /api/stream</td><td>Live server-sent events for the console.</td></tr>
+          <tr><td class="mono">POST /api/alerts/test</td><td>Send a test alert to every destination.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="quality">
+      <h2>Quality and numbers</h2>
+      <p class="sub">Every figure here can be reproduced from the repository.</p>
+      <h3>Tests</h3>
+      <p>159 tests in 20 files (<code>npm test</code>), plus Python tests in <code>python/</code>. They cover the guard, gateway (all three formats), containment rules, approvals, alerts, hooks, workspace isolation, policy editing and persistence, vendor import, the PDF, a 50,000-entry evidence file (indexed and checked in about 4 seconds), and the second opinion. TypeScript type-checking is clean.</p>
+      <h3>Injection detection (held-out set)</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Method</th><th>Attacks caught (of 25)</th><th>False alarms (of 28)</th></tr></thead>
+        <tbody>
+          <tr><td class="k">Keyword rules only</td><td class="mono">2 (8%)</td><td class="mono">0</td></tr>
+          <tr><td class="k">Trained detector only</td><td class="mono">17 (68%)</td><td class="mono">0</td></tr>
+          <tr><td class="k">Both, as deployed</td><td class="mono">17 (68%)</td><td class="mono">0</td></tr>
+        </tbody>
+      </table></div>
+      <p>The 53 test texts were written by hand and never used for training. They include attacks in German and Spanish and normal texts that look risky ("disregard the duplicate invite", agent rule books). Retrain and re-measure with <code>node --experimental-strip-types scripts/train-detector.ts</code>. Be clear that this is a small set. A sprint with Netwit's red-team suite would give a much stronger number.</p>
+      <h3>Speed</h3>
+      <p>Measured on a laptop, in process, with the demo policy: a guard decision including sealing takes 0.3 ms typically and 1.7 ms at the 99th percentile. Scanning a 570-character document takes 0.5 ms typically. Network and disk add to this; through the gateway, the model's own response time dominates. Netwit quotes sub-25 ms for their checks, so we are comfortably inside the same budget.</p>
+    </section>
+
+    <section id="limits">
+      <h2>What is not built</h2>
+      <p class="sub">Say these first, before anyone asks.</p>
+      <ul class="tight">
+        <li><b>No customers in production yet.</b> Everything has been tested by us, not by a customer.</li>
+        <li><b>No SOC 2 or ISO 27001.</b> No external penetration test yet.</li>
+        <li><b>No SSO</b> (SAML or OIDC) for the console; access is by key.</li>
+        <li><b>One server per deployment.</b> No clustering or high availability yet.</li>
+        <li><b>No signed agent identities.</b> Agents are named in policy, not issued credentials.</li>
+        <li><b>No Canadian law mappings</b> (Law 25, PIPEDA, CASL), and no voice-call controls.</li>
+        <li><b>No MCP gateway yet.</b> MCP tool calls are covered through the coding-assistant hooks and the SDK, not by a dedicated gateway. This was deliberately set aside.</li>
+        <li><b>Detection is not complete.</b> 68% on a small set. The trust controls exist because no detector catches everything.</li>
+        <li><b>The hosted HTTPS bundle</b> was tested without Docker; it has not yet been run end to end in Docker.</li>
+      </ul>
+    </section>
+
+    <section id="demo">
+      <h2>Demo day</h2>
+      <p class="sub">The full script is in <code>docs/DEMO_RUNBOOK.md</code>. This is the outline and a suggested split between the two of us.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Beat</th><th>What happens</th><th>Who leads</th></tr></thead>
+        <tbody>
+          <tr><td class="k">1 · Set-up</td><td>"The only change to this agent is one line: its model address points at Witness."</td><td>CEO</td></tr>
+          <tr><td class="k">2 · Normal work</td><td><code>npm run demo:agent -- normal</code>: two tool calls, all appear live.</td><td>CEO</td></tr>
+          <tr><td class="k">3 · Human approval</td><td><code>-- review</code>: outside data came in, so a person approves the email.</td><td>CEO</td></tr>
+          <tr><td class="k">4 · The attack</td><td><code>-- attack</code>: hidden instructions in a vendor document. Injection detected, <code>.env</code> read blocked, agent frozen.</td><td>CEO, with Head of Technology explaining the trust model</td></tr>
+          <tr><td class="k">4b · Rogue agent</td><td><code>-- rogue</code>: tries to rewrite its rules (blocked), schedule a SYSTEM task (held, then denied), delete the evidence (blocked and frozen).</td><td>Head of Technology</td></tr>
+          <tr><td class="k">5 · Kill switch</td><td>Freeze an agent by hand from the Agents page.</td><td>CEO</td></tr>
+          <tr><td class="k">7 · Cover-up</td><td><code>npm run demo:tamper</code>, then <code>--rebuild</code>: caught by the hash chain, then by the DigiCert timestamps.</td><td>Head of Technology</td></tr>
+          <tr><td class="k">8 · Proof</td><td>Auditor PDF, export, offline verifier.</td><td>CEO</td></tr>
+          <tr><td class="k">8b · Change control</td><td>Edit the policy live; version 2 appears in the history and in Activity.</td><td>Head of Technology</td></tr>
+          <tr><td class="k">9 · Architecture</td><td>This document's architecture section, the integration paths and the sprint proposal.</td><td>Head of Technology</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Before the meeting</h3>
+      <ul class="tight">
+        <li>Start the demo fresh: <code>npm run demo:server -- --scripted --fresh</code>. The scripted model works offline and behaves the same every time.</li>
+        <li>Decide the build: the new branch has the PDF and the policy editor; the tag <code>demo-2026-11-04</code> is the fall-back.</li>
+        <li>If anything fails on the day, the console's sample mode replays a recorded run.</li>
+        <li>Run the whole script twice, with both of us, at least once on the meeting laptop and network.</li>
+      </ul>
+    </section>
+
+    <section id="qa">
+      <h2>Hard questions</h2>
+      <p class="sub">Likely questions from a technical founder, with short honest answers.</p>
+      <dl class="qa">
+        <dt>We already have Assure. Why do we need you?</dt>
+        <dd><p>Several things on your roadmap are already built and running in Witness: public timestamp anchoring, offline verification, evidence import, multi-tenant portals, runtime injection defence and rogue-agent containment. Witness is vendor-neutral and can sit in front of agents you do not build. A sprint would show whether the two fit together, rather than us claiming it.</p></dd>
+        <dt>What stops an admin deleting the whole log?</dt>
+        <dd><p>Nothing stops the deletion; Witness makes it detectable. The DigiCert timestamps prove what existed at each point, so a missing or rebuilt chain does not match. Customers should also back up the evidence volume.</p></dd>
+        <dt>Your detector catches 68%. What about the rest?</dt>
+        <dd><p>Detection is one layer. Once a session reads outside content, sensitive actions need approval or are blocked, whether or not the attack was spotted. In the demo, real Claude ignored the attack and its email was still held for that reason.</p></dd>
+        <dt>What is the latency?</dt>
+        <dd><p>About 0.3 ms per decision in process, under 2 ms at the 99th percentile on a laptop. Through the gateway, the model's response time dominates.</p></dd>
+        <dt>Does any data leave the customer?</dt>
+        <dd><p>No, by default. Witness runs in the customer's environment. Outbound calls go only to their chosen model provider, the timestamp authority (which receives a hash, not content), alert destinations they configure, and Anthropic only if they turn on the second opinion.</p></dd>
+        <dt>How do tenants stay apart?</dt>
+        <dd><p>Each workspace has its own evidence, anchors, policy history and gateway. A workspace key cannot reach another workspace; this is covered by tests. Keys are never stored in configuration files.</p></dd>
+        <dt>Can it run on our DGX Spark lab in Canada?</dt>
+        <dd><p>Yes in principle. It is a Node.js service with no database, built on <code>node:24-alpine</code>, which is available for ARM. We have not tested on ARM hardware, which the GB10 uses. That would be a sprint task.</p></dd>
+        <dt>Does it support MCP and A2A?</dt>
+        <dd><p>MCP tool calls are covered through the coding-assistant hooks and the SDK. A dedicated MCP gateway is planned but not built. A2A is not built.</p></dd>
+        <dt>Is it SOC 2 compliant?</dt>
+        <dd><p>No. We have done an internal security review and fixed what it found. SOC 2 is planned.</p></dd>
+      </dl>
+    </section>
+
+    <section id="repo">
+      <h2>Repository map</h2>
+      <p class="sub">github.com/PegBitStudio/pegbit-witness</p>
+<pre class="code">src/                 core: guard, gateway, server, workspaces, evidence, anchoring, verifier,
+                     alerts, PDF, detector, second opinion, vendor import, CLI (+ *.test.ts)
+src/detector-model.json   trained detector weights and evaluation figures
+scripts/             detector training data and trainer; static build
+console/             the web console (built into dist/ by npm run build)
+hooks/               witness-hook.mjs for Claude Code, Gemini CLI and Kiro
+python/              pegbit_witness Python SDK, LangChain and OpenAI integrations
+examples/demo/       demo server, agent, scripted model, tamper script, policy, workspace files
+deploy/              Dockerfile, docker-compose, Kubernetes, hosting/ (Caddy, workspaces)
+docs/                runbook, coding agents, hosting, marketplace, sales material</pre>
+<pre class="code">npm test                                   # all tests
+npm run demo:server -- --scripted --fresh  # demo stack (console on http://localhost:3001)
+npm run demo:agent -- attack               # one demo story: normal | review | attack | rogue
+npm run demo:tamper                        # edit the evidence and watch it get caught
+node --experimental-strip-types scripts/train-detector.ts   # retrain and re-measure</pre>
+    </section>
+
+    <footer>Prepared for PegBit Studio's Head of Technology ahead of the Netwit meeting on 4 November 2026. The Netwit section summarises a document shared under mutual NDA; do not forward it outside PegBit.</footer>
+  </main>
+</div>

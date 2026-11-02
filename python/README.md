@@ -1,6 +1,6 @@
 # PegBit Witness™ (Python SDK)
 
-The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI.
+The tamper-evident evidence and control layer for enterprise AI.
 
 ## Installation
 

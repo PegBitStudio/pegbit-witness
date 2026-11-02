@@ -1236,7 +1236,7 @@ tr:last-child td { border-bottom: none; }
     <div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span class="brand-name">PegBit Witness™</span>
-        <span class="brand-badge">FRE 902(13) Self-Authenticating</span>
+        <span class="brand-badge">Supports FRE 902(13) review</span>
       </div>
       <div style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);">Cryptographic AI Assurance &amp; Ledger Engine</div>
     </div>
@@ -1771,7 +1771,7 @@ function classifyBlockSeverity(e, verificationResult) {
       baseLevel = "critical";
       baseLabel = "TAMPER SEVERED";
       baseReason = "Cryptographic hash mismatch / severed chain link";
-      baseImpact = "FRE 902(13) Inadmissible / Evidence Spoliation";
+      baseImpact = "Evidence integrity at risk (weakens FRE 902(13) authentication)";
       owaspTag = "OWASP-LLM06: Excessive Agency / Tamper";
       mitreTag = "MITRE AML.T0040 (Defense Evasion)";
       threatType = "tamper";
@@ -2150,7 +2150,7 @@ function updateDashboardMetrics(entries, verificationResult) {
   const missingProofs = entries.filter(e => !noPayloadOps.includes(e.operation) && !(e.payloadProof && e.payloadProof.inputHash));
   if (missingProofs.length > 0) {
     gaps.push({
-      title: "Missing Payload Non-Repudiation Proofs",
+      title: "Missing Payload Integrity Proofs",
       desc: `${missingProofs.length} block(s) lack a SHA-256 payload digest (FRE 902(13)).`,
       critical: false
     });
@@ -2167,7 +2167,7 @@ function updateDashboardMetrics(entries, verificationResult) {
   if (gaps.length === 0) {
     gaps.push({
       title: "All Monitored Controls Cryptographically Anchored",
-      desc: "Complete non-repudiation chain established with continuous cryptographic hash continuity.",
+      desc: "Complete tamper-evident chain established with continuous cryptographic hash continuity.",
       resolved: true
     });
   }

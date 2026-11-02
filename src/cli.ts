@@ -16,7 +16,7 @@ import { WitnessProxy } from "./proxy.ts";
 import { verifyEvidenceChain, verifyStreamingEvidenceFile } from "./verifier.ts";
 import { generateComplianceReport } from "./report.ts";
 import { WitnessWatcher } from "./watcher.ts";
-import { WitnessServer, type WitnessPolicyFile } from "./server.ts";
+import { WitnessServer, type WitnessPolicyFile, type WorkspaceConfig } from "./server.ts";
 import { destinationsFromEnv } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
 import fs from "node:fs";
@@ -45,15 +45,45 @@ async function loadEntriesFromFile(filePath: string): Promise<SealedEntry[]> {
   return entries;
 }
 
+/**
+ * Reads a multi-workspace config. Keys are never stored in the file: each
+ * workspace names the environment variable that holds its key.
+ */
+function loadWorkspaces(file: string): WorkspaceConfig[] {
+  const base = path.dirname(file);
+  const raw = JSON.parse(fs.readFileSync(file, "utf-8")) as { workspaces?: Array<Record<string, unknown>> };
+  if (!Array.isArray(raw.workspaces) || !raw.workspaces.length) throw new Error(`${file}: "workspaces" must be a non-empty list`);
+  return raw.workspaces.map((w) => {
+    const keyEnv = w.apiKeyEnv as string | undefined;
+    if (w.apiKey) throw new Error(`Workspace ${String(w.id)}: put the key in an environment variable and name it in apiKeyEnv, not in the file`);
+    if (keyEnv && !process.env[keyEnv]) throw new Error(`Workspace ${String(w.id)}: environment variable ${keyEnv} is not set`);
+    const policy = typeof w.policy === "string" ? JSON.parse(fs.readFileSync(path.resolve(base, w.policy), "utf-8")) : w.policy;
+    return {
+      id: String(w.id),
+      ...(w.name ? { name: String(w.name) } : {}),
+      dataDir: path.resolve(base, String(w.dataDir ?? `./data/${String(w.id)}`)),
+      policy: policy as WitnessPolicyFile,
+      ...(keyEnv ? { apiKey: process.env[keyEnv]! } : {}),
+      ...(w.proxy ? { proxy: w.proxy as WorkspaceConfig["proxy"] } : {}),
+      ...(Array.isArray(w.alerts) ? { alerts: w.alerts as WorkspaceConfig["alerts"] } : {}),
+    } as WorkspaceConfig;
+  });
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const command = args[0];
 
   if (!command || command === "--help" || command === "-h") {
     console.log(`
-PegBit Witness™ CLI — Enterprise Cryptographic Evidence & Non-Repudiation
+PegBit Witness™ CLI — Tamper-Evident Evidence and Control for Enterprise AI
 
 COMMANDS:
+  import <file>         Seal another AI product's audit export (JSON, JSON Lines or CSV) into the evidence
+    --source <name>     Vendor name, e.g. chatgpt-enterprise or m365-copilot (required)
+    --server <url>      Witness server (default: WITNESS_URL or http://127.0.0.1:3001); key from WITNESS_API_KEY
+    --workspace <id>    Workspace to import into (default: the first the key opens)
+
   serve                 Run the Witness server: dashboard, tool gateway, model gateway, alerts, anchoring
     --policy <path>     Agent and tool policy JSON (required)
     --data <dir>        Evidence directory (default: ./data/witness)
@@ -77,7 +107,7 @@ COMMANDS:
   anchor <file>         Merkle-batch and anchor an evidence log to a Timestamp Authority
     --batch <id>        Identifier for the batch (default: batch_<timestamp>)
 
-  export-report <file>  Generate a printable ISO 42001 & FRE 902(13) evidence report
+  export-report <file>  Generate a printable evidence report mapped to ISO 42001 and FRE 902(13)
     --out <path>        Output HTML path (default: ./data/demo/audit_report_<id>.html)
     --systemId <id>     AI System Identifier (default: extracted from log)
     --systemName <name> AI System Name (e.g. "Commercial Lending Agent")
@@ -233,31 +263,70 @@ EXAMPLES:
 
     // Keep process alive until interrupted
     await new Promise(() => {});
+  } else if (command === "import") {
+    const file = args[1];
+    const opt = (name: string) => {
+      const i = args.indexOf(`--${name}`);
+      return i > 0 ? args[i + 1] : undefined;
+    };
+    const source = opt("source");
+    if (!file || !source) {
+      console.error("Usage: witness import <file.json|.jsonl|.csv> --source <vendor-name> [--server URL] [--workspace ID]");
+      process.exit(1);
+    }
+    const { readRecords, importToWitness } = await import("./vendor-import.ts");
+    const records = readRecords(path.resolve(file));
+    console.log(`Importing ${records.length} record(s) from ${file} as "${source}"…`);
+    const result = await importToWitness(records, {
+      server: opt("server") ?? process.env.WITNESS_URL ?? "http://127.0.0.1:3001",
+      source,
+      apiKey: process.env.WITNESS_API_KEY,
+      workspace: opt("workspace"),
+      importedBy: opt("by") ?? process.env.USERNAME ?? process.env.USER ?? "cli",
+      onProgress: (done, total) => process.stdout.write(`\r  ${done}/${total}`),
+    });
+    console.log(`\n\x1b[32m✔ Sealed ${result.imported} new record(s); ${result.duplicates} already imported.\x1b[0m`);
   } else if (command === "serve") {
     const opt = (name: string) => {
       const i = args.indexOf(`--${name}`);
       return i > 0 ? args[i + 1] : undefined;
     };
     const policyPath = opt("policy");
-    if (!policyPath) {
-      console.error("witness serve needs --policy <path to policy JSON>. See examples/demo/policy.json.");
+    const configPath = opt("config");
+    if (!policyPath && !configPath) {
+      console.error("witness serve needs --policy <policy JSON> or --config <workspaces JSON>. See examples/demo/policy.json and deploy/workspaces.example.json.");
       process.exit(1);
     }
-    const policy = JSON.parse(fs.readFileSync(path.resolve(policyPath), "utf-8")) as WitnessPolicyFile;
     const proxyPort = opt("proxy-port");
     const dashboardDir = opt("dashboard") ?? (fs.existsSync(path.resolve("dist/index.html")) ? path.resolve("dist") : undefined);
     const port = Number(opt("port") ?? 3001);
+    const workspaces = configPath ? loadWorkspaces(path.resolve(configPath)) : undefined;
+    let secondOpinion: ReturnType<typeof import("./second-opinion.ts").anthropicSecondOpinion> | undefined;
+    if (process.env.WITNESS_SECOND_OPINION === "anthropic") {
+      if (!process.env.ANTHROPIC_API_KEY) {
+        console.error("WITNESS_SECOND_OPINION=anthropic needs ANTHROPIC_API_KEY.");
+        process.exit(1);
+      }
+      secondOpinion = (await import("./second-opinion.ts")).anthropicSecondOpinion();
+    }
 
     const server = new WitnessServer({
-      dataDir: path.resolve(opt("data") ?? "./data/witness"),
-      policy,
+      ...(workspaces
+        ? { workspaces }
+        : {
+          dataDir: path.resolve(opt("data") ?? "./data/witness"),
+          policy: JSON.parse(fs.readFileSync(path.resolve(policyPath!), "utf-8")) as WitnessPolicyFile,
+          ...(proxyPort ? { proxy: { port: Number(proxyPort), upstream: opt("upstream") ?? "https://api.anthropic.com" } } : {}),
+          alerts: destinationsFromEnv(),
+        }),
       port,
       host: opt("host") ?? "127.0.0.1",
-      ...(proxyPort ? { proxy: { port: Number(proxyPort), upstream: opt("upstream") ?? "https://api.anthropic.com" } } : {}),
       anchorIntervalSec: Number(opt("anchor-interval") ?? 60),
       offlineTsa: args.includes("--offline-tsa"),
+      secureCookies: args.includes("--secure-cookies") || process.env.WITNESS_SECURE_COOKIES === "1",
+      trustProxy: args.includes("--trust-proxy") || process.env.WITNESS_TRUST_PROXY === "1",
       ...(process.env.WITNESS_API_KEY ? { apiKey: process.env.WITNESS_API_KEY } : {}),
-      alerts: destinationsFromEnv(),
+      ...(secondOpinion ? { secondOpinion } : {}),
       ...(dashboardDir ? { dashboardDir } : {}),
       ...(process.env.WITNESS_DASHBOARD_URL ? { dashboardUrl: process.env.WITNESS_DASHBOARD_URL } : {}),
     });
@@ -265,10 +334,12 @@ EXAMPLES:
 
     console.log(`
 [1m[36mPegBit Witness server[0m`);
-    console.log(`  Dashboard & API:  http://${opt("host") ?? "127.0.0.1"}:${started.port}${dashboardDir ? "" : "  (no dashboard build found; run npm run build)"}`);
-    if (started.proxyPort) console.log(`  Model gateway:    port ${started.proxyPort} → ${opt("upstream") ?? "https://api.anthropic.com"} (fail-closed, guarded)`);
-    console.log(`  Evidence:         ${server.evidencePath}`);
-    console.log(`  Write API key:    ${process.env.WITNESS_API_KEY ? "required" : "NOT SET (set WITNESS_API_KEY outside local testing)"}`);
+    console.log(`  Console & API:    http://${opt("host") ?? "127.0.0.1"}:${started.port}/console/`);
+    for (const w of server.workspaces.values()) {
+      console.log(`  Workspace:        ${w.id}${w.proxyPort ? `  (model gateway on port ${w.proxyPort})` : ""}  evidence ${w.evidencePath}`);
+    }
+    console.log(`  Admin API key:    ${process.env.WITNESS_API_KEY ? "required" : "NOT SET (set WITNESS_API_KEY outside local testing)"}`);
+    console.log(`  AI second opinion: ${secondOpinion ? "on (untrusted content the local checks pass is sent to Anthropic)" : "off"}`);
     console.log(`  Alerts to:        ${server.alerts.names().join(", ") || "none configured"}
 `);
 

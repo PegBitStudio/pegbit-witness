@@ -1,5 +1,5 @@
 /**
- * PegBit Witness — The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI
+ * PegBit Witness — The tamper-evident evidence and control layer for enterprise AI
  * 
  * Main Library Export Entrypoint
  */
@@ -23,3 +23,8 @@ export * from "./watcher.ts";
 export * from "./guard.ts";
 export * from "./server.ts";
 export * from "./alerts.ts";
+export * from "./evidence-store.ts";
+export * from "./workspace.ts";
+export * from "./report-pdf.ts";
+export * from "./vendor-import.ts";
+export * from "./second-opinion.ts";

@@ -92,11 +92,22 @@ export function extractToolCalls(body: string): ProposedToolCall[] {
     for (const block of Array.isArray(o.content) ? o.content : []) {
       if (block?.type === "tool_use" && block.name) calls.push({ name: block.name, args: block.input });
     }
+    // Gemini (generateContent and each streamed chunk): candidates[].content.parts[].functionCall
+    for (const cand of Array.isArray(o.candidates) ? o.candidates : []) {
+      for (const part of Array.isArray(cand?.content?.parts) ? cand.content.parts : []) {
+        if (part?.functionCall?.name) calls.push({ name: part.functionCall.name, args: part.functionCall.args ?? {} });
+      }
+    }
   };
 
   const trimmed = body.trim();
   if (trimmed.startsWith("{")) {
     try { fromObject(JSON.parse(trimmed)); } catch { /* not JSON */ }
+    return calls;
+  }
+  // Gemini streamGenerateContent without alt=sse returns a JSON array of chunks.
+  if (trimmed.startsWith("[")) {
+    try { for (const chunk of JSON.parse(trimmed)) fromObject(chunk); } catch { /* not JSON */ }
     return calls;
   }
 
@@ -122,6 +133,8 @@ export function extractToolCalls(body: string): ProposedToolCall[] {
     if (ev?.type === "response.output_item.done" && ev.item?.type === "function_call") {
       calls.push({ name: ev.item.name, args: parseMaybeJson(ev.item.arguments) });
     }
+    // Gemini SSE (alt=sse): each event is a whole chunk; function calls arrive complete.
+    if (Array.isArray(ev?.candidates)) fromObject(ev);
   }
   for (const c of [...openai.values(), ...anthropic.values()]) {
     if (c.name) calls.push({ name: c.name, args: parseMaybeJson(c.args || "{}") });
@@ -149,7 +162,32 @@ export function extractToolResults(body: string): ToolResultContent[] {
     if (item?.type === "function_call" && item.call_id && item.name) names.set(item.call_id, item.name);
     if (item?.type === "function_call_output") out.push({ id: item.call_id ?? "tool", text: contentText(item.output) });
   }
+  // Gemini: contents[].parts[].functionResponse { name, response }
+  let n = 0;
+  for (const c of Array.isArray(o?.contents) ? o.contents : []) {
+    for (const part of Array.isArray(c?.parts) ? c.parts : []) {
+      const fr = part?.functionResponse;
+      if (fr?.name) {
+        const id = fr.id ?? `${fr.name}#${n++}`;
+        names.set(id, fr.name);
+        out.push({ id, text: typeof fr.response === "string" ? fr.response : contentText(fr.response?.content ?? fr.response?.result ?? fr.response) });
+      }
+    }
+  }
   return out.map((r) => (names.has(r.id) ? { ...r, tool: names.get(r.id)! } : r));
+}
+
+/**
+ * The request path for the evidence record, with credentials removed. Gemini
+ * and some gateways pass the API key in the query string (?key=…), which must
+ * never be sealed into a permanent record.
+ */
+export function redactUrl(url: string | undefined): string {
+  const u = new URL(url ?? "/", "http://x");
+  for (const k of [...u.searchParams.keys()]) {
+    if (/^(key|api[_-]?key|access[_-]?token|token|auth|signature|sig|code|secret|password)$/i.test(k)) u.searchParams.set(k, "REDACTED");
+  }
+  return u.pathname + (u.searchParams.toString() ? `?${u.searchParams.toString()}` : "");
 }
 
 export class WitnessProxy {
@@ -276,7 +314,7 @@ export class WitnessProxy {
               tenantId,
               systemId,
               operation: "proxy_stream",
-              summary: `${req.method ?? "POST"} ${req.url ?? "/"} -> ${statusCode} (${modelName}) [${responseBytes} bytes]`,
+              summary: `${req.method ?? "POST"} ${redactUrl(req.url)} -> ${statusCode} (${modelName}) [${responseBytes} bytes]`,
               outcome,
               provider: targetUrl.hostname,
               model: modelName,
@@ -372,7 +410,10 @@ export class WitnessProxy {
     }
     const body = Buffer.concat(chunks);
     const bodyText = body.toString("utf-8");
-    const modelName = /"model"\s*:\s*"([^"]+)"/.exec(bodyText.slice(0, 4096))?.[1] ?? "unknown_model";
+    // OpenAI and Anthropic name the model in the body; Gemini in the path (/models/gemini-…:generateContent).
+    const modelName = /"model"\s*:\s*"([^"]+)"/.exec(bodyText.slice(0, 4096))?.[1]
+      ?? /\/models\/([^/:?]+)/.exec(req.url ?? "")?.[1]
+      ?? "unknown_model";
     const inputHash = nodeCrypto.createHash("sha256").update(body).digest("hex");
 
     // Scan tool results the agent is passing back to the model (once each).
@@ -402,7 +443,7 @@ export class WitnessProxy {
       tenantId,
       ...(systemId ? { systemId } : {}),
       operation: "model_request",
-      summary: `${req.method ?? "POST"} ${req.url ?? "/"} (${modelName}) [${body.length} bytes]`,
+      summary: `${req.method ?? "POST"} ${redactUrl(req.url)} (${modelName}) [${body.length} bytes]`,
       outcome: "ok",
       provider: this.upstreamUrl.hostname,
       model: modelName,
@@ -438,7 +479,7 @@ export class WitnessProxy {
     const responseText = upstream.body.toString("utf-8");
     const toolCalls = extractToolCalls(responseText);
     // The model that actually answered, which can differ from the one requested (fallbacks, routing).
-    const answeredBy = /"model"\s*:\s*"([^"]+)"/.exec(responseText.slice(0, 4096))?.[1] ?? modelName;
+    const answeredBy = /"(?:model|modelVersion)"\s*:\s*"([^"]+)"/.exec(responseText.slice(0, 4096))?.[1] ?? modelName;
     const outputHash = nodeCrypto.createHash("sha256").update(upstream.body).digest("hex");
 
     const sealedResponse = await record(this.sink, {
