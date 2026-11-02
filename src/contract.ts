@@ -107,6 +107,8 @@ export interface SecurityVerdict {
   readonly sessionTrust: "trusted" | "untrusted" | "hostile";
   /** Capabilities the guarded action would exercise */
   readonly capabilities?: readonly string[];
+  /** Set in watch-only mode: the action was allowed, but enforcement would have done this. */
+  readonly watchOnly?: { readonly wouldHave: "review" | "block" };
 }
 
 export interface Seal {

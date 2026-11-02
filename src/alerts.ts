@@ -88,6 +88,12 @@ export function alertFromEntry(entry: SealedEntry, dashboardUrl?: string): Witne
       severity = "warning";
       title = `Approval needed: ${entry.subjectId} wants to run ${tool ?? "a tool"}`;
       break;
+    case "tool_call_authorized":
+      // Watch-only: tell the team what enforcement would have done.
+      if (!sec.watchOnly) return null;
+      severity = "warning";
+      title = `Watch-only: would have ${sec.watchOnly.wouldHave === "block" ? "blocked" : "held for approval"} ${entry.subjectId} → ${tool ?? "a tool"}`;
+      break;
     case "agent_unfrozen":
       severity = "warning";
       title = `Agent released: ${entry.subjectId}`;

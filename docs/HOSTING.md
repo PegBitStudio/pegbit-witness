@@ -39,15 +39,32 @@ docker compose -f deploy/hosting/docker-compose.yml --env-file deploy/hosting/.e
 - Each workspace has its own evidence chain, anchors, policy history and gateway.
 - No request can read across workspaces. A workspace key that asks for another
   workspace gets `403`, and the test suite checks this (`src/enterprise.test.ts`).
-- Keys never go in `workspaces.json`. Each workspace names the environment
-  variable that holds its key (`apiKeyEnv`), and Witness refuses to start if a
-  key is written into the file.
+- Keys never go in `workspaces.json`. Each key names the environment variable
+  that holds it (`keyEnv`), and Witness refuses to start if a key is written
+  into the file.
 - Console sessions are tied to the key that signed in, and cookies are
   `HttpOnly`, `SameSite=Strict` and `Secure`.
 
+### Keys and roles
+
+Each workspace gets one key per role, so the key an agent holds can never approve its own actions.
+
+| Role | Can | Cannot |
+| --- | --- | --- |
+| `agent` | Use the tool gateway and model gateway | Sign in, read evidence, approve, unfreeze, change policy |
+| `auditor` | Read everything, download the PDF | Change anything |
+| `approver` | Auditor, plus approve or deny held actions and freeze agents | Unfreeze, change policy |
+| `operator` | Everything in its workspace, including policy, unfreezing and imports | Other workspaces |
+
+Give each key a `name` (a person or team). Approvals, freezes, unfreezes and policy changes made with that key are recorded under that name, whatever is typed in the console. The older single `apiKeyEnv` key still works and can do everything in its workspace; avoid giving it to agents.
+
+### Watch-only mode for the first week
+
+Set `"mode": "watch"` in the policy (or switch it in the console under Policy & integrations → Edit policy). Witness then records what it would have blocked or held, alerts on it, and lets agents carry on. A manual freeze still stops an agent. Switch to `"enforce"` when the team is happy with the policy; the switch is sealed in the evidence. A single agent can override the workspace with its own `mode`.
+
 ### Adding a customer
 
-1. Generate a key and add it to `.env`, e.g. `WITNESS_KEY_INITECH=...`.
+1. Generate one key per role and add them to `.env`, e.g. `INITECH_AGENT_KEY=...`, `INITECH_OPERATOR_KEY=...`.
 2. Pass it through in `docker-compose.yml` under `environment`.
 3. Add a workspace entry with its own `dataDir`, and a new gateway port if it needs one.
 4. Add that port to the `Caddyfile` and the compose `ports`/`expose` lists.

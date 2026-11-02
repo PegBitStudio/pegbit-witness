@@ -119,6 +119,8 @@ Dashboard and API on http://localhost:3001; point agents' model base URL at http
 - **Other AI products' audit logs:** `witness import export.csv --source chatgpt-enterprise` seals vendor exports (JSON, JSON Lines, CSV), marked as not seen or controlled by Witness.
 - **Large evidence:** indexed store; the console loads the latest 5,000 entries and pages back with "Load older".
 - **Injection detection:** keyword rules plus a trained detector (`scripts/train-detector.ts`). On 25 hand-written attacks it never saw, the rules alone catch 8% and rules plus detector 68%, with no false alarms on 28 normal texts, including agent rule books. The taint controls cover what detection misses: after reading outside content, sensitive actions need approval or are blocked.
+- **Watch-only mode:** set `"mode": "watch"` in the policy to record what Witness would block or hold without stopping agents, for a safe first week. A manual freeze still works.
+- **Keys by role:** `agent` (gateway only), `auditor` (read), `approver` (approve and freeze), `operator` (everything in its workspace). Agents never hold a key that can approve their own actions. Single server: `WITNESS_AGENT_KEYS`, `WITNESS_AUDITOR_KEYS`, `WITNESS_APPROVER_KEYS`, `WITNESS_OPERATOR_KEYS` (`name:key`, comma-separated); several workspaces: `keys` in `workspaces.json`.
 - **Optional AI second opinion:** `WITNESS_SECOND_OPINION=anthropic` with `ANTHROPIC_API_KEY` asks Claude about outside content the local checks passed. It can only add suspicion, never clear it, and sends that content to Anthropic, so it is off by default.
 
 ### AI coding assistants (Claude Code, Gemini CLI, Kiro CLI)
