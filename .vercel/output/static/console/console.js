@@ -205,7 +205,7 @@
       }
       case "vendor_event":
         return { ...base, icon: "download", title: `Imported from ${e.metadata?.vendor ?? "another AI product"}`,
-          story: `${e.summary || "An audit record"}. Imported from that product's own export by ${e.metadata?.importedBy ?? "an operator"}. Witness did not see or control this action; it seals the record so it cannot be changed later.` };
+          story: `${e.summary || "An audit record"}. Imported from that product's own export by ${e.metadata?.importedBy ?? "an operator"}. Witness did not see or control this action; it seals the record so any later change is detectable.` };
       default:
         return { ...base, story: e.summary };
     }

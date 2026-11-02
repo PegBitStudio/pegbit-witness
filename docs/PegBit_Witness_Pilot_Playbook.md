@@ -16,9 +16,9 @@ When speaking to a Chief Risk Officer (CRO), Chief Information Security Officer 
 ### The Qualification Matrix:
 | If the Prospect Says... | What It Means | Your Strategic Response |
 |---|---|---|
-| *"Yes, our IT team logs everything in Datadog / CloudWatch / Elasticsearch."* | They confuse **engineering logs** with **legal evidence**. | *"Datadog tells your engineers why code broke. But an internal database admin with root access can edit or truncate those records. In court, mutable logs are hearsay. Witness seals every turn into an append-only SHA-256 chain backed by RFC 3161 public timestamping."* |
+| *"Yes, our IT team logs everything in Datadog / CloudWatch / Elasticsearch."* | They confuse **engineering logs** with **verifiable evidence**. | *"Datadog tells your engineers why code broke. But an internal database admin with root access can edit or truncate those records. Records anyone could have changed are hard to rely on. Witness seals every turn into an append-only SHA-256 chain backed by RFC 3161 public timestamping."* |
 | *"We cannot send customer prompts or PII to third-party vendors."* | Security / compliance blocker. | *"You don't. PegBit Witness operates on a zero-trust split-plane. Your customer PII stays encrypted inside your own cloud vaults under your KMS keys. Witness only seals the canonical mathematical hashes and cryptographic proofs."* |
-| *"Is this on a blockchain?"* | Web3 / crypto skepticism. | *"No. Regulators and banks reject crypto tokens. Witness uses FIPS-standard SHA-256 canonical hashing paired with RFC 3161 public timestamping—the exact PKI standard used by DigiCert, Adobe Sign, and Federal Rules of Evidence FRE 902(14)."* |
+| *"Is this on a blockchain?"* | Web3 / crypto skepticism. | *"No. Regulators and banks reject crypto tokens. Witness uses FIPS-standard SHA-256 canonical hashing paired with RFC 3161 public timestamping—the same timestamp standard used by DigiCert and Adobe Sign."* |
 | *"Will this add latency to our live AI agents?"* | Performance sensitivity. | *"We measure it on your traffic during the pilot and put the number in the contract. The proxy passes streaming tokens directly to the client while calculating SHA-256 hashes in parallel and sealing records asynchronously. If an audit queue ever hiccups, it fails open so production traffic is never blocked."* |
 
 ---

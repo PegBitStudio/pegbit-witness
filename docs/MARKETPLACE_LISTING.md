@@ -16,8 +16,8 @@ action is recorded, checked against policy, and provable to auditors.
 **Long description:**
 
 PegBit Witness sits between your AI agents and the tools and models they use.
-It records every action in an evidence chain that cannot be edited without
-detection, timestamps it with a public authority, and checks each action
+It records every action in a tamper-evident evidence chain, where any edit
+is detectable, timestamps it with a public authority, and checks each action
 against your policy before it runs.
 
 - **Stops attacks hidden in content.** It detects prompt injection in

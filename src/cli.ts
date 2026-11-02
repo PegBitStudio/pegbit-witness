@@ -76,7 +76,7 @@ async function main() {
 
   if (!command || command === "--help" || command === "-h") {
     console.log(`
-PegBit Witness™ CLI — Enterprise Cryptographic Evidence & Non-Repudiation
+PegBit Witness™ CLI — Tamper-Evident Evidence and Control for Enterprise AI
 
 COMMANDS:
   import <file>         Seal another AI product's audit export (JSON, JSON Lines or CSV) into the evidence
@@ -107,7 +107,7 @@ COMMANDS:
   anchor <file>         Merkle-batch and anchor an evidence log to a Timestamp Authority
     --batch <id>        Identifier for the batch (default: batch_<timestamp>)
 
-  export-report <file>  Generate a printable ISO 42001 & FRE 902(13) evidence report
+  export-report <file>  Generate a printable evidence report mapped to ISO 42001 and FRE 902(13)
     --out <path>        Output HTML path (default: ./data/demo/audit_report_<id>.html)
     --systemId <id>     AI System Identifier (default: extracted from log)
     --systemName <name> AI System Name (e.g. "Commercial Lending Agent")

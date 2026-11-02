@@ -1,5 +1,5 @@
 /**
- * PegBit Witness — The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI
+ * PegBit Witness — The tamper-evident evidence and control layer for enterprise AI
  * 
  * Main Library Export Entrypoint
  */

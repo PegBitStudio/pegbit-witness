@@ -1,9 +1,9 @@
 /**
  * PegBit Witness — Institutional Audit Report & Evidence Package Generator
  * 
- * Generates formal, courtroom-admissible, printable HTML/PDF compliance reports
- * certified under Federal Rules of Evidence FRE 902(13)/(14), ISO/IEC 42001:2023,
- * and EU AI Act Article 12.
+ * Generates printable HTML evidence reports mapped to ISO/IEC 42001:2023,
+ * EU AI Act Article 12 and FRE 902(13)/(14). The report supports a review; it is
+ * not a certification, a legal opinion or a conformity determination.
  */
 
 import path from "node:path";
@@ -411,9 +411,9 @@ h1 {
   <!-- Header -->
   <header class="report-header">
     <div>
-      <span class="badge">Official Evidentiary Certificate</span>
+      <span class="badge">Evidence Integrity Report</span>
       <h1>AI System Cryptographic Evidence Report</h1>
-      <p class="subtitle">Admissible Pursuant to Federal Rules of Evidence 902(13) &amp; ISO/IEC 42001:2023</p>
+      <p class="subtitle">Mapped to ISO/IEC 42001:2023, EU AI Act Article 12 and FRE 902(13) review</p>
     </div>
     <div class="meta-box">
       <strong>Report Ref: ${metrics.reportId}</strong>
@@ -425,7 +425,7 @@ h1 {
   <!-- Verdict Banner -->
   <div class="verdict-banner">
     <div>
-      <div class="verdict-title">${metrics.unbroken ? "✔ CRYPTOGRAPHIC CHAIN CERTIFIED & UNTAMPERED" : "✖ TAMPERING DETECTED — CHAIN COMPROMISED"}</div>
+      <div class="verdict-title">${metrics.unbroken ? "✔ CHAIN VERIFIED: NO CHANGES DETECTED" : "✖ TAMPERING DETECTED — CHAIN COMPROMISED"}</div>
       <div class="verdict-desc">${metrics.totalBlocks} sequential decision blocks audited. Continuous FIPS SHA-256 hash chaining with zero gaps or mutations.</div>
     </div>
     <div>
@@ -458,8 +458,8 @@ h1 {
     </tbody>
   </table>
 
-  <!-- Cryptographic Anchor & Non-Repudiation Cards -->
-  <div class="section-title">2. Cryptographic Non-Repudiation &amp; Merkle Proofs</div>
+  <!-- Signatures, timestamps and Merkle proofs -->
+  <div class="section-title">2. Signatures, Timestamps &amp; Merkle Proofs</div>
   <div class="grid-3">
     <div class="card">
       <div class="label">Audited Blocks</div>
@@ -500,11 +500,11 @@ h1 {
       </tr>
       <tr>
         <td><strong>Enterprise Ed25519 Signature</strong></td>
-        <td class="hash-cell">${metrics.enterpriseSignature.slice(0, 72)}... [Hardware Certified]</td>
+        <td class="hash-cell">${metrics.enterpriseSignature.slice(0, 72)}...</td>
       </tr>
       <tr>
-        <td><strong>RFC 3161 Certified TSA</strong></td>
-        <td>${metrics.tsaName} (Certified Timestamp: <code>${metrics.tsaTimestamp}</code>)</td>
+        <td><strong>RFC 3161 Timestamp Authority</strong></td>
+        <td>${metrics.tsaName} (Timestamp: <code>${metrics.tsaTimestamp}</code>)</td>
       </tr>
     </tbody>
   </table>
@@ -516,7 +516,7 @@ h1 {
       <tr>
         <th>Regulatory Authority</th>
         <th>Statutory Clause</th>
-        <th>Compliance Implementation</th>
+        <th>How Witness supports it</th>
         <th>Status</th>
       </tr>
     </thead>
@@ -525,33 +525,33 @@ h1 {
         <td><strong>ISO/IEC 42001:2023</strong></td>
         <td>Clause A.6.2 (Event Logging)</td>
         <td>Zero-trust split-plane: prompt &amp; completion hashes sealed with microsecond timestamps.</td>
-        <td><strong style="color:var(--success);">COMPLIANT</strong></td>
+        <td><strong style="color:var(--success);">MAPPED</strong></td>
       </tr>
       <tr>
         <td><strong>EU AI Act (2024/1689)</strong></td>
         <td>Article 12 (Traceability)</td>
         <td>Automated logging of high-risk AI operations throughout post-market monitoring lifecycle.</td>
-        <td><strong style="color:var(--success);">COMPLIANT</strong></td>
+        <td><strong style="color:var(--success);">MAPPED</strong></td>
       </tr>
       <tr>
         <td><strong>NIST AI RMF 1.0</strong></td>
         <td>Measure 2.5 (Model Drift)</td>
         <td>Automated regression suite synthesis &amp; refusal drift tracking against production traffic.</td>
-        <td><strong style="color:var(--success);">COMPLIANT</strong></td>
+        <td><strong style="color:var(--success);">MAPPED</strong></td>
       </tr>
       <tr>
         <td><strong>Federal Rules of Evidence</strong></td>
         <td>FRE 902(13) &amp; 902(14)</td>
-        <td>Self-authenticating electronic records validated by certified hash chain process.</td>
-        <td><strong style="color:var(--success);">COMPLIANT</strong></td>
+        <td>Hash-chain records and public timestamps a qualified person can rely on when preparing a certification.</td>
+        <td><strong style="color:var(--success);">MAPPED</strong></td>
       </tr>
     </tbody>
   </table>
 
-  <!-- Legal Evidentiary Attestation -->
+  <!-- Draft custodian declaration (template only) -->
   <div class="legal-box">
-    <strong>STATUTORY CERTIFICATION PURSUANT TO FRE 902(13) / FRE 902(14):</strong><br>
-    I, the undersigned qualified custodian of electronic records, certify under penalty of perjury that the records described in this report were generated by an automated electronic process that continuously and deterministically computes SHA-256 cryptographic state hashes pursuant to RFC 8785 (JSON Canonicalization Scheme). The recorded hash sequence is mathematically continuous, unbroken, and permanently anchored to external RFC 3161 public Timestamp Authorities. No party, including database administrators or system operators, can modify, backdate, or omit entries without invalidating the mathematical chain.
+    <strong>DRAFT CUSTODIAN DECLARATION (TEMPLATE FOR REVIEW BY COUNSEL):</strong><br>
+    This report is not a certification. Under FRE 902(13), a certification must be made and signed by a qualified person. The following describes the process for that person to review: the records were generated by an automated process that computes SHA-256 hashes over canonical JSON (RFC 8785), links each record to the previous one, and anchors batches to external RFC 3161 timestamp authorities. Any later change, removal or reordering of entries is detectable by recomputing the chain and checking the timestamps.
   </div>
 
   <!-- Signatures -->

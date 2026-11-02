@@ -1,6 +1,6 @@
 # PegBit Witness™
 
-**The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI.**
+**The tamper-evident evidence and control layer for enterprise AI.**
 
 > *"Can you show me what your AI has been doing, and mathematically prove under oath that nobody edited that?"*
 
@@ -10,7 +10,7 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 
 ## 1. Why PegBit Witness Exists
 
-1. **AI Accountability is Legal, Not Just Technical:** Regulated industries (financial services, healthcare, defense, insurance, legal) cannot rely on mutable database logs. If an admin or database engineer can modify a log entry, it is inadmissible as legal evidence.
+1. **AI Accountability is Legal, Not Just Technical:** Regulated industries (financial services, healthcare, defense, insurance, legal) cannot rely on mutable database logs. If an admin or database engineer can modify a log entry, it is hard to rely on as evidence.
 2. **Zero-Trust Split-Plane Privacy:** Sensitive customer PII, banking records, and trade secrets remain inside the client's private VPC. Witness seals only canonical SHA-256 hashes, sequence numbers, and cryptographic proofs.
 3. **Anti-Truncation via RFC 3161 Merkle Anchoring:** Continuous SHA-256 chains are batched into Merkle trees and notarized by a public RFC 3161 Timestamp Authority (tested against DigiCert's public TSA; a local mock is used for offline development).
 4. **Independent Offline Verifiability:** Auditors from PwC, EY, Deloitte, or regulators can verify evidence bundles offline in an air-gapped browser without relying on PegBit servers.
@@ -48,7 +48,7 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
 │   ├── alerts.ts              # Alerts to Slack, Teams, Splunk HEC, CEF/syslog (Sentinel, QRadar), webhooks
 │   ├── proxy.ts               # Model gateway (fail-open streaming, or fail-closed + guarded)
 │   ├── storage.ts             # Append-only durable JSONL storage sink (fdatasync + mutex)
-│   ├── anchor.ts              # RFC 3161 Timestamping & Ed25519 digital signatures (FRE 902(13))
+│   ├── anchor.ts              # RFC 3161 Timestamping & Ed25519 digital signatures (supports FRE 902(13) review)
 │   ├── assured.ts             # Rung 2: Witness Assured (Traffic synthesis & drift scoring)
 │   ├── ground.ts              # Rung 3: Witness Ground (Deterministic citation verification)
 │   ├── route.ts               # Rung 4: Witness Route (Policy routing, failover, GDPR data residency)
@@ -196,7 +196,7 @@ node --experimental-strip-types src/cli.ts verify ./data/evidence.jsonl
 # Anchor batch to external RFC 3161 Timestamp Authority
 node --experimental-strip-types src/cli.ts anchor ./data/evidence.jsonl --batch q4_fintech_01
 
-# Generate a formal, printable ISO 42001 & FRE 902(13) HTML compliance report
+# Generate a printable evidence report mapped to ISO 42001 and FRE 902(13)
 node --experimental-strip-types src/cli.ts export-report ./data/evidence.jsonl --out ./reports/compliance.html
 ```
 
@@ -211,7 +211,7 @@ npm run test:all
 * **TypeScript:** 56 tests across 18 test suites (Node.js 24 native test runner).
 * **Python:** 6 tests covering cross-language JCS hash parity, sealing, and decorators (Python 3.12+).
 * **CI/CD Compliance Gate:** `npm run gate` validates cryptographic continuity and drift limits.
-* **Audit Package Generator:** `npm run report` exports courtroom-admissible evidentiary certificates.
+* **Audit Package Generator:** `npm run report` exports a printable evidence report with a draft custodian declaration for a qualified person to review.
 * **Result:** 100% passing in < 600ms.
 
 ---
