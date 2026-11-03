@@ -26,6 +26,7 @@ import { WitnessProxy } from "./proxy.ts";
 import { verifyStreamingEvidenceFile } from "./verifier.ts";
 import { applySuggestions, buildWatchReview, type FeedbackLabel, type WatchReview } from "./watch-review.ts";
 import { personalFingerprint } from "./personal-data.ts";
+import { receiptKey, type ReceiptCopyTarget } from "./receipt-copies.ts";
 
 export interface WitnessPolicyFile {
   readonly tenantId: string;
@@ -93,6 +94,8 @@ export interface WorkspaceRuntime {
   /** Gateway key when the workspace has none of its own. */
   readonly fallbackGatewayKey?: string;
   readonly secondOpinion?: GuardOptions["secondOpinion"];
+  /** Off-server, write-once copies of every timestamp receipt (see receipt-copies.ts). */
+  readonly receiptCopies?: readonly ReceiptCopyTarget[];
   readonly log: (line: string) => void;
 }
 
@@ -198,6 +201,8 @@ export class Workspace {
   private proxyPortNow?: number;
   private anchorTimer: NodeJS.Timeout | null = null;
   private anchoring = false;
+  /** Per off-server target: receipts confirmed copied (by record hash), and the last failure. */
+  private readonly copyState = new Map<string, { copied: Set<string>; lastError: string | null; lastAt: string | null }>();
 
   constructor(config: WorkspaceConfig, runtime: WorkspaceRuntime) {
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(config.id)) throw new Error(`Workspace id "${config.id}" may use letters, numbers, _ and - only`);
@@ -511,7 +516,10 @@ export class Workspace {
       const last = anchors[anchors.length - 1];
       const fromSeq = last ? last.receipt.lastSeq + 1 : 0;
       const entries = await this.store.range(fromSeq, this.store.count() - 1);
-      if (entries.length === 0) return null;
+      if (entries.length === 0) {
+        await this.copyReceipts(anchors); // Retry copies that failed earlier.
+        return null;
+      }
 
       let tsa: TimestampAuthorityClient = this.rt.offlineTsa
         ? new LocalMockTSA("PegBit Local Dev TSA (mock)")
@@ -535,10 +543,44 @@ export class Workspace {
       await fsp.appendFile(this.anchorsPath, JSON.stringify(rec) + "\n", "utf-8");
       this.broadcast({ type: "anchor", anchor: rec });
       this.rt.log(`[${this.id}] [Anchor] Seq ${anchored.receipt.firstSeq}-${anchored.receipt.lastSeq} timestamped by ${anchored.receipt.tsaAuthority}`);
+      await this.copyReceipts([...anchors, rec]);
       return rec;
     } finally {
       this.anchoring = false;
     }
+  }
+
+  /**
+   * Copy every receipt not yet confirmed to each off-server target. Copies are
+   * write-once and idempotent, so a retry after a failure is safe. A failed
+   * copy never stops anchoring; it is logged, shown in status and retried.
+   */
+  private async copyReceipts(anchors: readonly AnchorRecord[]): Promise<void> {
+    for (const t of this.rt.receiptCopies ?? []) {
+      const s = this.copyState.get(t.name) ?? { copied: new Set<string>(), lastError: null as string | null, lastAt: null as string | null };
+      this.copyState.set(t.name, s);
+      for (const a of anchors) {
+        if (s.copied.has(a.recordHash)) continue;
+        try {
+          await t.put(receiptKey(this.id, a.receipt.firstSeq, a.receipt.batchId), JSON.stringify(a, null, 2) + "\n");
+          s.copied.add(a.recordHash);
+          s.lastError = null;
+          s.lastAt = new Date().toISOString();
+        } catch (err) {
+          s.lastError = err instanceof Error ? err.message : String(err);
+          this.rt.log(`[${this.id}] [Anchor] Could not copy receipt ${a.receipt.batchId} to ${t.name}: ${s.lastError} (will retry)`);
+          break; // Keep order: later receipts wait for this one.
+        }
+      }
+    }
+  }
+
+  /** How far off-server receipt copies have got, per target. */
+  receiptCopyStatus(total: number) {
+    return (this.rt.receiptCopies ?? []).map((t) => {
+      const s = this.copyState.get(t.name);
+      return { target: t.name, copied: s?.copied.size ?? 0, behind: Math.max(0, total - (s?.copied.size ?? 0)), lastError: s?.lastError ?? null, lastCopiedAt: s?.lastAt ?? null };
+    });
   }
 
   /** Verify the chain and every anchor receipt against the entries it covers. */
@@ -547,13 +589,17 @@ export class Workspace {
       ? await verifyStreamingEvidenceFile(this.evidencePath)
       : { ok: true, totalEntries: 0, firstSeq: null, lastSeq: null, verifiedAt: new Date().toISOString() };
     const anchors = await this.readAnchors();
-    const anchorResults: { batchId: string; ok: boolean; reason?: string; publicTsa: boolean }[] = [];
+    const anchorResults: { batchId: string; ok: boolean; reason?: string; publicTsa: boolean; timestamp?: { trusted: boolean; authority?: string; genTime?: string; root?: string } }[] = [];
     let prev = "genesis";
     for (const a of anchors) {
       const linkOk = a.prevRecordHash === prev && a.recordHash === (await sha256(canonical({ receipt: a.receipt, prevRecordHash: a.prevRecordHash, publicTsa: a.publicTsa })));
       const covered = (await this.store.range(a.receipt.firstSeq, a.receipt.lastSeq)).filter((e) => e.seal.seq >= a.receipt.firstSeq && e.seal.seq <= a.receipt.lastSeq);
       const check = linkOk ? await verifyAnchorReceipt(a.receipt, covered) : { ok: false, reason: "Anchor receipt chain broken: a receipt was removed or edited" };
-      anchorResults.push({ batchId: a.receipt.batchId, ok: check.ok, reason: check.reason, publicTsa: a.publicTsa });
+      const ts = "timestamp" in check ? check.timestamp : undefined;
+      anchorResults.push({
+        batchId: a.receipt.batchId, ok: check.ok, reason: check.reason, publicTsa: a.publicTsa,
+        ...(ts ? { timestamp: { trusted: ts.trusted, ...(ts.authority ? { authority: ts.authority, genTime: ts.genTime, root: ts.root } : {}) } } : {}),
+      });
       prev = a.recordHash;
     }
     const lastAnchored = anchors.length ? anchors[anchors.length - 1]!.receipt.lastSeq : -1;
@@ -561,6 +607,7 @@ export class Workspace {
       ok: chainReport.ok && anchorResults.every((r) => r.ok),
       chain: chainReport,
       anchors: anchorResults,
+      receiptCopies: this.receiptCopyStatus(anchors.length),
       unanchoredEntries: Math.max(0, this.store.count() - 1 - lastAnchored),
     };
   }

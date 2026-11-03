@@ -1648,6 +1648,14 @@
 
   // ── Integrity ─────────────────────────────────────────────────────────────
 
+  function receiptCopiesText() {
+    const copies = state.verify?.receiptCopies ?? state.status?.receiptCopies;
+    if (state.sample) return "Not available for samples";
+    if (!copies) return "—";
+    if (!copies.length) return "Not set up: receipts are on this server only";
+    return copies.map((c) => `${c.target}: ${c.lastError ? `failing (${c.lastError})` : c.behind ? `${c.behind} waiting` : "up to date"}`).join(" · ");
+  }
+
   function viewIntegrity() {
     const v = state.clientVerify;
     const sv = state.verify;
@@ -1673,7 +1681,8 @@
             h("dl", { class: "kv", style: "flex:1 1 260px;grid-template-columns:150px 1fr" },
               h("dt", null, "Browser check"), h("dd", null, v ? (v.ok ? "Passed" : "Failed") : "Running"),
               h("dt", null, "Server check"), h("dd", null, sv ? (sv.ok ? `Passed · ${fullTime(sv.chain.verifiedAt)}` : "Failed") : state.sample ? "Not available for samples" : "Not run yet"),
-              h("dt", null, "Timestamped"), h("dd", null, `${nf.format(anchored)} of ${nf.format(total)} entries`)))),
+              h("dt", null, "Timestamped"), h("dd", null, `${nf.format(anchored)} of ${nf.format(total)} entries`),
+              h("dt", null, "Copies off server"), h("dd", null, receiptCopiesText())))),
 
         h("div", { class: "grid halves" },
           h("section", { class: "card" },
@@ -1689,6 +1698,7 @@
                   h("div", { style: "min-width:0" },
                     h("div", { style: "font-weight:550" }, `Entries #${r.firstSeq}–#${r.lastSeq}`),
                     h("div", { class: "muted", style: "font-size:12px" }, `${r.tsaAuthority} · ${fullTime(r.anchoredAt)}`),
+                    check?.timestamp?.trusted ? h("div", { class: "muted", style: "font-size:12px" }, `Signature checked: ${check.timestamp.authority}, chains to ${check.timestamp.root}`) : null,
                     h("div", { class: "coverage", title: "Share of the record covered by this anchor" }, h("i", { class: a.publicTsa ? "" : "mock", style: `left:${left}%;width:${Math.max(width, 1.5)}%` }))),
                   check ? h("span", { class: `chip ${check.ok ? "ok" : "crit"}` }, h("span", { class: "dot" }), check.ok ? "Verified" : "Mismatch")
                     : h("span", { class: `chip ${a.publicTsa ? "ok" : "warn"}` }, a.publicTsa ? "Public" : "Mock"));
@@ -1699,7 +1709,8 @@
             h("div", { class: "card-body" },
               h("ol", { style: "margin:0;padding-left:18px;display:flex;flex-direction:column;gap:10px;color:var(--text-2);font-size:13.5px" },
                 h("li", null, h("b", { style: "color:var(--text)" }, "Every entry is sealed. "), "Its hash covers its contents and the previous entry's hash, so editing, removing or reordering anything breaks the chain at that point."),
-                h("li", null, h("b", { style: "color:var(--text)" }, "Batches are timestamped publicly. "), "A Merkle root of each batch is signed by an independent timestamp authority. Rebuilding the chain no longer matches those signatures."),
+                h("li", null, h("b", { style: "color:var(--text)" }, "Batches are timestamped publicly. "), "A Merkle root of each batch is signed by an independent timestamp authority. Witness checks that signature and its certificate chain, so a stamp cannot be faked, and rebuilding the chain no longer matches."),
+                h("li", null, h("b", { style: "color:var(--text)" }, "Receipts are copied off the server. "), "Each receipt is written at once to locked storage the server's own administrators cannot change, so even they cannot remove the latest proof."),
                 h("li", null, h("b", { style: "color:var(--text)" }, "Anyone can check it. "), "Export the evidence and open it in the offline verifier: no Witness server, account or internet needed.")),
               h("div", { style: "display:flex;gap:8px;margin-top:16px;flex-wrap:wrap" },
                 h("a", { class: "btn", href: "../verifier", target: "_blank", rel: "noopener" }, icon("external"), "Open offline verifier")))))));

@@ -24,6 +24,7 @@ import nodeCrypto from "node:crypto";
 import type { AlertDestinationConfig, WitnessAlert } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
 import { WitnessBlockedError, type ContentSource } from "./guard.ts";
+import { receiptCopyTarget, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { OidcClient, UserStore, checkPassword, newTotpSecret, normaliseEmail, otpauthUrl, verifyTotp, type OidcConfig, type RoleGrants } from "./identity.ts";
 import { buildAuditorReport } from "./report-pdf.ts";
 import { Workspace, type AnchorRecord, type PendingApproval, type WitnessPolicyFile, type KeyRole, type WorkspaceConfig, type WorkspaceKey, type WorkspaceRuntime } from "./workspace.ts";
@@ -89,6 +90,8 @@ export interface WitnessServerOptions {
   readonly sharedSignIn?: boolean;
   /** Hours a person's console session lasts. Default 8. */
   readonly personSessionHours?: number;
+  /** Copy every timestamp receipt, as it is made, to write-once storage off this server. */
+  readonly receiptCopies?: readonly ReceiptCopyConfig[];
 }
 
 /** What a request may reach: every workspace, or a set of them. */
@@ -147,6 +150,7 @@ export class WitnessServer {
       host: options.host ?? "127.0.0.1",
       fallbackGatewayKey: options.apiKey,
       secondOpinion: options.secondOpinion,
+      receiptCopies: (options.receiptCopies ?? []).map(receiptCopyTarget),
       log: this.log,
     };
     for (const c of configs) {
@@ -612,6 +616,7 @@ export class WitnessServer {
         count: w.count(),
         anchors: anchors.length,
         lastAnchor: anchors[anchors.length - 1]?.receipt ?? null,
+        receiptCopies: w.receiptCopyStatus(anchors.length),
         proxy: w.proxyConfig ? { port: w.proxyPort ?? w.proxyConfig.port, upstream: w.proxyConfig.upstream, failMode: "closed" } : null,
         frozenAgents: Object.fromEntries(w.guard.frozenAgents()),
         pendingApprovals: w.pendingApprovals().length,
