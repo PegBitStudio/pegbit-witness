@@ -134,6 +134,8 @@
     workspaces: [],
     total: 0,
     policyHistory: null,
+    review: null,
+    reviewPicked: new Set(),
     loadingOlder: false,
   };
 
@@ -446,6 +448,7 @@
       state.bySeq.set(msg.block.seal.seq, msg.block);
       state.total = Math.max(state.total, msg.block.seal.seq + 1);
       if (msg.block.operation === "policy_changed") { state.policyHistory = null; refreshPolicy().then(render).catch(() => {}); }
+      if (state.review && (msg.block.operation === "policy_changed" || msg.block.operation === "watch_feedback" || describe(msg.block).decision === "Watch-only" || msg.block.operation === "tool_call_blocked")) state.review = null;
       const d = describe(msg.block);
       if (msg.block.operation === "agent_frozen" || msg.block.operation === "agent_unfrozen") refreshStatus().then(render).catch(() => {});
       if (d.level === "crit") toast(d.title, d.story, "crit", () => openDetail(msg.block.seal.seq));
@@ -773,6 +776,7 @@
     { id: "overview", label: "Overview", icon: "overview" },
     { id: "activity", label: "Activity", icon: "activity" },
     { id: "approvals", label: "Approvals", icon: "approval" },
+    { id: "review", label: "Review & tune", icon: "eye" },
     { id: "agents", label: "Agents", icon: "agents" },
     { id: "integrity", label: "Evidence & integrity", icon: "integrity" },
     { id: "settings", label: "Policy & integrations", icon: "settings" },
@@ -884,7 +888,7 @@
     const scroll = window.scrollY;
     const focusId = document.activeElement?.id;
     clear(page);
-    const view = { overview: viewOverview, activity: viewActivity, approvals: viewApprovals, agents: viewAgents, integrity: viewIntegrity, settings: viewSettings }[state.route];
+    const view = { overview: viewOverview, activity: viewActivity, approvals: viewApprovals, review: viewReview, agents: viewAgents, integrity: viewIntegrity, settings: viewSettings }[state.route];
     if (state.sample) page.append(h("div", { class: "banner" }, icon("eye"), h("span", null, "You are viewing a recorded sample from a live demo run. Actions are disabled. Run a Witness server to see your own agents.")));
     page.append(view());
     if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
@@ -1370,6 +1374,155 @@
               h("td", { class: "mono" }, r.tool ?? ""),
               h("td", null, h("span", { class: `chip ${r.level}` }, h("span", { class: "dot" }), r.outcome)),
               h("td", null, r.by || h("span", { class: "muted" }, "—"))))))) : empty("approval", "No decisions yet"))));
+  }
+
+  // ── Review & tune ─────────────────────────────────────────────────────────
+
+  const RULE_NAMES = {
+    "policy.tool_not_allowed": "Tool outside the agent's list",
+    "policy.unknown_agent": "Agent not in the policy",
+    "policy.unknown_tool": "Tool not in the policy",
+    "policy.secret_access": "Reading secrets",
+    "exfiltration.unapproved_destination": "Sending to an unapproved place",
+    "exfiltration.secret_in_outbound": "Secret in an outgoing message",
+    "taint.sensitive_action_after_injection": "Sensitive action after a trick",
+    "taint.sensitive_action_after_untrusted_input": "Sensitive action after outside content",
+    "decoy.credential_used": "Trap credential used",
+    "enforcement.approval_required": "Needed a person's approval",
+    ...CONTAINMENT,
+  };
+  function ruleName(rule) { return RULE_NAMES[rule] || rule; }
+
+  async function loadReview() {
+    state.review = { loading: true };
+    try { state.review = await api("/api/watch/review"); } catch (err) { state.review = { error: err.message }; }
+    const ids = new Set((state.review.suggestions || []).map((s) => s.id));
+    for (const id of [...state.reviewPicked]) if (!ids.has(id)) state.reviewPicked.delete(id);
+    render();
+  }
+
+  async function markItem(item, label) {
+    if (!requireLive() || !allowed("approver", "review flagged actions")) return;
+    let who = keyName() || state.approver;
+    if (!who) {
+      who = await modal({ title: "Who is reviewing?", text: "Every review is sealed with the name of the person who made it.", fieldLabel: "Your ID or email", fieldRequired: true, confirmLabel: "Continue" });
+      if (!who) return;
+      rememberApprover(who);
+    }
+    const note = await modal({
+      title: label === "real" ? "Mark as a real problem?" : "Mark as a false alarm?",
+      text: label === "real"
+        ? `${item.agentId} → ${item.tool} should be stopped. Witness will never suggest allowing it.`
+        : `${item.agentId} → ${item.tool} was normal work. Witness may suggest a rule change so it is not flagged again.`,
+      fieldLabel: "Note (optional)", confirmLabel: label === "real" ? "Real problem" : "False alarm", danger: label === "real",
+    });
+    if (note === null) return;
+    try {
+      await post("/api/watch/feedback", { seq: item.seq, label, by: who, note: String(note).trim() });
+      toast(label === "real" ? "Marked as a real problem" : "Marked as a false alarm", `Sealed as ${who}.`, "ok");
+      await loadReview();
+    } catch (err) { toast("Could not record the review", err.message, "crit"); }
+  }
+
+  async function applyPicked() {
+    if (!requireLive() || !allowed("operator", "change the policy")) return;
+    const ids = [...state.reviewPicked];
+    if (!ids.length) { toast("Pick at least one change", "Tick the suggestions you want to apply.", "warn"); return; }
+    const named = keyName();
+    const actor = named || await modal({ title: "Who is making the change?", text: "Policy changes are sealed with a name.", fieldLabel: "Your name or email", fieldValue: state.approver, fieldRequired: true, confirmLabel: "Continue" });
+    if (!actor) return;
+    if (!named) rememberApprover(actor);
+    const reason = await modal({
+      title: `Apply ${ids.length} change${ids.length === 1 ? "" : "s"}?`,
+      text: "They become a new policy version straight away. The old version is kept and can be restored from Policy & integrations.",
+      fieldLabel: "Reason", fieldValue: "Tuned from watch-only review", fieldRequired: true, confirmLabel: "Apply as new version",
+    });
+    if (!reason) return;
+    try {
+      const r = await post("/api/watch/apply", { ids, actor, reason });
+      state.policy = r.policy;
+      state.policyHistory = null;
+      state.reviewPicked.clear();
+      toast(`Policy version ${r.policy.version} is live`, "The change is sealed in the evidence.", "ok");
+      await loadReview();
+    } catch (err) { toast("Could not apply the changes", err.message, "crit"); }
+  }
+
+  function describeChange(s) {
+    const list = Array.isArray(s.value) ? s.value.join(", ") : s.value;
+    if (s.kind === "add_tool") return h("span", null, "Let ", h("b", null, s.agentId), " use ", h("span", { class: "mono" }, list));
+    if (s.kind === "add_destination") return h("span", null, "Let ", h("b", null, s.agentId), " send to ", h("span", { class: "mono" }, list));
+    if (s.kind === "new_agent") return h("span", null, "Add ", h("b", null, s.agentId), " with only ", h("span", { class: "mono" }, list));
+    return h("span", null, "Limit ", h("b", null, s.agentId), " to ", h("span", { class: "mono" }, list), " instead of every tool");
+  }
+
+  function viewReview() {
+    if (state.sample) {
+      return h("div", null, pageHead("Review & tune", "Mark what the guard flagged as a real problem or a false alarm, and let Witness suggest better rules."),
+        h("section", { class: "card" }, empty("eye", "Not available on sample evidence", "Connect to a Witness server to review flagged actions.")));
+    }
+    if (state.review === null) loadReview();
+    const r = state.review || { loading: true };
+    const head = pageHead("Review & tune", "Mark each flagged action as a real problem or a false alarm. Your answers are sealed, and Witness suggests rule changes from them. Nothing changes until you apply it.",
+      [h("button", { class: "btn sm ghost", onclick: loadReview }, "Refresh")]);
+    if (r.loading) return h("div", null, head, h("section", { class: "card" }, empty("eye", "Loading…")));
+    if (r.error) return h("div", null, head, h("section", { class: "card" }, empty("alert", "Could not load the review", r.error)));
+
+    const t = r.totals;
+    const reviewedCount = t.real + t.falseAlarm;
+    const items = r.items.slice().sort((a, b) => (a.feedback ? 1 : 0) - (b.feedback ? 1 : 0) || b.seq - a.seq);
+    return h("div", null, head,
+      h("div", { class: "grid kpis", style: "margin-bottom:16px" },
+        kpi("Flagged or blocked", nf.format(t.flagged), "eye", "", "Actions the guard stopped, or would have"),
+        kpi("Waiting for review", nf.format(t.unreviewed), "hand", t.unreviewed ? "warn" : "", "Mark each one below"),
+        kpi("Real problems", nf.format(t.real), "shield", t.real ? "crit" : "", "Rightly flagged"),
+        kpi("False alarms", reviewedCount ? `${Math.round((t.falseAlarm / reviewedCount) * 100)}%` : "—", "check", "", `${t.falseAlarm} of ${reviewedCount} reviewed`)),
+      h("div", { class: "stack" },
+        h("section", { class: "card" },
+          h("div", { class: "card-head" },
+            h("div", null, h("h2", { class: "card-title" }, "Suggested rule changes"), h("div", { class: "card-sub" }, "From your reviews and from what agents actually did"))),
+          h("div", { class: "card-body", style: "display:flex;flex-direction:column;gap:10px" },
+            r.suggestions.length ? [
+              ...r.suggestions.map((s) => h("label", { class: "finding", style: "display:flex;gap:10px;align-items:flex-start;cursor:pointer" },
+                h("input", { type: "checkbox", checked: state.reviewPicked.has(s.id) ? "checked" : null, style: "margin-top:3px",
+                  onchange: (ev) => { if (ev.target.checked) state.reviewPicked.add(s.id); else state.reviewPicked.delete(s.id); } }),
+                h("span", { style: "min-width:0" }, h("div", null, describeChange(s)), h("div", { class: "muted", style: "font-size:12.5px" }, `${s.why}. Based on entries ${s.evidence.slice(0, 6).join(", ")}${s.evidence.length > 6 ? "…" : ""}.`)))),
+              h("div", null, h("button", { class: "btn primary", onclick: applyPicked }, icon("policy"), "Apply ticked changes")),
+            ] : empty("check", "No suggestions yet", t.unreviewed ? "Mark flagged actions below. False alarms turn into suggested rule changes." : "The rules match what your agents do."))),
+
+        h("section", { class: "card" },
+          h("div", { class: "card-head", style: "padding-bottom:12px" }, h("h2", { class: "card-title" }, "Flagged actions"), h("span", { class: "card-sub" }, "Waiting for review first")),
+          items.length ? h("div", { class: "table-wrap" }, h("table", null,
+            h("thead", null, h("tr", null, h("th", null, "When"), h("th", null, "Agent → tool"), h("th", null, "Why it was flagged"), h("th", null, "Status"), h("th", null, "Your verdict"))),
+            h("tbody", null, items.map((i) => h("tr", null,
+              h("td", { class: "num", style: "white-space:nowrap", onclick: () => openDetail(i.seq) }, clock(i.at)),
+              h("td", { onclick: () => openDetail(i.seq) }, i.agentId, " → ", h("span", { class: "mono" }, i.tool)),
+              h("td", { onclick: () => openDetail(i.seq) }, [...new Set(i.findings.map((f) => ruleName(f.rule)))].join(" · ")),
+              h("td", null, h("span", { class: `chip ${i.mode === "watch" ? "warn" : "crit"}` }, h("span", { class: "dot" }),
+                i.mode === "watch" ? `Would have ${i.decision === "block" ? "blocked" : "held"}` : "Blocked")),
+              h("td", { style: "white-space:nowrap" },
+                i.feedback ? h("span", { style: "display:flex;gap:8px;align-items:center" },
+                  h("span", { class: `chip ${i.feedback.label === "real" ? "crit" : "ok"}` }, h("span", { class: "dot" }), i.feedback.label === "real" ? "Real problem" : "False alarm"),
+                  h("span", { class: "muted", style: "font-size:12px" }, i.feedback.by),
+                  h("button", { class: "btn sm ghost", onclick: () => markItem(i, i.feedback.label === "real" ? "false_alarm" : "real") }, "Change"))
+                  : h("span", { style: "display:flex;gap:6px" },
+                    h("button", { class: "btn sm danger", onclick: () => markItem(i, "real") }, "Real problem"),
+                    h("button", { class: "btn sm ok", onclick: () => markItem(i, "false_alarm") }, "False alarm"))))))))
+            : empty("shieldCheck", "Nothing flagged", "When the guard stops an action, or would have in watch-only mode, it appears here.")),
+
+        h("div", { class: "grid halves" },
+          h("section", { class: "card" },
+            h("div", { class: "card-head", style: "padding-bottom:12px" }, h("h2", { class: "card-title" }, "Which rules are noisy"), h("span", { class: "card-sub" }, "Most false alarms first")),
+            r.rules.length ? h("div", { class: "table-wrap" }, h("table", null,
+              h("thead", null, h("tr", null, h("th", null, "Rule"), h("th", null, "Flagged"), h("th", null, "Real"), h("th", null, "False alarm"), h("th", null, "Not reviewed"))),
+              h("tbody", null, r.rules.map((x) => h("tr", null,
+                h("td", null, ruleName(x.rule)), h("td", { class: "num" }, x.flagged), h("td", { class: "num" }, x.real), h("td", { class: "num" }, x.falseAlarm), h("td", { class: "num" }, x.unreviewed))))))
+              : empty("check", "No rules have fired yet")),
+          h("section", { class: "card" },
+            h("div", { class: "card-head", style: "padding-bottom:12px" }, h("h2", { class: "card-title" }, "Allowed but never used"), h("span", { class: "card-sub" }, "Worth removing by hand")),
+            h("div", { class: "card-body", style: "display:flex;flex-direction:column;gap:8px" },
+              r.unused.length ? r.unused.map((u) => h("div", null, h("b", null, u.agentId), ": ", h("span", { class: "mono" }, u.tools.join(", "))))
+                : empty("check", "Every allowed tool was used"))))));
   }
 
   // ── Agents ────────────────────────────────────────────────────────────────

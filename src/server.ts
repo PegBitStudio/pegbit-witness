@@ -405,8 +405,8 @@ export class WitnessServer {
     const grant = this.grantFor(scope, w);
     if (grant.role === "agent") throw new HttpError(403, "This is an agent key; it can only use the gateway, not read or change Witness");
     if (req.method !== "GET") {
-      const approverAction = /^\/api\/approvals\/[^/]+$/.test(p) || /^\/api\/agents\/[^/]+\/freeze$/.test(p);
-      this.requireRole(grant, approverAction ? "approver" : "operator", approverAction ? "approve, deny or freeze" : "change this workspace");
+      const approverAction = /^\/api\/approvals\/[^/]+$/.test(p) || /^\/api\/agents\/[^/]+\/freeze$/.test(p) || p === "/api/watch/feedback";
+      this.requireRole(grant, approverAction ? "approver" : "operator", approverAction ? "approve, deny, freeze or review flagged actions" : "change this workspace");
     }
     if (req.method === "GET" && p === "/api/status") {
       const anchors = await w.readAnchors();
@@ -460,6 +460,23 @@ export class WitnessServer {
       // Without the policies themselves: decoy values must never leave the server.
       const history = (await w.policyHistory()).map(({ policy: _p, ...meta }) => meta);
       this.json(res, 200, { versions: history });
+      return;
+    }
+    if (req.method === "GET" && p === "/api/watch/review") {
+      this.json(res, 200, await w.watchReview());
+      return;
+    }
+    if (req.method === "POST" && p === "/api/watch/feedback") {
+      const b = await this.body(req);
+      if (!Number.isInteger(b.seq)) throw new HttpError(400, "Send { seq, label, note } with the entry's sequence number");
+      const evidence = await w.recordFeedback(b.seq, b.label, this.actor(grant, b.by, ""), String(b.note ?? ""));
+      this.json(res, 200, { ok: true, evidence });
+      return;
+    }
+    if (req.method === "POST" && p === "/api/watch/apply") {
+      const b = await this.body(req);
+      const result = await w.applySuggestions(b.ids, this.actor(grant, b.actor, ""), String(b.reason ?? ""));
+      this.json(res, 200, { ok: true, ...result, policy: w.publicPolicy() });
       return;
     }
     if (req.method === "GET" && p === "/api/report.pdf") {
