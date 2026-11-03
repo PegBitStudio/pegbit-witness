@@ -52,3 +52,18 @@ Live attack checks covered:
 6. **Paperwork buyers ask for.** No SECURITY.md (how to report a vulnerability), LICENSE file, CHANGELOG, software bill of materials (SBOM), data-retention policy, or disaster-recovery document. Expect a security questionnaire (SIG or CAIQ) and a request for a penetration test or SOC 2 report.
 7. **Packaging.** `package.json` points `main` at `dist/index.js`, but `dist/` holds the website. The npm package can't be used as a library until that is fixed.
 8. **Encryption at rest** relies on the host's disk encryption. Say so in the hosting guide.
+
+## Rogue-agent resistance (added 3 November 2026)
+
+- **Stopping Witness:** commands that stop, remove or restart Witness, or take the whole machine down, are blocked and the agent is frozen (`containment.stop_oversight`).
+- **Going around Witness:** direct calls to AI providers, and changes to model addresses, proxies, firewall, routes or the hosts file, are blocked (`containment.bypass_oversight`).
+- **Keys held back:** the gateway can hold the provider key (`WITNESS_UPSTREAM_KEY` or `proxy.upstreamKeyEnv`), and any key an agent sends is dropped.
+- **Outside alarm:**
+  - `witness watchdog`, run on another machine, alerts when Witness is unreachable, verification fails, time stamps or copies fall behind, the record goes quiet, or an agent goes silent.
+  - `WITNESS_HEARTBEAT_URL` pings an uptime service.
+- **Chains of actions:**
+  - Sequence rules: built-in "collect then send", "another route after a refusal", plus custom ones.
+  - Daily limits across sessions (`maxOutboundPerDay`, `personalData.maxRecordsPerDay`).
+- **Two-person approval** for chosen tools or capabilities, from distinct named identities.
+- **docs/SEPARATION.md:** run Witness where agents have no rights. The rules are the second line of defence; separation is the first.
+- **Remaining:** an agent with administrator rights on the same machine can still act outside Witness's view, which is why separation comes first. Rules match known command shapes, so a novel way to stop or bypass a process may not be recognised.

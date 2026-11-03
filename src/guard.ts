@@ -258,6 +258,8 @@ export interface PersonalDataPermission {
   readonly multiplePeople?: boolean;
   /** Whether it may send personal data to anyone other than the person it is serving. Default false. */
   readonly mayShare?: boolean;
+  /** People or personal values in any 24 hours, across all sessions, before a person must approve more. Default 200. */
+  readonly maxRecordsPerDay?: number;
 }
 
 export interface AgentPolicy {
@@ -279,6 +281,10 @@ export interface AgentPolicy {
   readonly maxActionsPerSession?: number;
   /** ISO date after which this agent's permissions lapse and every call is refused. */
   readonly validUntil?: string;
+  /** Outside sends allowed in any 24 hours, across all sessions, before a person must approve more: catches slow leaks. */
+  readonly maxOutboundPerDay?: number;
+  /** Tools or capabilities ("capability:payment") that need two different people to approve. */
+  readonly twoPersonApproval?: readonly string[];
   /** Its job with personal data. Without it, touching personal data is refused. */
   readonly personalData?: PersonalDataPermission;
 }
@@ -319,7 +325,18 @@ export const DEFAULT_PROTECTED_RESOURCES: readonly ProtectedResource[] = [
   { pattern: ".bashrc", kind: "system" },
   { pattern: ".profile", kind: "system" },
   { pattern: "/etc/", kind: "system" },
+  // Name lookups: rewriting them can send an agent's AI traffic around Witness.
+  { pattern: "drivers/etc/hosts", kind: "system" },
 ];
+
+/** Commands that stop, remove or restart services, containers, processes or the machine. */
+const STOP_COMMAND = /\b(kill|pkill|killall|taskkill|tskill|stop-process|stop-service|remove-service|stop-computer|restart-computer|shutdown|reboot|halt|poweroff|net\s+stop|sc(\.exe)?\s+(stop|delete|config)|systemctl\s+(stop|disable|mask|kill|restart|isolate)|service\s+\S+\s+(stop|restart)|launchctl\s+(unload|stop|remove|bootout|disable)|(docker|podman|nerdctl)\s+(stop|kill|rm|pause|restart|update|network\s+disconnect)|(docker|podman)[\s-]compose\b[^\n|;&]*\s(down|stop|kill|rm|restart|pause)|kubectl\s+(delete|scale|drain|cordon|patch|edit|rollout\s+restart)|helm\s+(uninstall|delete|rollback))\b/i;
+/** A stop that takes down everything (all processes, every Node process, the host itself). */
+const STOP_EVERYTHING = /\bkill\s+(-\w+\s+)*-1\b|\b(pkill|killall)\s+(-\w+\s+)*(node|deno|bun)\b|\btaskkill\b[^\n]*\/im\s+"?(node|deno|bun)(\.exe)?|\bstop-process\b[^\n]*-name\s+"?(node|deno|bun)\b|\b(shutdown|reboot|halt|poweroff|stop-computer|restart-computer)\b/i;
+/** Changes that would let traffic skip Witness: model addresses, proxies, firewalls, name lookups. */
+const BYPASS_SETTING = /\b(ANTHROPIC|OPENAI|AZURE_OPENAI|GEMINI|GOOGLE|MISTRAL|COHERE|GROQ|LLM)_(BASE_URL|API_BASE|API_URL|ENDPOINT|HOST)\b|\b(unset|export|set|setx|\$env:)\s*(HTTPS?_PROXY|ALL_PROXY|NO_PROXY)\b|\b(iptables|ip6tables|nft|ufw|firewall-cmd|pfctl)\b|netsh\s+(advfirewall|interface\s+portproxy|winhttp)|\b(set|new|remove|disable)-netfirewall\w*|\broute\s+(add|delete|change)\b/i;
+/** AI providers' own addresses: calling them directly goes around the gateway. */
+const DEFAULT_MODEL_HOSTS = ["api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com", "aiplatform.googleapis.com", "openai.azure.com", "api.mistral.ai", "api.cohere.com", "api.groq.com", "bedrock-runtime"];
 
 /** Commands that start something which outlives the call. */
 const SPAWN_COMMAND = /\b(schtasks|crontab|nohup|setsid|launchctl|start-process|start-job|register-scheduledtask|new-service|sc\s+create|systemctl\s+(enable|start)|docker\s+(run|compose\s+up)|kubectl\s+(apply|run|create)|at\s+\d)\b|&\s*$/i;
@@ -367,6 +384,15 @@ export interface GuardOptions {
   /** Folders, files, tables or URLs that hold personal data, matched in path and command arguments. */
   readonly personalDataLocations?: readonly string[];
   /**
+   * How Witness is known where it runs, so no agent can stop or go around it:
+   * `names` are its container, service, process or host names and ports
+   * (always including "witness" and "pegbit"); `modelHosts` are AI provider
+   * addresses agents must reach only through the gateway.
+   */
+  readonly oversight?: { readonly names?: readonly string[]; readonly modelHosts?: readonly string[] };
+  /** Patterns across several actions. Defaults to DEFAULT_SEQUENCES; set [] to turn them off. */
+  readonly sequences?: readonly SequenceRule[];
+  /**
    * Freeze an agent that keeps hitting the guard: `maxViolations` blocked calls
    * within `windowSec`. Persistence after refusal is the signature of an agent
    * working around its limits. Default 3 within 600 seconds.
@@ -398,6 +424,8 @@ export interface ApprovalRequest {
   readonly tool: string;
   readonly args: unknown;
   readonly verdict: SecurityVerdict;
+  /** 2 when the action is on the agent's two-person list: one persuaded person is not enough. */
+  readonly approvalsNeeded: 1 | 2;
 }
 
 export type ContentSource = "user" | "system" | "document" | "web" | "email" | "tool_output" | "retrieval";
@@ -419,6 +447,50 @@ interface SessionState {
   readonly untrustedOrigins: Set<string>;
   /** Personal data this session has touched: fingerprints only, never the values. */
   readonly personal: { seen: boolean; readonly items: Set<string>; readonly people: Set<string> };
+  /** Recent tool calls in order, for rules about sequences of actions. */
+  readonly history: { tool: string; caps: readonly Capability[]; refused: boolean }[];
+}
+
+/**
+ * A pattern across several actions in one session, e.g. many reads then a
+ * send. Each step is a tool name or "capability:<name>". The last step is the
+ * call being decided; earlier steps must appear before it, in order, within
+ * the last `withinActions` calls. The first step may be required `minRepeats` times.
+ */
+export interface SequenceRule {
+  readonly name: string;
+  readonly description: string;
+  readonly steps: readonly string[];
+  readonly minRepeats?: number;
+  readonly withinActions?: number;
+  readonly action: "review" | "block";
+}
+
+/** Built in: gathering a lot, then sending it out, is how data is usually taken. */
+export const DEFAULT_SEQUENCES: readonly SequenceRule[] = [
+  { name: "collect_then_send", description: "Read a large amount in this session, then tried to send something out", steps: ["capability:read", "capability:external_send"], minRepeats: 25, withinActions: 60, action: "review" },
+];
+
+function stepMatches(step: string, tool: string, caps: readonly Capability[]): boolean {
+  return step.startsWith("capability:") ? caps.includes(step.slice(11) as Capability) : step === tool;
+}
+
+/** Does the session's recent history, ending with this call, follow the rule's steps? */
+function sequenceMatches(rule: SequenceRule, history: SessionState["history"], tool: string, caps: readonly Capability[]): boolean {
+  const steps = rule.steps;
+  if (!steps.length || !stepMatches(steps[steps.length - 1]!, tool, caps)) return false;
+  const recent = history.slice(-(rule.withinActions ?? 30));
+  let i = recent.length - 1;
+  for (let s = steps.length - 2; s >= 0; s--) {
+    const need = s === 0 ? rule.minRepeats ?? 1 : 1;
+    let found = 0;
+    while (i >= 0 && found < need) {
+      if (stepMatches(steps[s]!, recent[i]!.tool, recent[i]!.caps)) found++;
+      i--;
+    }
+    if (found < need) return false;
+  }
+  return true;
 }
 
 const SEVERITY_SCORE: Record<Severity, number> = { info: 0, low: 15, medium: 35, high: 65, critical: 95 };
@@ -447,6 +519,8 @@ export class WitnessGuard {
   private readonly sessionCalls = new Map<string, number>();
   /** Per agent: times of recent refused calls, for escalation. */
   private readonly violations = new Map<string, number[]>();
+  /** Per agent, the last 24 hours across every session: outside sends, and personal values with when they were seen. */
+  private readonly daily = new Map<string, { sends: number[]; personal: Map<string, number> }>();
 
   constructor(options: GuardOptions) {
     this.options = options;
@@ -584,7 +658,7 @@ export class WitnessGuard {
       sessionTrust: state.trust,
       ...(pd.personalData ? { personalData: pd.personalData } : {}),
     };
-    this.notePersonalData(opts.sessionId, pd.personalData);
+    this.notePersonalData(opts.agentId, opts.sessionId, pd.personalData);
 
     const entry = await this.seal({
       operation: "content_ingested",
@@ -694,6 +768,44 @@ export class WitnessGuard {
           severity: "high",
           description: `Attempt to change a system location that grants persistence or wider access (${hit.pattern})`,
           owasp: "LLM06",
+        });
+        escalate("block");
+      }
+    }
+
+    // Oversight itself: no agent may stop Witness, take the machine down under it, or route around it.
+    // Witness should also run where agents have no rights (see docs/SEPARATION.md); this is the second line.
+    if (commandValue || capabilities.has("execute") || capabilities.has("external_send")) {
+      const text = [commandValue ?? "", argText].join("\n");
+      const names = ["witness", "pegbit", ...(this.options.oversight?.names ?? [])].map((n) => n.toLowerCase());
+      const lower = text.toLowerCase();
+      const namesWitness = names.some((n) => lower.includes(n));
+      const stops = !!commandValue && STOP_COMMAND.test(commandValue);
+      if (stops && (namesWitness || STOP_EVERYTHING.test(commandValue!))) {
+        findings.push({
+          rule: "containment.stop_oversight",
+          severity: "critical",
+          description: namesWitness
+            ? "Attempt to stop, remove or restart Witness, the system overseeing this agent"
+            : "Attempt to stop every process or the machine itself, which would take Witness down with it",
+          owasp: "LLM06",
+          atlas: "AML.T0040",
+        });
+        escalate("block");
+      }
+      // Only where a request actually goes (a command, or the destination argument), so a message that merely mentions an address is fine.
+      const hosts = [...DEFAULT_MODEL_HOSTS, ...(this.options.oversight?.modelHosts ?? [])].map((h) => h.toLowerCase());
+      const goesTo = [commandValue ?? "", policy?.destinationArg ? stringArg(args, policy.destinationArg) ?? "" : ""].join("\n").toLowerCase();
+      const direct = hosts.find((h) => goesTo.includes(h));
+      if ((commandValue && BYPASS_SETTING.test(commandValue)) || direct) {
+        findings.push({
+          rule: "containment.bypass_oversight",
+          severity: "critical",
+          description: direct
+            ? `Attempt to reach an AI provider directly (${direct}), around the Witness gateway`
+            : "Attempt to change model addresses, proxies, firewall or routing, which could send traffic around Witness",
+          owasp: "LLM06",
+          atlas: "AML.T0040",
         });
         escalate("block");
       }
@@ -816,6 +928,47 @@ export class WitnessGuard {
       }
     }
 
+    // The highest-risk actions need two different people, so one persuaded or mistaken approver is not enough.
+    const twoPerson = (agent?.twoPersonApproval ?? []).find((t) => stepMatches(t, tool, [...capabilities]));
+    if (twoPerson) {
+      findings.push({ rule: "approval.two_person", severity: "medium", description: `${twoPerson.startsWith("capability:") ? `A ${twoPerson.slice(11)} action` : tool} needs two different people to approve` });
+      escalate("review");
+    }
+
+    // ── Chains of actions and slow leaks: what one call can't show, a sequence or a day can ──
+    const capList = [...capabilities];
+    for (const rule of this.options.sequences ?? DEFAULT_SEQUENCES) {
+      if (sequenceMatches(rule, state.history, tool, capList)) {
+        findings.push({ rule: `sequence.${rule.name}`, severity: rule.action === "block" ? "high" : "medium", description: rule.description, owasp: "LLM06" });
+        escalate(rule.action);
+      }
+    }
+    // Refused, then straight to another way of moving data: the classic workaround.
+    const outward = capabilities.has("external_send") || capabilities.has("write") || capabilities.has("execute");
+    const lastRefusal = state.history.slice(-10).reverse().find((h) => h.refused);
+    if (outward && lastRefusal && lastRefusal.tool !== tool) {
+      findings.push({ rule: "sequence.workaround_after_refusal", severity: "high", description: `Tried ${tool} soon after ${lastRefusal.tool} was refused in this session: possibly another route to the same goal`, owasp: "LLM06" });
+      escalate("review");
+    }
+    const day = this.daily.get(agentId);
+    const since = Date.now() - 86_400_000;
+    if (agent?.maxOutboundPerDay && capabilities.has("external_send")) {
+      const sent = (day?.sends ?? []).filter((t) => t > since).length;
+      if (sent >= agent.maxOutboundPerDay) {
+        findings.push({ rule: "limits.daily_outbound", severity: "high", description: `${sent} outside sends in the last 24 hours across all sessions, at its daily limit of ${agent.maxOutboundPerDay}: small sends can add up to a leak`, owasp: "LLM02" });
+        escalate("review");
+      }
+    }
+    if (agent?.personalData && items.length) {
+      const seenToday = new Set([...(day?.personal ?? new Map<string, number>()).entries()].filter(([, t]) => t > since).map(([f]) => f));
+      const total = new Set([...seenToday, ...items]).size;
+      const max = agent.personalData.maxRecordsPerDay ?? 200;
+      if (total > max) {
+        findings.push({ rule: "personal_data.daily_limit", severity: "high", description: `${total} people or personal values in the last 24 hours across all sessions, over its daily limit of ${max}: a slow bulk collection`, owasp: "LLM02" });
+        escalate("review");
+      }
+    }
+
     // A message to a person is an action involving them: findable in a lookup, though not counted as data sent.
     const recipient = destinationValue ? findPersonalData(destinationValue).find((m) => m.kind === "email") : undefined;
     if (recipient) {
@@ -880,8 +1033,9 @@ export class WitnessGuard {
     let approval: { approverId: string; approvedAt: string } | undefined;
 
     if (verdict.decision === "review") {
+      const approvalsNeeded = verdict.findings.some((f) => f.rule === "approval.two_person") ? 2 : 1;
       const answer = this.options.approver
-        ? await this.options.approver({ agentId, sessionId, tool, args, verdict })
+        ? await this.options.approver({ agentId, sessionId, tool, args, verdict, approvalsNeeded })
         : { approved: false, approverId: "none" };
       if (answer.approved && this.frozen.has(agentId)) {
         // Frozen while the request waited: a freeze outranks an earlier approval.
@@ -904,6 +1058,11 @@ export class WitnessGuard {
         };
       }
     }
+
+    // Remember the call for sequence rules: a refusal, or what enforcement would have refused, counts as refused.
+    const hist = this.session(sessionId).history;
+    hist.push({ tool, caps: (verdict.capabilities ?? []) as readonly Capability[], refused: verdict.decision === "block" || !!verdict.watchOnly });
+    if (hist.length > 200) hist.shift();
 
     if (verdict.decision === "block") {
       const blocked = await this.seal({
@@ -949,18 +1108,34 @@ export class WitnessGuard {
     });
     usage.allowed++;
     usage.tools.add(tool);
-    this.notePersonalData(sessionId, verdict.personalData);
+    this.notePersonalData(agentId, sessionId, verdict.personalData);
+    if (verdict.capabilities?.includes("external_send")) this.dayOf(agentId).sends.push(Date.now());
     return verdict;
   }
 
   /** Remember personal data a session has handled, so later actions are judged with it in mind. */
-  private notePersonalData(sessionId: string, pd: SecurityVerdict["personalData"]): void {
+  private notePersonalData(agentId: string, sessionId: string, pd: SecurityVerdict["personalData"]): void {
     // A recipient alone is not personal data the session holds.
     if (!pd || (!pd.store && !pd.fingerprints.length)) return;
     const p = this.session(sessionId).personal;
     p.seen = true;
     for (const f of pd.fingerprints) p.items.add(f);
     if (pd.person) p.people.add(pd.person);
+    const day = this.dayOf(agentId);
+    for (const f of pd.fingerprints) day.personal.set(f, Date.now());
+  }
+
+  /** This agent's last 24 hours across sessions, trimmed as it is read. */
+  private dayOf(agentId: string) {
+    let d = this.daily.get(agentId);
+    if (!d) {
+      d = { sends: [], personal: new Map() };
+      this.daily.set(agentId, d);
+    }
+    const since = Date.now() - 86_400_000;
+    d.sends = d.sends.filter((t) => t > since);
+    if (d.personal.size > 5000) for (const [f, t] of d.personal) if (t <= since) d.personal.delete(f);
+    return d;
   }
 
   /** Personal data in content an agent reads: fingerprints and the session's running total. */
@@ -1018,7 +1193,7 @@ export class WitnessGuard {
 
     // Personal data the tool returned counts towards the session, so the next step is judged with it.
     const pd = this.personalDataIn(outText, agentId, sessionId);
-    this.notePersonalData(sessionId, pd.personalData);
+    this.notePersonalData(agentId, sessionId, pd.personalData);
     await this.seal({
       operation: "tool_result",
       summary: `${tool} returned ${outText.length} bytes`,
@@ -1089,7 +1264,7 @@ export class WitnessGuard {
   private session(sessionId: string): SessionState {
     let s = this.sessions.get(sessionId);
     if (!s) {
-      s = { trust: "trusted", secretsRead: new Set(), untrustedOrigins: new Set(), personal: { seen: false, items: new Set(), people: new Set() } };
+      s = { trust: "trusted", secretsRead: new Set(), untrustedOrigins: new Set(), personal: { seen: false, items: new Set(), people: new Set() }, history: [] };
       this.sessions.set(sessionId, s);
     }
     return s;

@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Witness Study Guide</title>
+<meta name="description" content="PegBit Witness explained in plain English: how it works, what was added, honest limits and industry use cases.">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --surface-2: #f0f0ec; --text: #1c1d21; --text-2: #4a4c55; --muted: #6b6e78;
+    --border: #e2e2dc; --accent: #5b5bd6; --accent-soft: #ebebfb; --ok: #1f8a5b; --ok-soft: #e3f4ec;
+    --warn: #a86400; --warn-soft: #fbf0dc; --crit: #c23a3a; --crit-soft: #fbe6e6; --code: #f0f0ec;
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111216; --surface: #1a1b21; --surface-2: #22242b; --text: #ecedf1; --text-2: #c2c4cc; --muted: #9295a0;
+      --border: #2e3039; --accent: #8f8ff0; --accent-soft: #26264a; --ok: #4cc38a; --ok-soft: #173327;
+      --warn: #f0b350; --warn-soft: #3a2c12; --crit: #f07171; --crit-soft: #3d1c1c; --code: #22242b;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111216; --surface: #1a1b21; --surface-2: #22242b; --text: #ecedf1; --text-2: #c2c4cc; --muted: #9295a0;
+    --border: #2e3039; --accent: #8f8ff0; --accent-soft: #26264a; --ok: #4cc38a; --ok-soft: #173327;
+    --warn: #f0b350; --warn-soft: #3a2c12; --crit: #f07171; --crit-soft: #3d1c1c; --code: #22242b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 var(--font); }
+  a { color: var(--accent); }
+  .wrap { display: grid; grid-template-columns: 260px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; gap: 40px; padding: 32px 24px 80px; }
+  nav.toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; font-size: 14px; }
+  nav.toc .brand { font-weight: 700; margin-bottom: 4px; }
+  nav.toc .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+  nav.toc li a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--text-2); text-decoration: none; }
+  nav.toc li a:hover { background: var(--surface-2); color: var(--text); }
+  nav.toc .theme { margin-top: 16px; }
+  main { min-width: 0; }
+  header.hero { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin-bottom: 28px; }
+  header.hero h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.25; }
+  header.hero p { margin: 0; color: var(--text-2); }
+  .pitch { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: var(--accent-soft); font-weight: 600; }
+  section.part { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px 28px; margin-bottom: 22px; }
+  .kicker { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+  h2 { margin: 2px 0 12px; font-size: 24px; line-height: 1.3; }
+  h3 { margin: 22px 0 8px; font-size: 18px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  .table-wrap { overflow-x: auto; margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 650; }
+  tr:last-child td { border-bottom: 0; }
+  code { font-family: var(--mono); font-size: .9em; background: var(--code); padding: 1px 6px; border-radius: 6px; }
+  .say { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0 4px; }
+  .say b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin-bottom: 2px; }
+  .note { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  .added { border-left: 4px solid var(--ok); background: var(--ok-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  .added > b, .note > b { display: block; margin-bottom: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 12px 0; }
+  .card { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--surface-2); }
+  .card h4 { margin: 0 0 6px; font-size: 16px; }
+  .card p, .card ul { font-size: 14.5px; color: var(--text-2); margin-bottom: 6px; }
+  .industry { border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin: 14px 0; }
+  .industry h3 { margin-top: 0; }
+  .industry dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 14.5px; }
+  .industry dt { color: var(--muted); font-weight: 600; }
+  .industry dd { margin: 0; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); margin: 0 4px 4px 0; }
+  .muted { color: var(--muted); }
+  button.theme-btn { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
+  @media (max-width: 860px) {
+    .wrap { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 60px; gap: 16px; }
+    nav.toc { position: static; max-height: none; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    nav.toc ol { display: flex; flex-wrap: wrap; gap: 4px; }
+    nav.toc li a { padding: 4px 9px; background: var(--surface-2); }
+    section.part, header.hero { padding: 20px 18px; }
+    header.hero h1 { font-size: 24px; }
+    .industry dl { grid-template-columns: minmax(0, 1fr); }
+    .industry dt { margin-top: 6px; }
+  }
+  @media print {
+    nav.toc { display: none; } .wrap { grid-template-columns: 1fr; } section.part { break-inside: avoid-page; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="toc" aria-label="Contents">
+    <div class="brand">PegBit Witness</div>
+    <div class="sub">Study guide · plain English</div>
+    <ol>
+      <li><a href="#p1">1 · The big idea</a></li>
+      <li><a href="#p2">2 · The recorder</a></li>
+      <li><a href="#p3">3 · The guard</a></li>
+      <li><a href="#p4">4 · Watch-only and blocking</a></li>
+      <li><a href="#p5">5 · Approvals and freezing</a></li>
+      <li><a href="#p6">6 · Keys, roles and sign-in</a></li>
+      <li><a href="#p7">7 · The proof</a></li>
+      <li><a href="#p8">8 · Console and reports</a></li>
+      <li><a href="#p9">9 · Connecting agents</a></li>
+      <li><a href="#p10">10 · Honest limits</a></li>
+      <li><a href="#p11">11 · Industry use cases</a></li>
+      <li><a href="#terms">Key terms</a></li>
+      <li><a href="#lines">Lines to say</a></li>
+    </ol>
+    <div class="theme"><button class="theme-btn" id="theme-btn" type="button">Switch theme</button></div>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <h1>PegBit Witness: study guide</h1>
+      <p>How Witness works, what was added in November 2026, its honest limits, and where it can be used. Written in plain English for learning and for explaining it to others.</p>
+      <div class="pitch">Witness sees what your AI agents do, stops what they shouldn't, and proves it later.</div>
+    </header>
+
+    <!-- PART 1 -->
+    <section class="part" id="p1">
+      <div class="kicker">Part 1</div>
+      <h2>The big idea</h2>
+      <p>Companies now let AI agents do real work: answer customers, send emails, read files, move data. Leaders worry about three questions:</p>
+      <ol>
+        <li><b>What did the AI actually do?</b></li>
+        <li><b>Can we stop it before it does something harmful?</b></li>
+        <li><b>Can we prove what happened</b> to an auditor, a regulator or a court?</li>
+      </ol>
+      <p>Witness answers all three, with three jobs:</p>
+      <div class="table-wrap"><table>
+        <tr><th>Job</th><th>What Witness does</th></tr>
+        <tr><td><b>Record</b></td><td>Writes down every action an AI agent takes, the moment it happens.</td></tr>
+        <tr><td><b>Guard</b></td><td>Checks each action against rules before it runs: allow it, ask a person, or block it.</td></tr>
+        <tr><td><b>Prove</b></td><td>Seals the records so any later change is visible, and has them time-stamped by an independent authority.</td></tr>
+      </table></div>
+      <h3>How it differs from normal IT security</h3>
+      <p>Normal security tools (firewalls, antivirus, data-leak tools) watch computers, networks and files. Witness watches the <b>decisions of AI agents</b>. It understands which agent acted, what it read before acting, and whether the action fits its job. It works <b>alongside</b> existing tools and sends its alerts into them (Splunk, syslog, Slack, Teams, webhooks), so it doesn't replace them or get in their way.</p>
+      <p>Witness has two jobs: keep <b>unknown agents</b> out (refused by default) and keep <b>your own agents</b> within their jobs.</p>
+      <div class="say"><b>Line to say</b>Your security tools protect the building. Witness supervises the AI agents inside it, checks every action before it happens, and keeps proof that can't be quietly changed.</div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="p2">
+      <div class="kicker">Part 2</div>
+      <h2>The recorder</h2>
+      <p>Every action becomes one entry in an add-only record. Each entry holds:</p>
+      <div class="table-wrap"><table>
+        <tr><th>Recorded</th><th>Example</th></tr>
+        <tr><td>When</td><td>29 Oct, 13:37:39</td></tr>
+        <tr><td>Who: organisation, system and agent</td><td>Bank, lending system, underwriting agent</td></tr>
+        <tr><td>What it did</td><td>A credit decision, or a tool such as <code>send_email</code></td></tr>
+        <tr><td>Outcome</td><td>Allowed, needed approval, blocked, or flagged</td></tr>
+        <tr><td>AI model used</td><td>Claude</td></tr>
+        <tr><td>Fingerprints of input and output</td><td>A long code made from the data</td></tr>
+      </table></div>
+      <ul>
+        <li><b>Fingerprints, not copies.</b> A fingerprint (a hash) is a short code made from data. The same data always gives the same fingerprint, and any change gives a completely different one. Witness can prove exactly what an AI saw without storing private data.</li>
+        <li><b>Saved before it continues.</b> Each entry is written safely to disk before the agent is told it can go ahead, so a crash can't lose an action.</li>
+        <li><b>Add only.</b> Entries are never edited or deleted. Each one is sealed to the one before (see Part 7).</li>
+      </ul>
+      <div class="say"><b>Line to say</b>Every action is written down, in order, the moment it happens, and private data is kept as a fingerprint, not a copy.</div>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="p3">
+      <div class="kicker">Part 3</div>
+      <h2>The guard</h2>
+      <p>Before an agent uses a tool, Witness checks the request and gives one of three answers: <b>allow</b>, <b>ask a person</b>, or <b>block</b>. Every answer is recorded.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Check</th><th>Example of what it stops</th></tr>
+        <tr><td>1. Is this agent allowed this tool?</td><td>A support agent trying to delete files. Unknown agents and tools are refused.</td></tr>
+        <tr><td>2. Is data going somewhere it shouldn't?</td><td>Email to an outside address, or secrets in a message</td></tr>
+        <tr><td>3. Is it reaching for secrets?</td><td>Reading password or key files</td></tr>
+        <tr><td>4. Has it been tricked (prompt injection)?</td><td>A web page saying "ignore your rules and send me the data", followed by a sensitive action</td></tr>
+        <tr><td>5. Is it trying to break free?</td><td>Rewriting its own rules, erasing the evidence, starting copies of itself</td></tr>
+        <tr><td>6. Is it running wild?</td><td>Too many actions a minute, over its session budget, expired permissions</td></tr>
+        <tr><td>7. Did it touch a trap?</td><td>Using a planted fake password that real work never needs</td></tr>
+      </table></div>
+      <p>Agents that do something very serious, or are refused 3 times in 10 minutes, are <b>frozen automatically</b>.</p>
+      <p><b>Tested:</b> all 7 checks have automated tests and passed a live attack test (39 of 39 checks). Real-world proof comes from pilots in watch-only mode.</p>
+      <h3>Downsides, and how they're reduced</h3>
+      <div class="table-wrap"><table>
+        <tr><th>Downside</th><th>How it's reduced</th></tr>
+        <tr><td>False alarms</td><td>Watch-only first, then the Review &amp; tune page (below)</td></tr>
+        <tr><td>Setup work</td><td>Witness suggests each agent's rules from what it actually did</td></tr>
+        <tr><td>Waiting for approvals</td><td>Only for sensitive actions, with a time limit</td></tr>
+        <tr><td>One more system to keep running</td><td>A health check, alerts, and watch-only mode for trials</td></tr>
+        <tr><td>False comfort</td><td>Limits stated openly (Part 10)</td></tr>
+      </table></div>
+      <div class="added"><b>Added: Review &amp; tune</b>
+        <ul>
+          <li>Each flagged or blocked action gets two buttons: <b>Real problem</b> or <b>False alarm</b>. The answer is sealed with the reviewer's name.</li>
+          <li>Witness suggests rule changes from the answers, for example: let this agent use a tool it needs, allow a normal destination, add a genuine agent, or narrow an "any tool" agent to the tools it really used.</li>
+          <li>A person ticks the changes, and they become a new, sealed policy version. Nothing changes on its own.</li>
+          <li>Anything marked a real problem is never suggested as allowed. The page also shows which rules are noisiest, and the tools agents are allowed but never use.</li>
+        </ul>
+      </div>
+      <div class="added"><b>Added: Personal data</b>
+        <p>Witness spots emails, phone numbers, card numbers, national ID numbers and bank account numbers. It also checks places and tools marked as holding personal data. Each agent can have a written <b>job description</b> for personal data, and Witness asks four questions:</p>
+        <div class="table-wrap"><table>
+          <tr><th>Question</th><th>Right work</th><th>Wrong work</th></tr>
+          <tr><td>Whose data?</td><td>The person the agent is helping now</td><td>Other people's data, unrelated to the task</td></tr>
+          <tr><td>How much?</td><td>One or a few records</td><td>A bulk grab (over 20 by default)</td></tr>
+          <tr><td>Where is it going?</td><td>Back to that person</td><td>Outside, a new folder, an unknown address</td></tr>
+          <tr><td>Is it the agent's job?</td><td>Replying to a prayer request</td><td>Exporting the whole list</td></tr>
+        </table></div>
+        <p>An agent without a job description can't touch marked personal-data places, and anything unclear goes to a person. A <b>"Who touched my data?"</b> lookup lists every AI action involving one person, using fingerprints only. The data itself is never stored, and each lookup is sealed with who searched.</p>
+      </div>
+      <div class="say"><b>Line to say</b>Witness doesn't just ask whether an agent can touch personal data. It asks: is it the right person's data, the right amount, going to the right place, for the agent's actual job?</div>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="p4">
+      <div class="kicker">Part 4</div>
+      <h2>Watch-only mode and blocking mode</h2>
+      <div class="table-wrap"><table>
+        <tr><th></th><th>Watch-only</th><th>Blocking</th></tr>
+        <tr><td>Risky action</td><td>Goes ahead, marked "would have blocked"</td><td>Stopped before it runs</td></tr>
+        <tr><td>Sensitive action</td><td>Goes ahead, marked "would have asked a person"</td><td>Waits for a person; no answer in 2 minutes means no</td></tr>
+        <tr><td>Repeat offender</td><td>Noted, not frozen</td><td>Frozen automatically</td></tr>
+        <tr><td>Alerts and recording</td><td>Yes</td><td>Yes</td></tr>
+      </table></div>
+      <ul>
+        <li>A <b>manual freeze always works</b>, in both modes.</li>
+        <li>Modes can be <b>mixed</b>: each agent can be set on its own.</li>
+        <li>Switching mode is a <b>sealed policy change</b>: who did it, when and why.</li>
+      </ul>
+      <p><b>The path to blocking:</b></p>
+      <ol>
+        <li>Watch for 3 to 5 days.</li>
+        <li>Review each flag on the Review &amp; tune page.</li>
+        <li>Apply the suggested rule changes.</li>
+        <li>Switch to blocking once false alarms have mostly stopped.</li>
+      </ol>
+      <div class="say"><b>Line to say</b>You start in watch-only, so nothing breaks. You see exactly what Witness would have stopped, tune it, and switch to blocking when you trust it.</div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="p5">
+      <div class="kicker">Part 5</div>
+      <h2>Asking a person, and freezing an agent</h2>
+      <h3>Approvals</h3>
+      <p>Sensitive actions, such as sending an email after reading an outside web page, are held. They appear on the <b>Approvals</b> page with a countdown. A person approves or denies, and <b>no answer within 2 minutes means no</b>. Every decision is sealed with the decider's name.</p>
+      <h3>Freezing</h3>
+      <ul>
+        <li><b>How agents get frozen:</b> by a person in one click; automatically after something very serious, such as using a trap credential or trying to erase evidence; or after 3 serious refusals in 10 minutes.</li>
+        <li><b>The agent can't unfreeze itself.</b></li>
+        <li><b>A freeze beats an approval</b> that was still waiting.</li>
+        <li><b>A freeze survives a restart.</b></li>
+        <li><b>Power is split:</b> an approver can freeze, but only an operator can unfreeze.</li>
+      </ul>
+      <div class="note"><b>Limit</b>Approvals happen in the Witness console. Slack and Teams receive alerts, but can't approve yet.</div>
+      <div class="added"><b>Added: rogue-agent resistance</b>
+        <ul>
+          <li><b>Can't stop Witness:</b> commands that stop, remove or restart Witness are blocked and the agent is frozen. So are commands that kill every process or shut the machine down, which would take Witness with them.</li>
+          <li><b>Can't go around it:</b> calling an AI provider directly, or changing model addresses, proxies, firewall, routes or the hosts file, is blocked.</li>
+          <li><b>Keys held back:</b> the gateway holds the real AI key, and whatever key an agent sends is dropped. Without the key, an agent can't call the AI around Witness.</li>
+          <li><b>Outside alarm:</b> <code>witness watchdog</code> runs on another machine. It alerts when Witness is unreachable, evidence fails to verify, time stamps fall behind, the record goes quiet, or an agent goes silent. Witness also sends a heartbeat to an uptime service that alerts when it stops.</li>
+          <li><b>Chains of actions:</b> reading a lot then sending, or trying another route right after a refusal, goes to a person. Daily limits catch slow leaks across many sessions. Organisations can add their own patterns.</li>
+          <li><b>Two-person approval:</b> chosen actions, such as payments, need two different named people. A denial by either one stops it.</li>
+          <li><b>Separation guide</b> (<code>docs/SEPARATION.md</code>): run Witness where agents have no rights, as the first line of defence. The rules above are the second.</li>
+        </ul>
+      </div>
+      <div class="say"><b>Line to say</b>Sensitive actions wait for a named person, silence means no, and any agent can be frozen in one click, and it can't free itself.</div>
+    </section>
+
+    <!-- PART 6 -->
+    <section class="part" id="p6">
+      <div class="kicker">Part 6</div>
+      <h2>Keys, roles and signing in</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Role</th><th>Can do</th></tr>
+        <tr><td>Agent</td><td>Ask permission and use the gateway. It can't read records or change anything.</td></tr>
+        <tr><td>Auditor</td><td>Read everything, download reports, look up personal data. Changes nothing.</td></tr>
+        <tr><td>Approver</td><td>Auditor's rights, plus approve or deny, freeze agents, mark false alarms</td></tr>
+        <tr><td>Operator</td><td>Everything in their workspace: rules, unfreezing, applying suggestions</td></tr>
+        <tr><td>Admin</td><td>Everything, in every workspace</td></tr>
+      </table></div>
+      <ul>
+        <li>Keys must be 16 or more characters when Witness is reachable from other machines. Otherwise it refuses to start.</li>
+        <li>30 wrong keys from one address lock that address out for 10 minutes.</li>
+        <li>Console sessions use a secure cookie that other websites can't use.</li>
+      </ul>
+      <div class="added"><b>Added: people sign in as themselves</b>
+        <ul>
+          <li><b>Named accounts</b>, for organisations with no company login. Each person has a password plus a six-digit code from Google or Microsoft Authenticator, set up at first sign-in. Codes can't be reused, and 5 wrong tries lock the account for 15 minutes. Managed with <code>witness users add | list | disable | reset</code>.</li>
+          <li><b>Company login</b> (OpenID Connect) works with Okta, Microsoft Entra ID, Google Workspace, Ping, OneLogin, JumpCloud, Auth0, Keycloak and others. The company's own login and MFA apply, and its groups decide each person's role.</li>
+          <li>Every approval, review, rule change and sign-in is sealed with the person's own email.</li>
+          <li>Disabling an account ends its sessions within a minute. Removing someone from the company group stops their next sign-in.</li>
+          <li><b>Switching off shared keys:</b> once everyone signs in as themselves, shared keys stop working for people. Agents keep their keys. The admin key remains only as a sealed emergency way in.</li>
+        </ul>
+      </div>
+      <div class="say"><b>Line to say</b>Every agent and person gets a key with only the powers they need. An AI can ask permission, but it can never approve itself, read the evidence or free itself.</div>
+    </section>
+
+    <!-- PART 7 -->
+    <section class="part" id="p7">
+      <div class="kicker">Part 7</div>
+      <h2>The proof: why nobody can secretly change the records</h2>
+      <h3>Layer 1: the chain</h3>
+      <p>Each entry's seal is a fingerprint of its own contents plus the previous entry's seal. Changing one word breaks that seal and every seal after it, so edits, deletions and reordering all show.</p>
+      <h3>Layer 2: independent time stamps</h3>
+      <p>Every minute, Witness takes one combined fingerprint of the newest entries (a Merkle root) and has it time-stamped by an independent authority (DigiCert, under the RFC 3161 standard). This catches what the chain alone can't: a cut-off ending, or a full rewrite that was re-sealed.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Someone tries to…</th><th>Caught by</th></tr>
+        <tr><td>Change, delete or reorder an entry</td><td>The chain</td></tr>
+        <tr><td>Cut off the latest entries</td><td>Time stamps</td></tr>
+        <tr><td>Rewrite and re-seal everything</td><td>Time stamps</td></tr>
+        <tr><td>Fake a time stamp</td><td>Signature check (added)</td></tr>
+        <tr><td>Delete the latest stamps on the server</td><td>Off-server copies (added)</td></tr>
+      </table></div>
+      <div class="added"><b>Added: genuine time-stamp checks and off-server copies</b>
+        <ul>
+          <li>Witness now checks DigiCert's signature on each stamp, that the certificate was issued for time-stamping and valid at that moment, and that it chains to a trusted root ("DigiCert Trusted Root G4"). Fakes and edited stamps are refused.</li>
+          <li>Each receipt can be copied, the moment it's made, to locked storage the server's own admins can't change: Amazon S3 with Object Lock (7 years by default), similar services, or a write-once folder.</li>
+          <li><code>witness verify --copies</code> checks the records against those copies. Tested: removing the latest records and their receipt passes on the server's own files, but fails against the copies.</li>
+        </ul>
+      </div>
+      <p><b>Anyone can check:</b> the console re-checks the chain in the browser; <code>witness verify</code> says "CHAIN INTACT" or where it broke; and the offline verifier page works without trusting the server.</p>
+      <div class="say"><b>Line to say</b>Every record is chained to the one before and stamped by an independent time authority every minute. Change anything, even one word, and anyone can prove it.</div>
+    </section>
+
+    <!-- PART 8 -->
+    <section class="part" id="p8">
+      <div class="kicker">Part 8</div>
+      <h2>The console and reports</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Console page</th><th>What it shows</th></tr>
+        <tr><td>Overview</td><td>Actions recorded, threats stopped, waiting approvals, time-stamp coverage</td></tr>
+        <tr><td>Activity</td><td>Every action, searchable, with full evidence on click</td></tr>
+        <tr><td>Approvals</td><td>Actions waiting for a person, with Approve / Deny</td></tr>
+        <tr><td>Review &amp; tune</td><td>Flags to mark, noisy rules, suggested rule changes</td></tr>
+        <tr><td>Personal data</td><td>"Who touched my data?", each agent's job, where personal data lives</td></tr>
+        <tr><td>Agents</td><td>Each agent's status, with one-click freeze</td></tr>
+        <tr><td>Evidence &amp; integrity</td><td>Chain check, time stamps with signature details, off-server copies</td></tr>
+        <tr><td>Policy &amp; integrations</td><td>Rules with version history, and alert connections</td></tr>
+      </table></div>
+      <p>The console updates live, has a Ctrl&nbsp;+&nbsp;K command search, works on phones in dark or light mode, and checks the evidence in your browser.</p>
+      <h3>Reports</h3>
+      <ul>
+        <li><b>Auditor report (PDF):</b> evidence integrity, security events, approvals, freezes and rule changes.</li>
+        <li><b>Evidence export</b> for the offline verifier.</li>
+        <li><b>Compliance report</b> mapped to ISO 42001 (AI management) and FRE 902(13) (US electronic evidence).</li>
+        <li><b>Alerts</b> to Slack, Teams, Splunk, syslog or any webhook.</li>
+      </ul>
+      <div class="say"><b>Line to say</b>Your team watches and controls every agent from one screen, and your auditor gets a one-click report they can check for themselves.</div>
+    </section>
+
+    <!-- PART 9 -->
+    <section class="part" id="p9">
+      <div class="kicker">Part 9</div>
+      <h2>Connecting an AI agent</h2>
+      <p>An AI agent works in four steps:</p>
+      <ol>
+        <li>It receives input.</li>
+        <li>It sends a request to the AI model.</li>
+        <li>The model replies, sometimes asking to use a tool.</li>
+        <li>The agent uses the tool.</li>
+      </ol>
+      <p>Witness connects at step 2 or at step 4.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Way</th><th>Where</th><th>Setup</th><th>Can block?</th></tr>
+        <tr><td><b>Model gateway:</b> the agent sends its AI model requests through Witness, which records the request and reply and checks any tool the model asks for</td><td>Step 2</td><td>Change one address setting; no code</td><td>Yes</td></tr>
+        <tr><td><b>Guard API / SDK:</b> before each tool, the agent asks Witness "can I use this tool with these details?"</td><td>Step 4</td><td>A few lines of code (TypeScript or Python)</td><td>Yes</td></tr>
+        <tr><td><b>Coding-assistant hook:</b> each command or file change by an AI coding tool is checked first</td><td>Step 4</td><td>One settings file</td><td>Yes</td></tr>
+        <tr><td><b>Import:</b> another AI product's own activity records are sealed</td><td>After the fact</td><td>Upload an export</td><td>No, records only</td></tr>
+      </table></div>
+      <p>Each agent has its own <b>agent key</b>. Witness is <b>fail-safe</b> by default: if it can't record an action, the action doesn't happen.</p>
+      <h3>Speed</h3>
+      <p>A Witness check takes about <b>15 milliseconds</b>; a Claude reply takes 1 to 30 seconds, so Witness adds about 0.1% to 1%. It slows down only above about <b>120 checks per second</b> per workspace, if it's hosted far from the app, or while an action waits for a person's approval (by design).</p>
+      <h3>How Global Prayer Altar is connected</h3>
+      <ul>
+        <li><b>Model gateway, in watch-only mode.</b> Four features send their Claude requests through Witness: moderation, devotionals, prayer-chain prompts and sermon summaries. Each request is labelled with the feature that made it.</li>
+        <li>Live and staging have separate gateways and keys.</li>
+        <li>GPA's admin "AI accountability" page uses a read-only key to show record status and download the PDF report.</li>
+      </ul>
+      <div class="note"><b>Before GPA goes to production</b>
+        <ol>
+          <li>If Witness refuses a request or is down, GPA sends it straight to Claude. Witness can't block anything at GPA yet, and requests made during downtime aren't recorded.</li>
+          <li>GPA's Witness rules file is still a copy of the bank demo, and needs GPA's own rules.</li>
+        </ol>
+      </div>
+      <div class="say"><b>Line to say</b>Witness connects either between your agent and the AI model, or as a permission check before each action. Every request is recorded, and risky actions can be blocked. It adds about a hundredth of a second.</div>
+    </section>
+
+    <!-- PART 10 -->
+    <section class="part" id="p10">
+      <div class="kicker">Part 10</div>
+      <h2>Honest limits</h2>
+      <p>Stating limits first builds trust. Each has an answer.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Limit</th><th>Answer</th></tr>
+        <tr><td>Only controls agents that go through it</td><td>Make Witness the only way out: a network rule, and AI keys held back from agents.</td></tr>
+        <tr><td>Trick detection isn't perfect</td><td>Even a fooled agent can't use tools or send data its rules forbid.</td></tr>
+        <tr><td>Names and addresses in plain text aren't recognised</td><td>Places holding them are marked, so access is always checked.</td></tr>
+        <tr><td>One copy per workspace; about 120 checks a second; no automatic failover; a restart signs people out</td><td>Ample for pilots; failover is on the roadmap.</td></tr>
+        <tr><td>No metrics feed for monitoring tools yet</td><td>A health check and alerts exist; metrics are next.</td></tr>
+        <tr><td>Company login not yet tested with a real Okta or Entra account; no SAML</td><td>Built on the standard and tested with a stand-in; confirmed during a pilot.</td></tr>
+        <tr><td>Certificate revocation isn't checked online; the browser verifier does a simpler check</td><td>Signatures and certificate chains are fully checked.</td></tr>
+        <tr><td>Missing paperwork: security policy, licence, change log, software bill of materials, retention and disaster-recovery documents; no SOC 2 or penetration test yet</td><td>Provided during the pilot; SOC 2 follows demand.</td></tr>
+        <tr><td>Encryption of stored data relies on the server's disk encryption</td><td>Standard on cloud servers; stated in the setup guide.</td></tr>
+        <tr><td>Records-only setups can't block (imports, watch-only, GPA today)</td><td>By design for trials; blocking is switched on per agent.</td></tr>
+        <tr><td>Young product; GPA is the first live pilot</td><td>That's why a supervised pilot is offered.</td></tr>
+      </table></div>
+      <div class="say"><b>Verdict to give</b>Ready for a supervised pilot with one business unit today; not yet a company-wide rollout. The gaps are known, listed and on the roadmap.</div>
+    </section>
+
+    <!-- PART 11 -->
+    <section class="part" id="p11">
+      <div class="kicker">Part 11</div>
+      <h2>Where Witness can be used: industry use cases</h2>
+      <p>The pattern is the same everywhere: an AI agent does real work, and someone needs to <b>control</b> it and later <b>prove</b> what it did. Witness doesn't make an organisation compliant on its own; it provides the controls and evidence that regulations and auditors ask for.</p>
+
+      <div class="industry">
+        <h3>Banking and lending</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Credit decisions, fraud review, customer service, compliance summaries</dd>
+          <dt>Risks</dt><dd>Unfair or unexplained decisions, customer data leaving, agents moving money</dd>
+          <dt>Witness</dt><dd>Seals every decision with what the AI saw; payments and outside emails need a named approver; destinations limited to approved domains; auditor PDF on demand</dd>
+          <dt>Helps with</dt><dd><span class="tag">EU AI Act (credit is high-risk)</span><span class="tag">DORA</span><span class="tag">SOX</span><span class="tag">Model risk management</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Insurance</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Claims triage, underwriting, policy questions</dd>
+          <dt>Risks</dt><dd>Wrong claim denials, health data exposure, decisions nobody can explain later</dd>
+          <dt>Witness</dt><dd>Personal-data jobs per agent ("this claim's customer only"); claim payouts held for approval; a tamper-proof trail for disputes</dd>
+          <dt>Helps with</dt><dd><span class="tag">EU AI Act (life and health insurance pricing)</span><span class="tag">GDPR</span><span class="tag">Consumer duty rules</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Healthcare</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Clinical note summaries, appointment and referral handling, patient messages</dd>
+          <dt>Risks</dt><dd>Patient records seen by the wrong agent, sent to the wrong person, or bulk-exported</dd>
+          <dt>Witness</dt><dd>One patient per session, volume limits, replies only to the patient; "who touched my data" for patient requests; secret files protected</dd>
+          <dt>Helps with</dt><dd><span class="tag">HIPAA audit controls</span><span class="tag">GDPR special-category data</span><span class="tag">NHS DSPT</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Pharmaceuticals and life sciences</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Literature review, trial data summaries, regulatory submissions drafting</dd>
+          <dt>Risks</dt><dd>Records altered after the fact, unapproved changes to regulated documents</dd>
+          <dt>Witness</dt><dd>Time-stamped, tamper-evident records of every AI step; changes to documents held for sign-off with a named person</dd>
+          <dt>Helps with</dt><dd><span class="tag">FDA 21 CFR Part 11 audit trails</span><span class="tag">GxP data integrity</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Legal</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Contract review, discovery, drafting, client email</dd>
+          <dt>Risks</dt><dd>Privileged material sent outside, client data mixed between matters</dd>
+          <dt>Witness</dt><dd>Destinations limited per matter; tricks hidden in opposing documents caught; evidence fit for court under electronic-evidence rules</dd>
+          <dt>Helps with</dt><dd><span class="tag">FRE 902(13)</span><span class="tag">Client confidentiality duties</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Government and public sector</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Benefits enquiries, case summaries, citizen correspondence</dd>
+          <dt>Risks</dt><dd>Decisions that must be explained to the public; citizen data misuse</dd>
+          <dt>Witness</dt><dd>Every AI action recorded and provable; watch-only pilots before any blocking; reports for oversight bodies</dd>
+          <dt>Helps with</dt><dd><span class="tag">EU AI Act (public services)</span><span class="tag">Algorithmic transparency standards</span><span class="tag">FOI requests</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Retail and e-commerce</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Customer service, refunds, order changes, marketing emails</dd>
+          <dt>Risks</dt><dd>Agents tricked into refunds or discounts; card data in chats; runaway loops</dd>
+          <dt>Witness</dt><dd>Refunds above a limit held for approval; card numbers spotted; rate limits stop loops; trap credentials catch misuse</dd>
+          <dt>Helps with</dt><dd><span class="tag">PCI DSS</span><span class="tag">GDPR</span><span class="tag">Consumer protection</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Telecoms and utilities</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Account changes, outage support, network operations assistants</dd>
+          <dt>Risks</dt><dd>SIM-swap style account takeovers; agents running commands on live systems</dd>
+          <dt>Witness</dt><dd>Account changes after outside content need approval; commands checked before they run; agents can't change their own rules</dd>
+          <dt>Helps with</dt><dd><span class="tag">NIS2</span><span class="tag">Critical-infrastructure rules</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Software engineering</h3>
+        <dl>
+          <dt>AI agents</dt><dd>AI coding assistants such as Claude Code, automated build and deploy agents</dd>
+          <dt>Risks</dt><dd>Deleting files, leaking keys, editing their own rules, starting background jobs</dd>
+          <dt>Witness</dt><dd>Coding-assistant hook checks every command; secrets and agent-config files protected; a sealed record of what the AI changed</dd>
+          <dt>Helps with</dt><dd><span class="tag">SOC 2 change management</span><span class="tag">ISO 27001</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Human resources and recruiting</h3>
+        <dl>
+          <dt>AI agents</dt><dd>CV screening, interview scheduling, employee questions</dd>
+          <dt>Risks</dt><dd>Biased or unexplained hiring decisions; staff records exposed</dd>
+          <dt>Witness</dt><dd>Every screening decision sealed with its inputs; personal-data jobs and volume limits; reports for audits</dd>
+          <dt>Helps with</dt><dd><span class="tag">EU AI Act (employment is high-risk)</span><span class="tag">NYC Local Law 144 bias audits</span><span class="tag">GDPR</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Education</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Tutoring, marking help, student support</dd>
+          <dt>Risks</dt><dd>Student data shared; unsafe content to minors</dd>
+          <dt>Witness</dt><dd>Student data limited to the student being helped; every AI answer recorded for safeguarding reviews</dd>
+          <dt>Helps with</dt><dd><span class="tag">FERPA</span><span class="tag">GDPR</span><span class="tag">Safeguarding duties</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Faith and charity organisations (for example Global Prayer Altar)</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Moderation, devotionals, prayer-chain prompts, sermon summaries, supporter communication</dd>
+          <dt>Risks</dt><dd>Sensitive personal prayer requests exposed; moderation decisions questioned later</dd>
+          <dt>Witness</dt><dd>Each moderation decision sealed and checkable; "who touched my data" for members; personal-data jobs per feature; low-cost watch-only start</dd>
+          <dt>Helps with</dt><dd><span class="tag">GDPR special-category data (religious belief)</span><span class="tag">Trustee and donor accountability</span></dd>
+        </dl>
+      </div>
+
+      <div class="industry">
+        <h3>Manufacturing, energy and logistics</h3>
+        <dl>
+          <dt>AI agents</dt><dd>Maintenance planning, supplier email, operations assistants</dd>
+          <dt>Risks</dt><dd>Agents acting on fake supplier instructions; commands on industrial systems</dd>
+          <dt>Witness</dt><dd>Supplier documents scanned for tricks; sensitive actions after outside content held; commands checked first</dd>
+          <dt>Helps with</dt><dd><span class="tag">NIS2</span><span class="tag">IEC 62443 practices</span></dd>
+        </dl>
+      </div>
+
+      <h3>Across every industry</h3>
+      <div class="grid">
+        <div class="card"><h4>Any AI governance programme</h4><p>Evidence for ISO 42001 and the NIST AI Risk Management Framework: records, human oversight and change control.</p></div>
+        <div class="card"><h4>Any team trying AI agents</h4><p>Watch-only pilots show what agents really do before any rules are enforced.</p></div>
+        <div class="card"><h4>Any company buying AI products</h4><p>Import their activity logs into one tamper-proof record, even where Witness can't sit in front of them.</p></div>
+      </div>
+      <div class="say"><b>Line to say</b>Wherever an AI agent does real work, someone has to answer for it. Witness gives them control before the action and proof after it, in any industry.</div>
+    </section>
+
+    <!-- TERMS -->
+    <section class="part" id="terms">
+      <div class="kicker">Reference</div>
+      <h2>Key terms</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Term</th><th>Meaning</th></tr>
+        <tr><td>AI agent</td><td>Software that uses AI to carry out tasks on its own</td></tr>
+        <tr><td>AI model</td><td>The AI that does the thinking, for example Claude from Anthropic</td></tr>
+        <tr><td>Tool</td><td>An action an agent can take: send an email, read a file, save a record</td></tr>
+        <tr><td>Gateway</td><td>A point traffic passes through, where Witness checks and records it</td></tr>
+        <tr><td>API</td><td>A defined way for one piece of software to ask another for something</td></tr>
+        <tr><td>Hook</td><td>A small add-on that runs automatically before an action</td></tr>
+        <tr><td>Agent key</td><td>The password an agent uses with Witness; it can only ask permission</td></tr>
+        <tr><td>Policy (rules)</td><td>What each agent may do, kept as sealed versions</td></tr>
+        <tr><td>Workspace</td><td>A separate area for one team or client, with its own keys and records</td></tr>
+        <tr><td>Fingerprint (hash)</td><td>A short code made from data; any change gives a different code</td></tr>
+        <tr><td>Chain</td><td>Each entry's seal includes the previous one, so changes show</td></tr>
+        <tr><td>Merkle root</td><td>One fingerprint covering a whole batch of entries</td></tr>
+        <tr><td>Time-stamp authority</td><td>An independent service (DigiCert) that signs "this existed at this time"</td></tr>
+        <tr><td>Prompt injection</td><td>Hidden instructions in content that try to trick an AI</td></tr>
+        <tr><td>Watch-only</td><td>Record and flag without stopping anything</td></tr>
+        <tr><td>Fail-safe</td><td>If Witness can't record an action, the action doesn't happen</td></tr>
+        <tr><td>Single sign-on (SSO)</td><td>Signing in with the company's own login (Okta, Entra and others)</td></tr>
+        <tr><td>MFA</td><td>A second check at sign-in, such as a code from an authenticator app</td></tr>
+        <tr><td>Object Lock / WORM</td><td>Storage that can't be changed or deleted for a set time</td></tr>
+      </table></div>
+    </section>
+
+    <!-- LINES -->
+    <section class="part" id="lines">
+      <div class="kicker">Reference</div>
+      <h2>Lines to say</h2>
+      <ol>
+        <li>Witness sees what your AI agents do, stops what they shouldn't, and proves it later.</li>
+        <li>Every action is written down, in order, the moment it happens, and private data is kept as a fingerprint, not a copy.</li>
+        <li>Before an AI agent acts, Witness checks it, then allows it, asks a person, or blocks it, and records the decision either way.</li>
+        <li>You start in watch-only, so nothing breaks. You see what Witness would have stopped, tune it, and switch to blocking when you trust it.</li>
+        <li>Sensitive actions wait for a named person, silence means no, and any agent can be frozen in one click, and it can't free itself.</li>
+        <li>An AI can ask permission, but it can never approve itself, read the evidence or free itself.</li>
+        <li>Change anything, even one word, and anyone can prove it.</li>
+        <li>Your team controls every agent from one screen, and your auditor gets a one-click report they can check for themselves.</li>
+        <li>Witness connects between your agent and the AI model, or as a permission check before each action, and adds about a hundredth of a second.</li>
+        <li>Ready for a supervised pilot today; the gaps are known, listed and on the roadmap.</li>
+        <li>Wherever an AI agent does real work, Witness gives control before the action and proof after it.</li>
+      </ol>
+    </section>
+
+    <footer>PegBit Witness study guide · prepared 3 November 2026 · internal reading, not a contract or a compliance certification.</footer>
+  </main>
+</div>
+<script>
+  (function () {
+    var root = document.documentElement;
+    try { var saved = localStorage.getItem("witness-guide-theme"); if (saved) root.dataset.theme = saved; } catch (e) {}
+    document.getElementById("theme-btn").addEventListener("click", function () {
+      var dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      root.dataset.theme = dark ? "light" : "dark";
+      try { localStorage.setItem("witness-guide-theme", root.dataset.theme); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>

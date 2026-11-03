@@ -152,6 +152,8 @@
     "containment.self_modification": "Self-modification blocked",
     "containment.persistence": "Persistence attempt blocked",
     "containment.spawn": "Background job blocked",
+    "containment.stop_oversight": "Attempt to stop Witness blocked",
+    "containment.bypass_oversight": "Attempt to bypass Witness blocked",
     "limits.rate_exceeded": "Rate limit reached",
     "limits.session_budget": "Session budget used up",
     "limits.permissions_expired": "Permissions expired",
@@ -470,6 +472,11 @@
       scheduleRender();
       return;
     }
+    if (msg.type === "approval_progress" && msg.approval) {
+      state.approvals.set(msg.approval.id, msg.approval);
+      scheduleRender();
+      return;
+    }
     if (msg.type === "approval_resolved") {
       state.approvals.delete(msg.id);
       scheduleRender();
@@ -638,9 +645,14 @@
       if (!ok) return;
     }
     try {
-      await post(`/api/approvals/${encodeURIComponent(approval.id)}`, { approved, approverId: who });
-      state.approvals.delete(approval.id);
-      toast(approved ? "Approved" : "Denied", `${approval.tool} for ${approval.agentId}, recorded as ${who}.`, approved ? "ok" : "warn");
+      const r = await post(`/api/approvals/${encodeURIComponent(approval.id)}`, { approved, approverId: who });
+      if (r.done === false) {
+        state.approvals.set(approval.id, { ...approval, approvedBy: [...(approval.approvedBy || []), who] });
+        toast("Your approval is recorded", `${approval.tool} needs ${r.waitingFor} more person to approve before it runs.`, "ok");
+      } else {
+        state.approvals.delete(approval.id);
+        toast(approved ? "Approved" : "Denied", `${approval.tool} for ${approval.agentId}, recorded as ${who}.`, approved ? "ok" : "warn");
+      }
       render();
     } catch (err) { toast("Could not record the decision", err.message, "crit"); }
   }
@@ -1355,6 +1367,7 @@
             h("div", { style: "min-width:0" },
               h("div", { style: "display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap" },
                 h("span", { class: "chip warn" }, h("span", { class: "dot" }), "Waiting for you"),
+                (a.needed ?? 1) > 1 ? h("span", { class: "chip crit" }, `Two people · ${(a.approvedBy || []).length} of ${a.needed} approved${(a.approvedBy || []).length ? ` (${a.approvedBy.join(", ")})` : ""}`) : null,
                 h("span", { class: "chip outline" }, `Risk ${a.riskScore}/100`),
                 h("span", { class: "muted", style: "font-size:12px" }, `Requested ${ago(a.requestedAt)}`)),
               h("h3", null, `${a.agentId} wants to run `, h("span", { class: "mono" }, a.tool)),
@@ -1397,6 +1410,13 @@
     "personal_data.other_person": "Another person's data",
     "personal_data.sent_out": "Personal data sent out",
     "personal_data.copied_out": "Personal data copied elsewhere",
+    "personal_data.daily_limit": "Slow personal-data collection",
+    "containment.stop_oversight": "Tried to stop Witness",
+    "containment.bypass_oversight": "Tried to go around Witness",
+    "sequence.collect_then_send": "Collected a lot, then sent out",
+    "sequence.workaround_after_refusal": "Another route after a refusal",
+    "limits.daily_outbound": "Daily send limit reached",
+    "approval.two_person": "Needs two people",
     ...CONTAINMENT,
   };
   function ruleName(rule) { return RULE_NAMES[rule] || rule; }
