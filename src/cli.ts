@@ -20,6 +20,7 @@ import { WitnessWatcher } from "./watcher.ts";
 import { WitnessServer, type WitnessPolicyFile, type WorkspaceConfig, type WorkspaceKey } from "./server.ts";
 import { destinationsFromEnv } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
+import { UserStore, generatePassword, hashPassword, normaliseEmail, validRoles, type OidcConfig, type PersonRole } from "./identity.ts";
 import fs from "node:fs";
 import readline from "node:readline";
 
@@ -115,6 +116,80 @@ function keysFromEnv(): WorkspaceKey[] {
   return out;
 }
 
+/**
+ * Company login from the environment. WITNESS_OIDC_ROLES maps groups to roles:
+ * "Witness Approvers=approver; Witness Admins=admin; Altar Ops=operator@altar".
+ */
+function oidcFromEnv(): OidcConfig | undefined {
+  const e = process.env;
+  if (!e.WITNESS_OIDC_ISSUER) return undefined;
+  const missing = ["WITNESS_OIDC_CLIENT_ID", "WITNESS_OIDC_CLIENT_SECRET", "WITNESS_PUBLIC_URL", "WITNESS_OIDC_ROLES"].filter((k) => !e[k]);
+  if (missing.length) throw new Error(`Company login needs ${missing.join(", ")}`);
+  const roleMap = e.WITNESS_OIDC_ROLES!.split(";").map((s) => s.trim()).filter(Boolean).map((item) => {
+    const i = item.lastIndexOf("=");
+    const [role, workspace] = item.slice(i + 1).trim().split("@");
+    if (i < 1 || !["auditor", "approver", "operator", "admin"].includes(role!)) throw new Error(`WITNESS_OIDC_ROLES: "${item}" should look like "Group name=approver" or "Group name=operator@workspace"`);
+    return { group: item.slice(0, i).trim(), role: role as PersonRole, ...(workspace ? { workspace } : {}) };
+  });
+  return {
+    issuer: e.WITNESS_OIDC_ISSUER,
+    clientId: e.WITNESS_OIDC_CLIENT_ID!,
+    clientSecret: e.WITNESS_OIDC_CLIENT_SECRET!,
+    redirectUri: `${e.WITNESS_PUBLIC_URL!.replace(/\/$/, "")}/api/sso/callback`,
+    roleMap,
+    ...(e.WITNESS_OIDC_LABEL ? { label: e.WITNESS_OIDC_LABEL } : {}),
+    ...(e.WITNESS_OIDC_GROUPS_CLAIM ? { groupsClaim: e.WITNESS_OIDC_GROUPS_CLAIM } : {}),
+    ...(e.WITNESS_OIDC_DOMAINS ? { allowedDomains: e.WITNESS_OIDC_DOMAINS.split(",").map((d) => d.trim()).filter(Boolean) } : {}),
+  };
+}
+
+/** witness users …: named accounts for people, kept in one file. */
+function usersCommand(args: string[]): void {
+  const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
+  const store = new UserStore(path.resolve(opt("file") ?? process.env.WITNESS_USERS_FILE ?? "./data/users.json"));
+  const [sub, emailArg] = [args[1], args[2]];
+  const email = normaliseEmail(emailArg ?? "");
+  const need = () => { if (!email.includes("@")) { console.error(`Usage: witness users ${sub} <email>`); process.exit(1); } };
+  const show = (password: string) => console.log(`\n  Password for ${email} (shown once; send it privately):\n\n    ${password}\n\n  At their first sign-in they add Witness to Google or Microsoft Authenticator.\n`);
+  if (sub === "add") {
+    need();
+    if (store.get(email)) { console.error(`${email} already has an account. Use "witness users reset" for a new password.`); process.exit(1); }
+    const role = opt("role") as PersonRole | undefined;
+    const roles: Record<string, PersonRole> = role ? { [role === "admin" ? "*" : opt("workspace") ?? "*"]: role } : {};
+    const problem = validRoles(roles);
+    if (problem) { console.error(`${problem}. Usage: witness users add <email> --role auditor|approver|operator|admin [--workspace <id>] [--name "Full Name"]`); process.exit(1); }
+    const password = generatePassword();
+    store.put({ email, ...(opt("name") ? { name: opt("name")! } : {}), passwordHash: hashPassword(password), roles, createdAt: new Date().toISOString() });
+    console.log(`\x1b[32m✔ Added ${email} as ${role}${roles["*"] ? "" : ` in ${Object.keys(roles)[0]}`}\x1b[0m`);
+    show(password);
+  } else if (sub === "list") {
+    const users = store.all();
+    if (!users.length) console.log("No accounts yet. Add one with: witness users add <email> --role approver");
+    for (const u of users) console.log(`  ${u.disabled ? "✖" : "✔"} ${u.email.padEnd(36)} ${Object.entries(u.roles).map(([w, r]) => (w === "*" ? r : `${r}@${w}`)).join(", ").padEnd(24)} ${u.totpSecret ? "authenticator set up" : "authenticator not set up yet"}${u.disabled ? "  (disabled)" : ""}`);
+  } else if (sub === "disable" || sub === "enable") {
+    need();
+    const u = store.get(email);
+    if (!u) { console.error(`No account for ${email}`); process.exit(1); }
+    store.put({ ...u, disabled: sub === "disable" });
+    console.log(sub === "disable" ? `✔ ${email} can no longer sign in; open sessions end within a minute.` : `✔ ${email} can sign in again.`);
+  } else if (sub === "reset") {
+    need();
+    const u = store.get(email);
+    if (!u) { console.error(`No account for ${email}`); process.exit(1); }
+    const password = generatePassword();
+    const { totpSecret: _s, totpLastStep: _l, ...rest } = u;
+    store.put({ ...rest, passwordHash: hashPassword(password) });
+    console.log(`✔ New password for ${email}; their authenticator app must be set up again.`);
+    show(password);
+  } else if (sub === "remove") {
+    need();
+    console.log(store.remove(email) ? `✔ Removed ${email}` : `No account for ${email}`);
+  } else {
+    console.error("Usage: witness users add|list|disable|enable|reset|remove [<email>] [--role …] [--workspace …] [--file users.json]");
+    process.exit(1);
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const command = args[0];
@@ -145,6 +220,17 @@ COMMANDS:
     WITNESS_SECOND_OPINION=anthropic + ANTHROPIC_API_KEY (optional AI second opinion),
     WITNESS_AGENT_KEYS, WITNESS_AUDITOR_KEYS, WITNESS_APPROVER_KEYS, WITNESS_OPERATOR_KEYS
     (keys with one role each; "name:key", comma-separated)
+    --users <file>      Named accounts for people (password + authenticator app); or WITNESS_USERS_FILE
+    --no-shared-sign-in People must sign in as themselves; WITNESS_API_KEY stays as the emergency key
+    Company login (OpenID Connect): WITNESS_OIDC_ISSUER, WITNESS_OIDC_CLIENT_ID,
+    WITNESS_OIDC_CLIENT_SECRET, WITNESS_PUBLIC_URL (callback is <url>/api/sso/callback),
+    WITNESS_OIDC_ROLES ("Group=approver; Admins=admin; Ops=operator@workspace"),
+    optional WITNESS_OIDC_LABEL, WITNESS_OIDC_GROUPS_CLAIM, WITNESS_OIDC_DOMAINS
+
+  users <add|list|disable|enable|reset|remove> [email]   Manage named accounts for people
+    --role <role>       auditor, approver, operator or admin (add)
+    --workspace <id>    Limit the role to one workspace (add; default every workspace)
+    --file <path>       Accounts file (default: WITNESS_USERS_FILE or ./data/users.json)
 
   proxy                 Start the zero-code reverse proxy gateway
     --port <number>     Port to listen on (default: 8080)
@@ -330,6 +416,8 @@ EXAMPLES:
 
     // Keep process alive until interrupted
     await new Promise(() => {});
+  } else if (command === "users") {
+    usersCommand(args);
   } else if (command === "import") {
     const file = args[1];
     const opt = (name: string) => {
@@ -376,6 +464,9 @@ EXAMPLES:
       }
       secondOpinion = (await import("./second-opinion.ts")).anthropicSecondOpinion();
     }
+    const usersFile = opt("users") ?? process.env.WITNESS_USERS_FILE;
+    const oidc = oidcFromEnv();
+    const sharedSignInOff = args.includes("--no-shared-sign-in") || process.env.WITNESS_SHARED_SIGNIN === "off";
 
     const server = new WitnessServer({
       ...(workspaces
@@ -398,6 +489,9 @@ EXAMPLES:
       ...(secondOpinion ? { secondOpinion } : {}),
       ...(dashboardDir ? { dashboardDir } : {}),
       ...(process.env.WITNESS_DASHBOARD_URL ? { dashboardUrl: process.env.WITNESS_DASHBOARD_URL } : {}),
+      ...(usersFile ? { usersFile } : {}),
+      ...(oidc ? { oidc } : {}),
+      ...(sharedSignInOff ? { sharedSignIn: false } : {}),
     });
     const started = await server.start();
 
@@ -407,7 +501,8 @@ EXAMPLES:
     for (const w of server.workspaces.values()) {
       console.log(`  Workspace:        ${w.id}${w.proxyPort ? `  (model gateway on port ${w.proxyPort})` : ""}  evidence ${w.evidencePath}`);
     }
-    console.log(`  Admin API key:    ${process.env.WITNESS_API_KEY ? "required" : "NOT SET (set WITNESS_API_KEY outside local testing)"}`);
+    console.log(`  Admin API key:    ${process.env.WITNESS_API_KEY ? (sharedSignInOff ? "emergency use only (every sign-in with it is sealed)" : "required") : "NOT SET (set WITNESS_API_KEY outside local testing)"}`);
+    console.log(`  People sign in:   ${[usersFile ? `named accounts (${usersFile})` : "", oidc ? `company login (${oidc.label ?? oidc.issuer})` : "", sharedSignInOff ? "" : "shared keys"].filter(Boolean).join(", ")}`);
     console.log(`  AI second opinion: ${secondOpinion ? "on (untrusted content the local checks pass is sent to Anthropic)" : "off"}`);
     console.log(`  Alerts to:        ${server.alerts.names().join(", ") || "none configured"}
 `);

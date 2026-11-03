@@ -392,7 +392,7 @@
       if (!health) return loadSample();
       const session = await fetch(`${API}/api/session`, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({ signedIn: true }));
       state.authRequired = !!session.required;
-      if (session.required && !session.signedIn) return renderSignIn();
+      if (session.required && !session.signedIn) return renderSignIn(session);
       await loadWorkspaces();
       await Promise.all([refreshStatus(), refreshPolicy()]);
       connectStream();
@@ -1786,32 +1786,103 @@
 
   // ── Sign-in ───────────────────────────────────────────────────────────────
 
-  function renderSignIn() {
+  async function renderSignIn(session) {
     shellBuilt = false;
     closeDetail();
+    const s = session ?? await fetch(`${API}/api/session`, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
+    const methods = s.methods ?? { key: true, password: false, sso: null };
     const app = document.getElementById("app");
-    clear(app);
-    const input = h("input", { class: "input", type: "password", id: "access-key", autocomplete: "current-password", placeholder: "Access key", style: "width:100%" });
     const err = h("div", { class: "error-text", role: "alert" });
-    const submit = async (ev) => {
-      ev.preventDefault();
-      err.textContent = "";
-      const res = await fetch(`${API}/api/session`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey: input.value }) }).catch(() => null);
-      if (!res) { err.textContent = "Cannot reach the Witness server."; return; }
-      if (!res.ok) { err.textContent = (await res.json().catch(() => ({}))).error || "That access key is not valid."; input.select(); return; }
+    // A failed company login comes back as ?signin_error=…; show it once, then tidy the address.
+    const back = new URLSearchParams(location.search).get("signin_error");
+    if (back) { err.textContent = back; history.replaceState(null, "", location.pathname + location.hash); }
+
+    const finish = async () => {
       state.authRequired = true;
       await loadWorkspaces();
       await Promise.all([refreshStatus(), refreshPolicy()]);
       connectStream();
     };
-    app.append(h("div", { class: "signin" },
-      h("form", { class: "card signin-card", onsubmit: submit },
-        h("div", { class: "brand", style: "padding:0" }, h("div", { class: "brand-mark" }, icon("lock")), h("div", null, h("div", { class: "brand-name" }, "PegBit Witness"), h("div", { class: "brand-sub" }, "Sign in to the console"))),
-        h("p", null, "Enter this deployment's access key. Your session lasts 12 hours and is kept in a secure cookie."),
+    const send = async (body) => {
+      const res = await fetch(`${API}/api/session`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+      if (!res) return { error: "Cannot reach the Witness server." };
+      const data = await res.json().catch(() => ({}));
+      return res.ok ? data : { error: data.error || "Sign-in failed." };
+    };
+    const brand = (sub) => h("div", { class: "brand", style: "padding:0" }, h("div", { class: "brand-mark" }, icon("lock")),
+      h("div", null, h("div", { class: "brand-name" }, "PegBit Witness"), h("div", { class: "brand-sub" }, sub)));
+    const card = (...children) => { clear(app); app.append(h("div", { class: "signin" }, h("form", { class: "card signin-card" }, ...children))); return app.querySelector("form"); };
+
+    // Step 2: the six-digit code, or setting up the authenticator app first.
+    const codeStep = (step) => {
+      const code = h("input", { class: "input", id: "mfa-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "7", placeholder: "123 456", style: "width:100%;font-size:20px;letter-spacing:4px;text-align:center" });
+      const setup = step.mfa === "setup";
+      const form = card(
+        brand(setup ? "Set up your authenticator app" : "Enter your code"),
+        setup ? h("div", null,
+          h("p", null, "Open Google Authenticator or Microsoft Authenticator on your phone, choose ", h("b", null, "Add account → Enter a setup key"), ", and type this key:"),
+          h("div", { class: "codebox mono", style: "font-size:15px;letter-spacing:2px;text-align:center;user-select:all;word-break:break-all" }, step.secret.replace(/(.{4})/g, "$1 ").trim()),
+          h("p", { class: "muted", style: "font-size:12.5px" }, "Account name: your email. Type: time-based. Then enter the six-digit code it shows."))
+          : h("p", null, "Open your authenticator app and enter the six-digit code for PegBit Witness."),
+        h("label", { for: "mfa-code", class: "sr-only" }, "Six-digit code"),
+        code, err,
+        h("button", { class: "btn primary", type: "submit" }, setup ? "Finish setting up" : "Sign in"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => renderSignIn(s) }, "Start again"));
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        err.textContent = "";
+        const r = await send({ pending: step.pending, code: code.value.replace(/\s/g, "") });
+        if (r.error) { err.textContent = r.error; code.select(); return; }
+        await finish();
+      });
+      code.focus();
+    };
+
+    const keyForm = () => {
+      const input = h("input", { class: "input", type: "password", id: "access-key", autocomplete: "current-password", placeholder: methods.keyEmergencyOnly ? "Emergency admin key" : "Access key", style: "width:100%" });
+      const form = card(
+        brand(methods.keyEmergencyOnly ? "Emergency access" : "Sign in to the console"),
+        h("p", null, methods.keyEmergencyOnly
+          ? "Only for when the normal sign-in is unavailable. Every use of the emergency key is sealed in the evidence."
+          : "Enter this deployment's access key. Your session lasts 12 hours and is kept in a secure cookie."),
         h("label", { for: "access-key", class: "sr-only" }, "Access key"),
         input, err,
-        h("button", { class: "btn primary", type: "submit" }, "Sign in"))));
-    input.focus();
+        h("button", { class: "btn primary", type: "submit" }, "Sign in"),
+        methods.password || methods.sso ? h("button", { class: "btn ghost", type: "button", onclick: () => renderSignIn(s) }, "Back") : null);
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        err.textContent = "";
+        const r = await send({ apiKey: input.value });
+        if (r.error) { err.textContent = r.error; input.select(); return; }
+        await finish();
+      });
+      input.focus();
+    };
+
+    if (!methods.password && !methods.sso) { keyForm(); return; }
+
+    const email = h("input", { class: "input", type: "email", id: "signin-email", autocomplete: "username", placeholder: "you@organisation.org", style: "width:100%" });
+    const password = h("input", { class: "input", type: "password", id: "signin-password", autocomplete: "current-password", placeholder: "Password", style: "width:100%" });
+    const form = card(
+      brand("Sign in as yourself"),
+      methods.sso ? h("a", { class: "btn primary", href: `${API}/api/sso/start`, style: "justify-content:center" }, icon("shieldCheck"), `Sign in with ${methods.sso.label}`) : null,
+      methods.sso && methods.password ? h("div", { class: "muted", style: "text-align:center;font-size:12.5px" }, "or") : null,
+      methods.password ? h("div", { style: "display:flex;flex-direction:column;gap:8px" },
+        h("label", { for: "signin-email", class: "sr-only" }, "Email"), email,
+        h("label", { for: "signin-password", class: "sr-only" }, "Password"), password) : null,
+      err,
+      methods.password ? h("button", { class: methods.sso ? "btn" : "btn primary", type: "submit" }, "Continue") : null,
+      h("p", { class: "muted", style: "font-size:12.5px;margin:0" }, methods.password ? "You'll be asked for a code from your authenticator app next." : "Your organisation's own login and security checks apply."),
+      methods.key ? h("button", { class: "btn ghost sm", type: "button", onclick: keyForm }, methods.keyEmergencyOnly ? "Emergency access" : "Use an access key instead") : null);
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (!methods.password) return;
+      err.textContent = "";
+      const r = await send({ email: email.value, password: password.value });
+      if (r.error) { err.textContent = r.error; password.select(); return; }
+      codeStep(r);
+    });
+    (methods.password ? email : form.querySelector("a"))?.focus();
   }
 
   // ── Command palette ───────────────────────────────────────────────────────

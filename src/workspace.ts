@@ -430,6 +430,23 @@ export class Workspace {
     return this.updatePolicy(applySuggestions(this.policyNow, review.suggestions, ids), actor, reason);
   }
 
+  /** Seal a console sign-in: who, how and from where. */
+  async recordAccess(who: string, how: string, from: string): Promise<void> {
+    const sealed = await record(this.store, {
+      traceId: `signin_${Date.now()}`,
+      at: new Date().toISOString(),
+      subjectId: who,
+      tenantId: this.policyNow.tenantId,
+      ...(this.policyNow.systemId ? { systemId: this.policyNow.systemId } : {}),
+      operation: "console_sign_in",
+      summary: `${who} signed in to the console with ${how}, from ${from}`,
+      outcome: "ok",
+      provider: "witness_console",
+      metadata: { how, from },
+    });
+    this.onSealed(sealed);
+  }
+
   // ── Personal data ─────────────────────────────────────────────────────────
 
   /**
