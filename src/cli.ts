@@ -20,6 +20,7 @@ import { WitnessWatcher } from "./watcher.ts";
 import { WitnessServer, type WitnessPolicyFile, type WorkspaceConfig, type WorkspaceKey } from "./server.ts";
 import { destinationsFromEnv } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
+import { readReceiptCopies, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { UserStore, generatePassword, hashPassword, normaliseEmail, validRoles, type OidcConfig, type PersonRole } from "./identity.ts";
 import fs from "node:fs";
 import readline from "node:readline";
@@ -48,12 +49,16 @@ async function loadEntriesFromFile(filePath: string): Promise<SealedEntry[]> {
 }
 
 /** Checks each timestamp receipt against the entries it covers, and that no receipt was removed or edited. */
-async function verifyAnchorsFile(evidencePath: string, anchorsPath: string) {
+type AnchorLine = { receipt: AnchorReceipt; prevRecordHash: string; recordHash: string; publicTsa: boolean };
+
+function readAnchorLines(anchorsPath: string): AnchorLine[] {
+  return fs.readFileSync(anchorsPath, "utf-8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as AnchorLine);
+}
+
+async function verifyAnchorsFile(evidencePath: string, anchors: readonly AnchorLine[]) {
   const entries = await loadEntriesFromFile(evidencePath);
   const bySeq = new Map(entries.map((e) => [e.seal.seq, e]));
-  const anchors = fs.readFileSync(anchorsPath, "utf-8").split("\n").filter((l) => l.trim())
-    .map((l) => JSON.parse(l) as { receipt: AnchorReceipt; prevRecordHash: string; recordHash: string; publicTsa: boolean });
-  const results: { batchId: string; ok: boolean; reason?: string }[] = [];
+  const results: { batchId: string; ok: boolean; reason?: string; timestamp?: { trusted: boolean; authority?: string; root?: string } }[] = [];
   let prev = "genesis";
   for (const a of anchors) {
     const linkOk = a.prevRecordHash === prev && a.recordHash === (await sha256(canonical({ receipt: a.receipt, prevRecordHash: a.prevRecordHash, publicTsa: a.publicTsa })));
@@ -143,6 +148,25 @@ function oidcFromEnv(): OidcConfig | undefined {
   };
 }
 
+/**
+ * Where to copy timestamp receipts off this server. WITNESS_RECEIPT_COPY_S3 is
+ * "bucket@region" or "bucket@region/prefix/"; WITNESS_RECEIPT_COPY_DIR (or
+ * --receipt-copies) is a folder, ideally a write-once share or another disk.
+ */
+function receiptCopiesFromEnv(dirFlag?: string): ReceiptCopyConfig[] {
+  const e = process.env;
+  const out: ReceiptCopyConfig[] = [];
+  const dir = dirFlag ?? e.WITNESS_RECEIPT_COPY_DIR;
+  if (dir) out.push({ type: "folder", path: path.resolve(dir) });
+  if (e.WITNESS_RECEIPT_COPY_S3) {
+    const m = /^([^@/]+)@([a-z0-9-]+)(?:\/(.*))?$/.exec(e.WITNESS_RECEIPT_COPY_S3);
+    if (!m) throw new Error('WITNESS_RECEIPT_COPY_S3 should look like "my-bucket@eu-west-2" or "my-bucket@eu-west-2/witness/"');
+    const days = e.WITNESS_RECEIPT_RETAIN_DAYS !== undefined ? Number(e.WITNESS_RECEIPT_RETAIN_DAYS) : undefined;
+    out.push({ type: "s3", bucket: m[1]!, region: m[2]!, ...(m[3] ? { prefix: m[3] } : {}), ...(e.WITNESS_RECEIPT_COPY_S3_ENDPOINT ? { endpoint: e.WITNESS_RECEIPT_COPY_S3_ENDPOINT } : {}), ...(days !== undefined ? { retainDays: days } : {}) });
+  }
+  return out;
+}
+
 /** witness users …: named accounts for people, kept in one file. */
 function usersCommand(args: string[]): void {
   const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
@@ -227,6 +251,11 @@ COMMANDS:
     WITNESS_OIDC_ROLES ("Group=approver; Admins=admin; Ops=operator@workspace"),
     optional WITNESS_OIDC_LABEL, WITNESS_OIDC_GROUPS_CLAIM, WITNESS_OIDC_DOMAINS
 
+    --receipt-copies <dir>  Copy each timestamp receipt, as it is made, to this folder (a write-once share)
+    Off-server receipt copies: WITNESS_RECEIPT_COPY_DIR, or WITNESS_RECEIPT_COPY_S3="bucket@region[/prefix/]"
+    (S3 Object Lock, compliance mode; AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY; optional
+    WITNESS_RECEIPT_RETAIN_DAYS, default 2555; WITNESS_RECEIPT_COPY_S3_ENDPOINT for S3-compatible stores)
+
   users <add|list|disable|enable|reset|remove> [email]   Manage named accounts for people
     --role <role>       auditor, approver, operator or admin (add)
     --workspace <id>    Limit the role to one workspace (add; default every workspace)
@@ -238,6 +267,9 @@ COMMANDS:
     --store <path>      Storage path for append-only log (default: ./evidence.jsonl)
 
   verify <file>         Cryptographically audit an on-disk evidence chain file
+    --anchors <file>    Timestamp receipts to check (default: anchors.jsonl next to the file)
+    --copies <dir>      Check against the off-server receipt copies instead (e.g. synced down from S3)
+    --workspace <id>    Which workspace's copies to read from <dir>
 
   anchor <file>         Merkle-batch and anchor an evidence log to a Timestamp Authority
     --batch <id>        Identifier for the batch (default: batch_<timestamp>)
@@ -274,17 +306,38 @@ EXAMPLES:
     try {
       const report = await verifyStreamingEvidenceFile(filePath);
       // The chain alone cannot show a cut-off tail or a fully re-sealed copy; the timestamp receipts can.
-      const anchorsIdx = args.indexOf("--anchors");
-      const anchorsPath = anchorsIdx > 0 ? args[anchorsIdx + 1] : path.join(path.dirname(filePath), "anchors.jsonl");
+      // The off-server copies (--copies) are the strongest source: the server's own operator cannot change them.
+      const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
+      const copiesDir = opt("copies");
+      const anchorsPath = opt("anchors") ?? path.join(path.dirname(filePath), "anchors.jsonl");
 
       if (report.ok) {
         console.log(`\n\x1b[32m✔ CHAIN INTACT\x1b[0m`);
         console.log(`Total Blocks Checked: ${report.totalEntries}`);
         console.log(`Sequence Span:        ${report.firstSeq} to ${report.lastSeq}`);
-        if (anchorsPath && fs.existsSync(anchorsPath)) {
-          const anchors = await verifyAnchorsFile(filePath, anchorsPath);
+        const local = anchorsPath && fs.existsSync(anchorsPath) ? readAnchorLines(anchorsPath) : null;
+        const copies = copiesDir ? readReceiptCopies(copiesDir, opt("workspace")) as AnchorLine[] : null;
+        if (copies) {
+          // Every receipt stored off-server must still be on the server, unchanged.
+          const onServer = new Set((local ?? []).map((a) => a.recordHash));
+          const missing = copies.filter((c) => !onServer.has(c.recordHash));
+          console.log(`Off-server copies:    ${copies.length} receipt(s) read from ${copiesDir}`);
+          if (missing.length) {
+            console.error(`\n\x1b[31m✖ VERIFICATION FAILED\x1b[0m: ${missing.length} receipt(s) in the off-server copies are missing or different on the server`);
+            for (const m of missing.slice(0, 10)) console.error(`  ${m.receipt.batchId} (entries ${m.receipt.firstSeq}-${m.receipt.lastSeq})`);
+            console.error("");
+            process.exit(1);
+          }
+        }
+        const source = copies ?? local;
+        if (source) {
+          const anchors = await verifyAnchorsFile(filePath, source);
           const failed = anchors.results.filter((r) => !r.ok);
-          console.log(`Timestamp receipts:   ${anchors.results.length} checked from ${anchorsPath}`);
+          console.log(`Timestamp receipts:   ${anchors.results.length} checked from ${copies ? copiesDir : anchorsPath}`);
+          const genuine = anchors.results.filter((r) => r.ok && r.timestamp?.trusted);
+          const devOnly = anchors.results.filter((r) => r.ok && r.timestamp && !r.timestamp.trusted).length;
+          if (genuine.length) console.log(`Timestamp signatures: ${genuine.length} genuine (${[...new Set(genuine.map((g) => `${g.timestamp!.authority}, trusted root ${g.timestamp!.root}`))].join("; ")})`);
+          if (devOnly) console.log(`\x1b[33m! ${devOnly} receipt(s) from the local development timestamp\x1b[0m: unsigned, not proof to a third party`);
           console.log(`Not yet timestamped:  ${anchors.unanchored} entr${anchors.unanchored === 1 ? "y" : "ies"} at the end`);
           if (failed.length) {
             console.error(`\n\x1b[31m✖ VERIFICATION FAILED\x1b[0m: ${failed.length} timestamp receipt(s) do not match this file`);
@@ -292,7 +345,7 @@ EXAMPLES:
             console.error("");
             process.exit(1);
           }
-          console.log(`Integrity Status:     Unaltered since sealing, and matches every timestamp receipt\n`);
+          console.log(`Integrity Status:     Unaltered since sealing, and matches every timestamp receipt${copies ? " kept off the server" : ""}\n`);
         } else {
           console.log(`Integrity Status:     No entry edited, removed or reordered`);
           console.log(`\x1b[33m! No timestamp receipts checked\x1b[0m (pass --anchors <anchors.jsonl>). Without them a cut-off ending or a fully re-sealed copy cannot be ruled out.\n`);
@@ -467,6 +520,7 @@ EXAMPLES:
     const usersFile = opt("users") ?? process.env.WITNESS_USERS_FILE;
     const oidc = oidcFromEnv();
     const sharedSignInOff = args.includes("--no-shared-sign-in") || process.env.WITNESS_SHARED_SIGNIN === "off";
+    const receiptCopies = receiptCopiesFromEnv(opt("receipt-copies"));
 
     const server = new WitnessServer({
       ...(workspaces
@@ -492,6 +546,7 @@ EXAMPLES:
       ...(usersFile ? { usersFile } : {}),
       ...(oidc ? { oidc } : {}),
       ...(sharedSignInOff ? { sharedSignIn: false } : {}),
+      ...(receiptCopies.length ? { receiptCopies } : {}),
     });
     const started = await server.start();
 
@@ -502,6 +557,7 @@ EXAMPLES:
       console.log(`  Workspace:        ${w.id}${w.proxyPort ? `  (model gateway on port ${w.proxyPort})` : ""}  evidence ${w.evidencePath}`);
     }
     console.log(`  Admin API key:    ${process.env.WITNESS_API_KEY ? (sharedSignInOff ? "emergency use only (every sign-in with it is sealed)" : "required") : "NOT SET (set WITNESS_API_KEY outside local testing)"}`);
+    console.log(`  Receipt copies:   ${receiptCopies.length ? receiptCopies.map((c) => (c.type === "s3" ? `s3://${c.bucket}/${c.prefix ?? ""} (locked ${c.retainDays ?? 2555} days)` : c.path)).join(", ") : "none (receipts are kept on this server only)"}`);
     console.log(`  People sign in:   ${[usersFile ? `named accounts (${usersFile})` : "", oidc ? `company login (${oidc.label ?? oidc.issuer})` : "", sharedSignInOff ? "" : "shared keys"].filter(Boolean).join(", ")}`);
     console.log(`  AI second opinion: ${secondOpinion ? "on (untrusted content the local checks pass is sent to Anthropic)" : "off"}`);
     console.log(`  Alerts to:        ${server.alerts.names().join(", ") || "none configured"}

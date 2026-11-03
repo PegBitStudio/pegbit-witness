@@ -41,7 +41,10 @@ Live attack checks covered:
 
 ## Gaps to close before company-wide rollout (most important first)
 
-1. **The timestamp authority's signature isn't checked cryptographically.** Witness checks that the token names the right Merkle root, but not DigiCert's signature on it. Someone with full server access could fake receipts. Fix: verify the RFC 3161 signature and certificate chain, and copy receipts off the server (to WORM storage such as S3 Object Lock) as they are made.
+1. **Timestamp proof: fixed on 3 November 2026.**
+   - Witness now fully checks each RFC 3161 stamp: the authority's signature, the signed attributes, the signing certificate (it must be issued for timestamping and valid at the stamp's time), and the chain to a trusted root. Real DigiCert stamps verify to "DigiCert Trusted Root G4", and forged or edited stamps are refused.
+   - Each receipt can be copied, as it is made, to write-once storage off the server (S3 Object Lock in compliance mode, S3-compatible stores, or a WORM folder). `witness verify --copies` checks the evidence against those copies.
+   - Remaining limits: certificate revocation isn't checked online, and the offline browser verifier still checks only that each stamp names the right root.
 2. **Single sign-on: built, not yet tried with a real provider.** Company login over OpenID Connect (groups become roles) and named accounts with authenticator-app codes are in place, and shared keys can be switched off (see [SIGN_IN.md](SIGN_IN.md)). Tested against a stand-in provider only. Still to do: a check with a real Okta or Entra tenant, and SAML if a buyer requires it.
 3. **One copy per workspace.** Evidence is a local file with one writer. There is no automatic failover. Sessions live in memory, so a restart signs everyone out. Needs a documented backup, restore and failover plan, or a shared database store.
 4. **Throughput.** About 120 decisions per second per workspace, because each one is saved to disk before replying. That is enough for a pilot. Busier deployments need batched writes or more workspaces.

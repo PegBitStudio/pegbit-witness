@@ -11,6 +11,7 @@ import nodeCrypto from "node:crypto";
 import { canonical, sha256 } from "./audit.ts";
 import type { SealedEntry } from "./contract.ts";
 import { createMerkleBatch, type MerkleBatch } from "./merkle.ts";
+import { verifyTimestampToken, type TimestampCheck } from "./tsa-verify.ts";
 
 export interface EnterpriseKeyPair {
   readonly publicKeyPem: string;
@@ -225,7 +226,7 @@ export async function anchorBatch(
 export async function verifyAnchorReceipt(
   receipt: AnchorReceipt,
   entries: readonly SealedEntry[]
-): Promise<{ ok: boolean; reason?: string }> {
+): Promise<{ ok: boolean; reason?: string; timestamp?: TimestampCheck & { trusted: boolean } }> {
   // 1. Verify receipt self-hash
   const { receiptHash, ...content } = receipt;
   const computedHash = await sha256(canonical(content));
@@ -249,12 +250,21 @@ export async function verifyAnchorReceipt(
     return { ok: false, reason: `Sequence range mismatch: receipt covers ${receipt.firstSeq}-${receipt.lastSeq}, entries cover ${recomputed.firstSeq}-${recomputed.lastSeq}` };
   }
 
-  // 4. The timestamp token must be over this root. An RFC 3161 TSTInfo carries
-  // the hashed message verbatim; the local mock token carries it as hex.
+  // 4. The timestamp must be over this root. A real RFC 3161 token (DER) must
+  // also carry the authority's valid signature, from a timestamping certificate
+  // that chains to a trusted root: containing the right bytes is not enough.
+  // The local mock token is unsigned JSON and is reported as untrusted.
   const token = Buffer.from(receipt.timestampToken, "base64");
-  const rootBytes = Buffer.from(receipt.merkleRoot, "hex");
-  if (!token.includes(rootBytes) && !token.includes(Buffer.from(receipt.merkleRoot, "utf-8"))) {
-    return { ok: false, reason: "Timestamp token does not reference this Merkle root." };
+  let timestamp: TimestampCheck & { trusted: boolean };
+  if (token[0] === 0x30) {
+    const check = verifyTimestampToken(receipt.timestampToken, receipt.merkleRoot);
+    if (!check.ok) return { ok: false, reason: `Timestamp not genuine: ${check.reason}` };
+    timestamp = { ...check, trusted: true };
+  } else {
+    if (!token.includes(Buffer.from(receipt.merkleRoot, "utf-8"))) {
+      return { ok: false, reason: "Timestamp token does not reference this Merkle root." };
+    }
+    timestamp = { ok: true, trusted: false, reason: "Local development timestamp: unsigned, not proof to a third party" };
   }
 
   // 5. Verify enterprise signature if present
@@ -269,5 +279,5 @@ export async function verifyAnchorReceipt(
     }
   }
 
-  return { ok: true };
+  return { ok: true, timestamp };
 }
