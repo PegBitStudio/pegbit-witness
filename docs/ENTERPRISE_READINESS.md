@@ -49,7 +49,7 @@ Live attack checks covered:
 3. **One copy per workspace.** Evidence is a local file with one writer. There is no automatic failover. Sessions live in memory, so a restart signs everyone out. Needs a documented backup, restore and failover plan, or a shared database store.
 4. **Throughput.** About 120 decisions per second per workspace, because each one is saved to disk before replying. That is enough for a pilot. Busier deployments need batched writes or more workspaces.
 5. **Watching the system in production.** There's a health check but no metrics endpoint (for Prometheus or Datadog) and no log-rotation guidance.
-6. **Paperwork buyers ask for.** No SECURITY.md (how to report a vulnerability), LICENSE file, CHANGELOG, software bill of materials (SBOM), data-retention policy, or disaster-recovery document. Expect a security questionnaire (SIG or CAIQ) and a request for a penetration test or SOC 2 report.
+6. **Paperwork buyers ask for.** A CHANGELOG, versioned releases, and signed images with a software bill of materials (SBOM) and build provenance now exist (see [UPDATING.md](UPDATING.md)). Still missing: SECURITY.md (how to report a vulnerability), a LICENSE file, a data-retention policy and a disaster-recovery document. Expect a security questionnaire (SIG or CAIQ) and a request for a penetration test or SOC 2 report.
 7. **Packaging.** `package.json` points `main` at `dist/index.js`, but `dist/` holds the website. The npm package can't be used as a library until that is fixed.
 8. **Encryption at rest** relies on the host's disk encryption. Say so in the hosting guide.
 

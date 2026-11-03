@@ -20,6 +20,7 @@ import { WitnessWatcher } from "./watcher.ts";
 import { WitnessServer, type WitnessPolicyFile, type WorkspaceConfig, type WorkspaceKey } from "./server.ts";
 import { destinationsFromEnv } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
+import { versionLabel } from "./version.ts";
 import { readReceiptCopies, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { UserStore, generatePassword, hashPassword, normaliseEmail, validRoles, type OidcConfig, type PersonRole } from "./identity.ts";
 import fs from "node:fs";
@@ -227,6 +228,11 @@ function usersCommand(args: string[]): void {
 async function main() {
   const args = process.argv.slice(2);
   const command = args[0];
+
+  if (command === "version" || command === "--version" || command === "-v") {
+    console.log(`PegBit Witness ${versionLabel()}`);
+    return;
+  }
 
   if (!command || command === "--help" || command === "-h") {
     console.log(`
@@ -603,7 +609,7 @@ EXAMPLES:
     const started = await server.start();
 
     console.log(`
-[1m[36mPegBit Witness server[0m`);
+[1m[36mPegBit Witness server[0m ${versionLabel()}`);
     console.log(`  Console & API:    http://${opt("host") ?? "127.0.0.1"}:${started.port}/console/`);
     for (const w of server.workspaces.values()) {
       console.log(`  Workspace:        ${w.id}${w.proxyPort ? `  (model gateway on port ${w.proxyPort})` : ""}  evidence ${w.evidencePath}`);

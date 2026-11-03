@@ -3,12 +3,18 @@
 #   1. Point a DNS name at this machine (e.g. witness.example.com).
 #   2. cp deploy/hosting/.env.example deploy/hosting/.env and fill it in.
 #   3. Edit deploy/hosting/workspaces.json (one entry per customer or team).
-#   4. docker compose -f deploy/hosting/docker-compose.yml --env-file deploy/hosting/.env up -d --build
+#   4. docker compose -f deploy/hosting/docker-compose.yml --env-file deploy/hosting/.env up -d
+#
+# Witness runs the published, signed image for the version in WITNESS_VERSION.
+# To update: change WITNESS_VERSION, then `docker compose pull && docker compose up -d`.
+# To roll back: set the previous version and do the same (docs/UPDATING.md).
 #
 # Caddy obtains and renews the TLS certificate automatically. Witness itself
 # is never published to the network; only Caddy is.
 services:
   witness:
+    image: ghcr.io/pegbitstudio/witness:${WITNESS_VERSION:?set WITNESS_VERSION in .env, e.g. 1.1.0}
+    # Developers only: `up -d --build` builds from this checkout instead.
     build:
       context: ../..
       dockerfile: deploy/Dockerfile

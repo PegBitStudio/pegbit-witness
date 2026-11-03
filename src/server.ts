@@ -26,6 +26,7 @@ import type { SealedEntry } from "./contract.ts";
 import { WitnessBlockedError, type ContentSource } from "./guard.ts";
 import { receiptCopyTarget, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { startHeartbeat } from "./watchdog.ts";
+import { versionLabel } from "./version.ts";
 import { OidcClient, UserStore, checkPassword, newTotpSecret, normaliseEmail, otpauthUrl, verifyTotp, type OidcConfig, type RoleGrants } from "./identity.ts";
 import { buildAuditorReport } from "./report-pdf.ts";
 import { Workspace, type AnchorRecord, type PendingApproval, type WitnessPolicyFile, type KeyRole, type WorkspaceConfig, type WorkspaceKey, type WorkspaceRuntime } from "./workspace.ts";
@@ -622,6 +623,7 @@ export class WitnessServer {
       this.json(res, 200, {
         ok: true,
         product: "PegBit Witness Server",
+        version: versionLabel(),
         workspace: w.id,
         workspaceName: w.name,
         workspaces: this.visible(scope).map((x) => ({ id: x.id, name: x.name })),
