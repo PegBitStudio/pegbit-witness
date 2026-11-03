@@ -24,6 +24,7 @@ import nodeCrypto from "node:crypto";
 import type { AlertDestinationConfig, WitnessAlert } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
 import { WitnessBlockedError, type ContentSource } from "./guard.ts";
+import { OidcClient, UserStore, checkPassword, newTotpSecret, normaliseEmail, otpauthUrl, verifyTotp, type OidcConfig, type RoleGrants } from "./identity.ts";
 import { buildAuditorReport } from "./report-pdf.ts";
 import { Workspace, type AnchorRecord, type PendingApproval, type WitnessPolicyFile, type KeyRole, type WorkspaceConfig, type WorkspaceKey, type WorkspaceRuntime } from "./workspace.ts";
 
@@ -76,13 +77,27 @@ export interface WitnessServerOptions {
   readonly log?: (line: string) => void;
   /** Optional AI second opinion on untrusted content (see second-opinion.ts). Off by default. */
   readonly secondOpinion?: WorkspaceRuntime["secondOpinion"];
+  /** Named accounts (email, password and authenticator app), managed with `witness users`. */
+  readonly usersFile?: string;
+  /** Company login over OpenID Connect (Okta, Entra ID, Google, Ping, Keycloak…). */
+  readonly oidc?: OidcConfig;
+  /**
+   * Whether people may sign in with shared role keys. Default true. Set false
+   * once everyone signs in as themselves: role keys then work for agents only,
+   * and the admin key stays as the emergency way in, with every use sealed.
+   */
+  readonly sharedSignIn?: boolean;
+  /** Hours a person's console session lasts. Default 8. */
+  readonly personSessionHours?: number;
 }
 
 /** What a request may reach: every workspace, or a set of them. */
 /** What a key may do in one workspace. "full" is the all-in-one workspace key. */
 type Grant = { readonly role: KeyRole | "full"; readonly name?: string };
 /** What a request may reach: every workspace (admin key), or named workspaces with a role in each. */
-type Scope = { readonly all: true } | { readonly all: false; readonly grants: ReadonlyMap<string, Grant> };
+type Scope = { readonly all: true; readonly name?: string } | { readonly all: false; readonly grants: ReadonlyMap<string, Grant> };
+/** Who a console session belongs to, when a person signed in as themselves. */
+type Person = { readonly email: string; readonly via: "password" | "sso"; checked: number };
 const RANK: Record<string, number> = { auditor: 1, approver: 2, operator: 3, full: 3 };
 const ROLE_LABEL: Record<string, string> = { agent: "an agent key", auditor: "an auditor key", approver: "an approver key", operator: "an operator key" };
 
@@ -99,15 +114,27 @@ export class WitnessServer {
   private readonly options: WitnessServerOptions;
   private server: http.Server | null = null;
   /** Console sign-in sessions: token → expiry and scope. */
-  private readonly sessions = new Map<string, { expires: number; scope: Scope }>();
+  private readonly sessions = new Map<string, { expires: number; scope: Scope; person?: Person; emergency?: boolean }>();
   /** Failed sign-in times per client address, for throttling. */
   private readonly failedSignIns = new Map<string, number[]>();
   private readonly failedKeys = new Map<string, number[]>();
+  /** Failed password or code attempts per account, so one account cannot be guessed from many addresses. */
+  private readonly failedAccounts = new Map<string, number[]>();
+  /** Password accepted, authenticator code still to come: token → account and expiry. */
+  private readonly pendingMfa = new Map<string, { email: string; enrolSecret?: string; expires: number; tries: number }>();
+  private readonly users?: UserStore;
+  private readonly oidc?: OidcClient;
   private readonly log: (line: string) => void;
 
   constructor(options: WitnessServerOptions) {
     this.options = options;
     this.log = options.log ?? ((l) => console.log(l));
+    if (options.usersFile) this.users = new UserStore(options.usersFile);
+    if (options.oidc) {
+      if (!options.oidc.roleMap?.length) throw new Error("Company login needs a roleMap: which groups get which role");
+      this.oidc = new OidcClient(options.oidc);
+    }
+    if (options.sharedSignIn === false && !options.usersFile && !options.oidc) throw new Error("sharedSignIn is off but no other way to sign in is set up: add usersFile or oidc");
     const configs: WorkspaceConfig[] = options.workspaces?.length
       ? [...options.workspaces]
       : [{ id: "default", dataDir: requireOpt(options.dataDir, "dataDir"), policy: requireOpt(options.policy, "policy"), proxy: options.proxy, alerts: options.alerts, ...(options.keys ? { keys: options.keys } : {}) }];
@@ -181,10 +208,16 @@ export class WitnessServer {
   // ── Auth ──────────────────────────────────────────────────────────────────
 
   private get authRequired(): boolean {
-    return !!this.options.apiKey || [...this.workspaces.values()].some((w) => w.apiKey || w.keys.length);
+    return !!this.options.apiKey || !!this.users || !!this.oidc || [...this.workspaces.values()].some((w) => w.apiKey || w.keys.length);
   }
 
-  /** Which workspaces a presented key opens, or null if it opens none. */
+  private get sharedSignIn(): boolean { return this.options.sharedSignIn !== false; }
+
+  /**
+   * Which workspaces a presented key opens, or null if it opens none. With
+   * shared sign-in off, role keys for people stop working and all-in-one
+   * workspace keys work for agents only; the admin key remains for emergencies.
+   */
   private scopeForKey(candidate: string | undefined): Scope | null {
     if (!candidate) return null;
     const matches = (key: string | undefined) => {
@@ -196,9 +229,21 @@ export class WitnessServer {
     if (matches(this.options.apiKey)) return { all: true };
     const grants = new Map<string, Grant>();
     for (const w of this.workspaces.values()) {
-      if (matches(w.apiKey)) { grants.set(w.id, { role: "full" }); continue; }
+      if (matches(w.apiKey)) { grants.set(w.id, { role: this.sharedSignIn ? "full" : "agent" }); continue; }
       const k = w.keys.find((x) => matches(x.key));
-      if (k) grants.set(w.id, { role: k.role, ...(k.name ? { name: k.name } : {}) });
+      if (k && (this.sharedSignIn || k.role === "agent")) grants.set(w.id, { role: k.role, ...(k.name ? { name: k.name } : {}) });
+    }
+    return grants.size ? { all: false, grants } : null;
+  }
+
+  /** What a person's roles open: "*" for every workspace, or named ones. Their email is sealed with what they do. */
+  private scopeForPerson(email: string, roles: RoleGrants): Scope | null {
+    if (roles["*"] === "admin") return { all: true, name: email };
+    const grants = new Map<string, Grant>();
+    const role = (r: string): KeyRole => (r === "admin" ? "operator" : r) as KeyRole;
+    for (const w of this.workspaces.values()) {
+      const r = roles[w.id] ?? roles["*"];
+      if (r) grants.set(w.id, { role: role(r), name: email });
     }
     return grants.size ? { all: false, grants } : null;
   }
@@ -214,9 +259,48 @@ export class WitnessServer {
     if (byKey) return byKey;
     const token = this.sessionToken(req);
     const s = token ? this.sessions.get(token) : undefined;
-    if (s && s.expires > Date.now()) return s.scope;
+    if (s && s.expires > Date.now() && this.stillAllowed(s)) return s.scope;
     if (token) this.sessions.delete(token);
     return null;
+  }
+
+  /** A disabled or removed account loses its open sessions within a minute. */
+  private stillAllowed(s: { person?: Person }): boolean {
+    if (s.person?.via !== "password" || !this.users || Date.now() - s.person.checked < 60_000) return true;
+    const u = this.users.get(s.person.email);
+    if (!u || u.disabled) return false;
+    s.person.checked = Date.now();
+    return true;
+  }
+
+  private startSession(req: http.IncomingMessage, res: http.ServerResponse, scope: Scope, extra: { person?: Person; emergency?: boolean } = {}): void {
+    const token = nodeCrypto.randomBytes(32).toString("base64url");
+    const maxAge = extra.person ? Math.round((this.options.personSessionHours ?? 8) * 3600) : 12 * 60 * 60;
+    this.sessions.set(token, { expires: Date.now() + maxAge * 1000, scope, ...extra });
+    // Behind a TLS proxy the cookie must also be marked Secure.
+    const secure = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+    res.setHeader("Set-Cookie", `witness_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
+  }
+
+  /** Seal a sign-in into every workspace it opens, so access itself is auditable. */
+  private async sealSignIn(scope: Scope, who: string, how: string, ip: string): Promise<void> {
+    for (const w of this.consoleVisible(scope)) await w.recordAccess(who, how, ip).catch((e) => this.log(`[Auth] Could not seal sign-in in ${w.id}: ${e.message}`));
+  }
+
+  private throttled(ip: string, account?: string): boolean {
+    const since = Date.now() - 600_000;
+    const byIp = (this.failedSignIns.get(ip) ?? []).filter((t) => t > since).length >= 5;
+    const byAccount = account ? (this.failedAccounts.get(account) ?? []).filter((t) => t > since - 300_000).length >= 5 : false;
+    return byIp || byAccount;
+  }
+
+  private signInFailed(ip: string, account?: string): void {
+    const since = Date.now() - 900_000;
+    this.failedSignIns.set(ip, [...(this.failedSignIns.get(ip) ?? []).filter((t) => t > since), Date.now()]);
+    if (account) {
+      if (this.failedAccounts.size > 10_000) this.failedAccounts.clear();
+      this.failedAccounts.set(account, [...(this.failedAccounts.get(account) ?? []).filter((t) => t > since), Date.now()]);
+    }
   }
 
   private visible(scope: Scope): Workspace[] {
@@ -229,7 +313,7 @@ export class WitnessServer {
   }
 
   private grantFor(scope: Scope, w: Workspace): Grant {
-    return scope.all ? { role: "full" } : scope.grants.get(w.id)!;
+    return scope.all ? { role: "full", ...(scope.name ? { name: scope.name } : {}) } : scope.grants.get(w.id)!;
   }
 
   /** Refuses the request unless the key's role allows it. */
@@ -256,7 +340,14 @@ export class WitnessServer {
   private async handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     if (req.method === "GET") {
       const s = this.scopeOf(req);
-      this.json(res, 200, { required: this.authRequired, signedIn: !!s && this.consoleVisible(s).length > 0 });
+      const token = this.sessionToken(req);
+      const person = token ? this.sessions.get(token)?.person : undefined;
+      this.json(res, 200, {
+        required: this.authRequired,
+        signedIn: !!s && this.consoleVisible(s).length > 0,
+        methods: { key: this.sharedSignIn || !!this.options.apiKey, keyEmergencyOnly: !this.sharedSignIn, password: !!this.users, sso: this.oidc ? { label: this.options.oidc!.label ?? "your company login" } : null },
+        ...(person ? { person: { email: person.email, via: person.via } } : {}),
+      });
       return;
     }
     if (req.method === "DELETE") {
@@ -267,38 +358,135 @@ export class WitnessServer {
       return;
     }
     if (req.method !== "POST") throw new HttpError(405, "Use POST to sign in or DELETE to sign out");
-    // Slow down key guessing: 5 failures per address per 10 minutes.
     const ip = this.clientAddress(req);
-    const recent = (this.failedSignIns.get(ip) ?? []).filter((t) => t > Date.now() - 600_000);
-    if (recent.length >= 5) {
-      res.setHeader("Retry-After", "600");
-      this.json(res, 429, { error: "Too many failed sign-ins. Try again in 10 minutes." });
-      return;
-    }
     const b = await this.body(req);
     if (!this.authRequired) {
       this.json(res, 200, { ok: true, required: false });
       return;
     }
+    const tooMany = () => {
+      res.setHeader("Retry-After", "600");
+      this.json(res, 429, { error: "Too many failed sign-ins. Try again in 10 minutes." });
+    };
+
+    // Step 2 of a named-account sign-in: the authenticator code.
+    if (typeof b.pending === "string") {
+      const p = this.pendingMfa.get(b.pending);
+      if (!p || p.expires < Date.now() || !this.users) { this.pendingMfa.delete(b.pending); this.json(res, 401, { error: "This sign-in has expired. Enter your password again." }); return; }
+      if (this.throttled(ip, p.email)) { tooMany(); return; }
+      const user = this.users.get(p.email);
+      const secret = p.enrolSecret ?? user?.totpSecret;
+      const step = secret ? verifyTotp(secret, String(b.code ?? "")) : null;
+      // A code can be used once: replaying one seen over a shoulder fails.
+      if (!user || user.disabled || !secret || step === null || (!p.enrolSecret && user.totpLastStep !== undefined && step <= user.totpLastStep)) {
+        this.signInFailed(ip, p.email);
+        if (++p.tries >= 5) this.pendingMfa.delete(b.pending);
+        this.log(`[Auth] Wrong authenticator code for ${p.email} from ${ip}`);
+        this.json(res, 401, { error: "That code is not right. Check the time on your phone and use the newest code." });
+        return;
+      }
+      this.pendingMfa.delete(b.pending);
+      this.users.put({ ...user, totpSecret: secret, totpLastStep: step });
+      const scope = this.scopeForPerson(user.email, user.roles);
+      if (!scope || !this.consoleVisible(scope).length) { this.json(res, 403, { error: "Your account has no role in any workspace here. Ask an administrator." }); return; }
+      this.failedAccounts.delete(user.email);
+      this.startSession(req, res, scope, { person: { email: user.email, via: "password", checked: Date.now() } });
+      await this.sealSignIn(scope, user.email, p.enrolSecret ? "password and a newly set-up authenticator app" : "password and authenticator app", ip);
+      this.log(`[Auth] ${user.email} signed in from ${ip}`);
+      this.json(res, 200, { ok: true, person: { email: user.email }, workspaces: this.consoleVisible(scope).map((w) => w.id) });
+      return;
+    }
+
+    // Step 1 of a named-account sign-in: email and password.
+    if (typeof b.email === "string") {
+      const email = normaliseEmail(b.email);
+      if (this.throttled(ip, email)) { tooMany(); return; }
+      const user = this.users?.get(email);
+      // Same answer whether the account exists or not.
+      if (!user || user.disabled || !checkPassword(String(b.password ?? ""), user.passwordHash)) {
+        this.signInFailed(ip, email);
+        this.log(`[Auth] Failed password sign-in for ${email} from ${ip}`);
+        this.json(res, 401, { error: "That email and password do not match an account" });
+        return;
+      }
+      const pending = nodeCrypto.randomBytes(24).toString("base64url");
+      if (this.pendingMfa.size > 10_000) this.pendingMfa.clear();
+      if (user.totpSecret) {
+        this.pendingMfa.set(pending, { email, expires: Date.now() + 5 * 60_000, tries: 0 });
+        this.json(res, 200, { mfa: "code", pending });
+      } else {
+        // First sign-in: add Witness to an authenticator app, then prove it with a code.
+        const secret = newTotpSecret();
+        this.pendingMfa.set(pending, { email, enrolSecret: secret, expires: Date.now() + 10 * 60_000, tries: 0 });
+        this.json(res, 200, { mfa: "setup", pending, secret, otpauth: otpauthUrl(secret, email) });
+      }
+      return;
+    }
+
+    // A shared access key.
+    if (this.throttled(ip)) { tooMany(); return; }
     const scope = this.scopeForKey(typeof b.apiKey === "string" ? b.apiKey : undefined);
     if (scope && !this.consoleVisible(scope).length) {
-      this.json(res, 403, { error: "This is an agent key. Agent keys connect agents to Witness and cannot sign in to the console." });
+      this.json(res, 403, { error: this.sharedSignIn ? "This is an agent key. Agent keys connect agents to Witness and cannot sign in to the console." : "Sign in as yourself. Shared keys are switched off for people here." });
       return;
     }
     if (!scope) {
-      this.failedSignIns.set(ip, [...recent, Date.now()]);
+      this.signInFailed(ip);
       this.log(`[Auth] Failed console sign-in from ${ip}`);
-      this.json(res, 401, { error: "That access key is not valid" });
+      this.json(res, 401, { error: this.sharedSignIn ? "That access key is not valid" : "That key is not valid. Shared keys are switched off: sign in as yourself." });
       return;
     }
     this.failedSignIns.delete(ip);
-    const token = nodeCrypto.randomBytes(32).toString("base64url");
-    const maxAge = 12 * 60 * 60;
-    this.sessions.set(token, { expires: Date.now() + maxAge * 1000, scope });
-    // Behind a TLS proxy the cookie must also be marked Secure.
-    const secure = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
-    res.setHeader("Set-Cookie", `witness_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
-    this.json(res, 200, { ok: true, workspaces: this.consoleVisible(scope).map((w) => w.id) });
+    const emergency = !this.sharedSignIn;
+    this.startSession(req, res, scope, emergency ? { emergency } : {});
+    if (emergency) {
+      // The way in when company login is down. Every use is on the record.
+      this.log(`[Auth] EMERGENCY admin key used to sign in from ${ip}`);
+      await this.sealSignIn(scope, "emergency admin key", "the emergency admin key (shared sign-in is off)", ip);
+    }
+    this.json(res, 200, { ok: true, workspaces: this.consoleVisible(scope).map((w) => w.id), ...(emergency ? { emergency } : {}) });
+  }
+
+  /** Company login: send the browser to the provider, then take it back. */
+  private async handleSso(p: string, url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const back = (error?: string) => {
+      res.writeHead(302, { Location: `/console/${error ? `?signin_error=${encodeURIComponent(error)}` : ""}`, "Set-Cookie": "witness_sso=; HttpOnly; SameSite=Lax; Path=/api/sso; Max-Age=0" });
+      res.end();
+    };
+    if (!this.oidc) throw new HttpError(404, "Company login is not set up on this server");
+    if (p === "/api/sso/start") {
+      const { url: to, state } = await this.oidc.start();
+      const secure = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+      // Lax, so it comes back with the provider's redirect; ties the reply to this browser.
+      res.writeHead(302, { Location: to, "Set-Cookie": `witness_sso=${state}; HttpOnly; SameSite=Lax; Path=/api/sso; Max-Age=600${secure}`, "Cache-Control": "no-store" });
+      res.end();
+      return;
+    }
+    const ip = this.clientAddress(req);
+    const state = url.searchParams.get("state") ?? "";
+    const cookie = /(?:^|;\s*)witness_sso=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "")?.[1];
+    if (url.searchParams.get("error")) { back(`The login service said: ${url.searchParams.get("error_description") ?? url.searchParams.get("error")}`); return; }
+    if (!state || !cookie || state !== cookie) { back("This sign-in did not start in this browser. Try again."); return; }
+    let person;
+    try {
+      person = await this.oidc.finish(url.searchParams.get("code") ?? "", state);
+    } catch (err) {
+      this.log(`[Auth] Company login failed from ${ip}: ${(err as Error).message}`);
+      back((err as Error).message);
+      return;
+    }
+    const scope = this.scopeForPerson(person.email, person.roles);
+    if (!scope || !this.consoleVisible(scope).length) {
+      this.log(`[Auth] ${person.email} signed in with company login but is in no Witness group`);
+      back(`${person.email} is not in a group that gives access to Witness. Ask IT to add you.`);
+      return;
+    }
+    this.startSession(req, res, scope, { person: { email: person.email, via: "sso", checked: Date.now() } });
+    await this.sealSignIn(scope, person.email, `company login (${this.options.oidc!.label ?? "OpenID Connect"})`, ip);
+    this.log(`[Auth] ${person.email} signed in with company login from ${ip}`);
+    const cookies = res.getHeader("Set-Cookie");
+    res.writeHead(302, { Location: "/console/", "Set-Cookie": [String(cookies), "witness_sso=; HttpOnly; SameSite=Lax; Path=/api/sso; Max-Age=0"] });
+    res.end();
   }
 
   // ── Routing ───────────────────────────────────────────────────────────────
@@ -342,6 +530,10 @@ export class WitnessServer {
     }
     if (p === "/api/session") {
       await this.handleSession(req, res);
+      return;
+    }
+    if (req.method === "GET" && (p === "/api/sso/start" || p === "/api/sso/callback")) {
+      await this.handleSso(p, url, req, res);
       return;
     }
 

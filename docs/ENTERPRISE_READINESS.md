@@ -42,7 +42,7 @@ Live attack checks covered:
 ## Gaps to close before company-wide rollout (most important first)
 
 1. **The timestamp authority's signature isn't checked cryptographically.** Witness checks that the token names the right Merkle root, but not DigiCert's signature on it. Someone with full server access could fake receipts. Fix: verify the RFC 3161 signature and certificate chain, and copy receipts off the server (to WORM storage such as S3 Object Lock) as they are made.
-2. **No single sign-on.** People sign in with shared role keys. Large companies expect SSO (SAML or OIDC, through Okta or Entra ID) so that each approval carries a real person's name, and access ends when someone leaves.
+2. **Single sign-on: built, not yet tried with a real provider.** Company login over OpenID Connect (groups become roles) and named accounts with authenticator-app codes are in place, and shared keys can be switched off (see [SIGN_IN.md](SIGN_IN.md)). Tested against a stand-in provider only. Still to do: a check with a real Okta or Entra tenant, and SAML if a buyer requires it.
 3. **One copy per workspace.** Evidence is a local file with one writer. There is no automatic failover. Sessions live in memory, so a restart signs everyone out. Needs a documented backup, restore and failover plan, or a shared database store.
 4. **Throughput.** About 120 decisions per second per workspace, because each one is saved to disk before replying. That is enough for a pilot. Busier deployments need batched writes or more workspaces.
 5. **Watching the system in production.** There's a health check but no metrics endpoint (for Prometheus or Datadog) and no log-rotation guidance.
