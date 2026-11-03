@@ -6,6 +6,16 @@
 
 FROM node:24-alpine
 
+# Set by the release workflow; shown by `witness version`, the console and /api/status.
+ARG WITNESS_VERSION=""
+ARG WITNESS_COMMIT=""
+LABEL org.opencontainers.image.title="PegBit Witness" \
+      org.opencontainers.image.description="Records, guards and proves AI agent actions" \
+      org.opencontainers.image.vendor="PegBit Studio" \
+      org.opencontainers.image.source="https://github.com/PegBitStudio/pegbit-witness" \
+      org.opencontainers.image.version="${WITNESS_VERSION}" \
+      org.opencontainers.image.revision="${WITNESS_COMMIT}"
+
 WORKDIR /app
 
 # Run as a non-root user
@@ -22,7 +32,9 @@ COPY dist/ ./dist/
 COPY examples/demo/policy.json /etc/witness/policy.json
 
 USER witness
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    WITNESS_VERSION=${WITNESS_VERSION} \
+    WITNESS_COMMIT=${WITNESS_COMMIT}
 
 EXPOSE 3001 8080
 VOLUME ["/data/witness"]

@@ -1,8 +1,10 @@
 # PegBit Witness — one command:
-#   docker compose -f deploy/docker-compose.yml up -d --build
+#   docker compose -f deploy/docker-compose.yml up -d
 # Then open http://localhost:3001 and point your agents' model base URL at http://localhost:8080.
+# Uses the published image (WITNESS_VERSION, default the latest release). Add --build to build this checkout instead.
 services:
   witness:
+    image: ghcr.io/pegbitstudio/witness:${WITNESS_VERSION:-latest}
     build:
       context: ..
       dockerfile: deploy/Dockerfile
