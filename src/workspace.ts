@@ -24,6 +24,7 @@ import { IndexedEvidenceStore } from "./evidence-store.ts";
 import { DEFAULT_PROTECTED_RESOURCES, WitnessGuard, type AgentPolicy, type ApprovalRequest, type Capability, type GuardMode, type GuardOptions, type ProtectedResource, type ToolPolicy } from "./guard.ts";
 import { WitnessProxy } from "./proxy.ts";
 import { verifyStreamingEvidenceFile } from "./verifier.ts";
+import { applySuggestions, buildWatchReview, type FeedbackLabel, type WatchReview } from "./watch-review.ts";
 
 export interface WitnessPolicyFile {
   readonly tenantId: string;
@@ -379,6 +380,43 @@ export class Workspace {
       approvalTimeoutSec: this.rt.approvalTimeoutSec,
       anchorIntervalSec: this.rt.anchorIntervalSec,
     };
+  }
+
+  // ── Learning from flagged actions ─────────────────────────────────────────
+
+  async watchReview(): Promise<WatchReview> {
+    return buildWatchReview(await this.readChain(), this.policyNow);
+  }
+
+  /** Seal a person's verdict on a flagged or blocked action. The latest verdict for an entry counts. */
+  async recordFeedback(seq: number, label: FeedbackLabel, by: string, note = ""): Promise<{ seq: number; hash: string }> {
+    const errors: string[] = [];
+    if (label !== "real" && label !== "false_alarm") errors.push('label must be "real" or "false_alarm"');
+    if (!by.trim()) errors.push("Who is reviewing is required");
+    if (errors.length) throw Object.assign(new Error(errors.join("; ")), { status: 400 });
+    const item = (await this.watchReview()).items.find((i) => i.seq === seq);
+    if (!item) throw Object.assign(new Error(`Entry ${seq} is not a flagged or blocked action`), { status: 404 });
+    const sealed = await record(this.store, {
+      traceId: `feedback_${seq}`,
+      at: new Date().toISOString(),
+      subjectId: by.trim(),
+      tenantId: this.policyNow.tenantId,
+      ...(this.policyNow.systemId ? { systemId: this.policyNow.systemId } : {}),
+      operation: "watch_feedback",
+      summary: `${by.trim()} marked entry ${seq} (${item.agentId} → ${item.tool}) as ${label === "real" ? "a real problem" : "a false alarm"}${note.trim() ? `: ${note.trim()}` : ""}`,
+      outcome: "ok",
+      provider: "witness_console",
+      metadata: { seq, label, ...(note.trim() ? { note: note.trim().slice(0, 500) } : {}), rules: [...new Set(item.findings.map((f) => f.rule))] },
+    });
+    this.onSealed(sealed);
+    return { seq: sealed.seal.seq, hash: sealed.seal.hash };
+  }
+
+  /** Apply chosen suggestions as a new policy version, sealed like any other change. */
+  async applySuggestions(ids: readonly string[], actor: string, reason: string) {
+    if (!Array.isArray(ids) || !ids.length || ids.some((i) => typeof i !== "string")) throw Object.assign(new Error("Choose at least one suggestion"), { status: 400 });
+    const review = await this.watchReview();
+    return this.updatePolicy(applySuggestions(this.policyNow, review.suggestions, ids), actor, reason);
   }
 
   // ── Evidence, anchoring, verification ─────────────────────────────────────
