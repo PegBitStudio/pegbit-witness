@@ -25,6 +25,7 @@ import { DEFAULT_PROTECTED_RESOURCES, WitnessGuard, type AgentPolicy, type Appro
 import { WitnessProxy } from "./proxy.ts";
 import { verifyStreamingEvidenceFile } from "./verifier.ts";
 import { applySuggestions, buildWatchReview, type FeedbackLabel, type WatchReview } from "./watch-review.ts";
+import { personalFingerprint } from "./personal-data.ts";
 
 export interface WitnessPolicyFile {
   readonly tenantId: string;
@@ -41,6 +42,8 @@ export interface WitnessPolicyFile {
   readonly defaultTool?: ToolPolicy;
   /** "watch" records what would be blocked without stopping agents. Default "enforce". */
   readonly mode?: GuardMode;
+  /** Folders, files, tables or URLs that hold personal data. */
+  readonly personalDataLocations?: string[];
 }
 
 /**
@@ -139,7 +142,8 @@ export function validatePolicy(p: unknown): string[] {
   const checkTool = (name: string, t: ToolPolicy | undefined) => {
     if (!t || !Array.isArray(t.capabilities)) { errors.push(`Tool ${name}: capabilities must be a list`); return; }
     for (const c of t.capabilities) if (!CAPABILITIES.includes(c)) errors.push(`Tool ${name}: unknown capability "${c}"`);
-    for (const k of ["pathArg", "destinationArg", "commandArg"] as const) if (t[k] !== undefined && typeof t[k] !== "string") errors.push(`Tool ${name}: ${k} must be text`);
+    for (const k of ["pathArg", "destinationArg", "commandArg", "subjectArg"] as const) if (t[k] !== undefined && typeof t[k] !== "string") errors.push(`Tool ${name}: ${k} must be text`);
+    if (t.personalData !== undefined && typeof t.personalData !== "boolean") errors.push(`Tool ${name}: personalData must be true or false`);
   };
   for (const [name, t] of Object.entries(o.tools ?? {})) checkTool(name, t);
   if (o.defaultTool) checkTool("(default)", o.defaultTool);
@@ -151,7 +155,13 @@ export function validatePolicy(p: unknown): string[] {
       if (a[k] !== undefined && (!Number.isInteger(a[k]) || a[k]! < 1)) errors.push(`Agent ${name}: ${k} must be a whole number above 0`);
     }
     if (a.validUntil !== undefined && Number.isNaN(Date.parse(a.validUntil))) errors.push(`Agent ${name}: validUntil must be a date`);
+    const pd = a.personalData;
+    if (pd !== undefined) {
+      if (!pd || typeof pd.purpose !== "string" || !pd.purpose.trim()) errors.push(`Agent ${name}: personalData needs a purpose saying what the agent uses personal data for`);
+      else if (pd.maxRecordsPerSession !== undefined && (!Number.isInteger(pd.maxRecordsPerSession) || pd.maxRecordsPerSession < 1)) errors.push(`Agent ${name}: personalData.maxRecordsPerSession must be a whole number above 0`);
+    }
   }
+  if (o.personalDataLocations !== undefined && (!Array.isArray(o.personalDataLocations) || o.personalDataLocations.some((l) => typeof l !== "string" || !l.trim()))) errors.push("personalDataLocations must be a list of paths or names");
   if (o.untrustedSensitiveAction && !["review", "block"].includes(o.untrustedSensitiveAction)) errors.push("untrustedSensitiveAction must be review or block");
   if (o.mode !== undefined && !["enforce", "watch"].includes(o.mode)) errors.push("mode must be enforce or watch");
   for (const [name, a] of Object.entries(o.agents ?? {})) {
@@ -279,6 +289,7 @@ export class Workspace {
       protectedResources: this.protectedResources(p),
       escalation: p.escalation,
       baseline: p.baseline,
+      personalDataLocations: p.personalDataLocations,
     };
   }
 
@@ -417,6 +428,44 @@ export class Workspace {
     if (!Array.isArray(ids) || !ids.length || ids.some((i) => typeof i !== "string")) throw Object.assign(new Error("Choose at least one suggestion"), { status: 400 });
     const review = await this.watchReview();
     return this.updatePolicy(applySuggestions(this.policyNow, review.suggestions, ids), actor, reason);
+  }
+
+  // ── Personal data ─────────────────────────────────────────────────────────
+
+  /**
+   * Every action that touched one person's data, found by fingerprint. The
+   * search itself is sealed, with who searched; the value searched for is not.
+   */
+  async personalDataLookup(value: string, by: string) {
+    if (!value.trim()) throw Object.assign(new Error("Say whose data to look for: an email, phone number or ID"), { status: 400 });
+    if (!by.trim()) throw Object.assign(new Error("Who is searching is required"), { status: 400 });
+    const fingerprint = personalFingerprint(this.policyNow.tenantId, value);
+    const matches: { seq: number; at: string; agentId: string; operation: string; tool?: string; summary: string; kinds: readonly string[]; decision: string; watchOnly?: string }[] = [];
+    for await (const e of this.store.all()) {
+      const pd = e.security?.personalData;
+      if (!pd || !(pd.fingerprints.includes(fingerprint) || pd.person === fingerprint || pd.recipient === fingerprint)) continue;
+      matches.push({
+        seq: e.seal.seq, at: e.at, agentId: e.subjectId, operation: e.operation, summary: e.summary,
+        kinds: pd.recipient === fingerprint && !pd.fingerprints.includes(fingerprint) ? [...pd.kinds, "recipient"] : pd.kinds,
+        decision: e.operation === "tool_call_blocked" ? "blocked" : e.security!.decision,
+        ...(e.actionMetadata?.toolName ? { tool: e.actionMetadata.toolName } : {}),
+        ...(e.security?.watchOnly ? { watchOnly: e.security.watchOnly.wouldHave } : {}),
+      });
+    }
+    const sealed = await record(this.store, {
+      traceId: `lookup_${Date.now()}`,
+      at: new Date().toISOString(),
+      subjectId: by.trim(),
+      tenantId: this.policyNow.tenantId,
+      ...(this.policyNow.systemId ? { systemId: this.policyNow.systemId } : {}),
+      operation: "personal_data_lookup",
+      summary: `${by.trim()} looked up which AI actions touched one person's data: ${matches.length} found`,
+      outcome: "ok",
+      provider: "witness_console",
+      metadata: { matches: matches.length },
+    });
+    this.onSealed(sealed);
+    return { fingerprint, matches, evidence: { seq: sealed.seal.seq, hash: sealed.seal.hash } };
   }
 
   // ── Evidence, anchoring, verification ─────────────────────────────────────
