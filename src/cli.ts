@@ -112,6 +112,8 @@ function loadWorkspaces(file: string): WorkspaceConfig[] {
       ...(keys.length ? { keys } : {}),
       ...(w.proxy ? { proxy: upstreamKeyFor(w) } : {}),
       ...(Array.isArray(w.alerts) ? { alerts: w.alerts as WorkspaceConfig["alerts"] } : {}),
+      // Load this file's policy as a new version on start, even when console edits exist.
+      ...(w.forcePolicyFromConfig === true ? { forcePolicyFromConfig: true } : {}),
     } as WorkspaceConfig;
   });
 }

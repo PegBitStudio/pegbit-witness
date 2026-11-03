@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Witness Platform Guide</title>
+<meta name="description" content="How PegBit Witness is put together, what happens to every AI request, and how to set it up and run it.">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --surface-2: #f0f0ec; --text: #1c1d21; --text-2: #4a4c55; --muted: #6b6e78;
+    --border: #e2e2dc; --accent: #5b5bd6; --accent-soft: #ebebfb; --ok: #1f8a5b; --ok-soft: #e3f4ec;
+    --warn: #a86400; --warn-soft: #fbf0dc; --crit: #c23a3a; --crit-soft: #fbe6e6; --code: #f0f0ec;
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111216; --surface: #1a1b21; --surface-2: #22242b; --text: #ecedf1; --text-2: #c2c4cc; --muted: #9295a0;
+      --border: #2e3039; --accent: #8f8ff0; --accent-soft: #26264a; --ok: #4cc38a; --ok-soft: #173327;
+      --warn: #f0b350; --warn-soft: #3a2c12; --crit: #f07171; --crit-soft: #3d1c1c; --code: #22242b;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111216; --surface: #1a1b21; --surface-2: #22242b; --text: #ecedf1; --text-2: #c2c4cc; --muted: #9295a0;
+    --border: #2e3039; --accent: #8f8ff0; --accent-soft: #26264a; --ok: #4cc38a; --ok-soft: #173327;
+    --warn: #f0b350; --warn-soft: #3a2c12; --crit: #f07171; --crit-soft: #3d1c1c; --code: #22242b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 var(--font); }
+  a { color: var(--accent); }
+  .wrap { display: grid; grid-template-columns: 260px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; gap: 40px; padding: 32px 24px 80px; }
+  nav.toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; font-size: 14px; }
+  nav.toc .brand { font-weight: 700; margin-bottom: 4px; }
+  nav.toc .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+  nav.toc li a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--text-2); text-decoration: none; }
+  nav.toc li a:hover { background: var(--surface-2); color: var(--text); }
+  nav.toc .theme { margin-top: 16px; }
+  main { min-width: 0; }
+  header.hero { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin-bottom: 28px; }
+  header.hero h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.25; }
+  header.hero p { margin: 0; color: var(--text-2); }
+  .pitch { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: var(--accent-soft); font-weight: 600; }
+  section.part { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px 28px; margin-bottom: 22px; }
+  .kicker { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+  h2 { margin: 2px 0 12px; font-size: 24px; line-height: 1.3; }
+  h3 { margin: 22px 0 8px; font-size: 18px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  .table-wrap { overflow-x: auto; margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 650; }
+  tr:last-child td { border-bottom: 0; }
+  code { font-family: var(--mono); font-size: .9em; background: var(--code); padding: 1px 6px; border-radius: 6px; }
+  .say { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0 4px; }
+  .say b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin-bottom: 2px; }
+  .note { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  .added { border-left: 4px solid var(--ok); background: var(--ok-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  .added > b, .note > b { display: block; margin-bottom: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 12px 0; }
+  .card { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--surface-2); }
+  .card h4 { margin: 0 0 6px; font-size: 16px; }
+  .card p, .card ul { font-size: 14.5px; color: var(--text-2); margin-bottom: 6px; }
+  .industry { border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin: 14px 0; }
+  .industry h3 { margin-top: 0; }
+  .industry dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 14.5px; }
+  .industry dt { color: var(--muted); font-weight: 600; }
+  .industry dd { margin: 0; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); margin: 0 4px 4px 0; }
+  .muted { color: var(--muted); }
+  button.theme-btn { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
+  @media (max-width: 860px) {
+    .wrap { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 60px; gap: 16px; }
+    nav.toc { position: static; max-height: none; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    nav.toc ol { display: flex; flex-wrap: wrap; gap: 4px; }
+    nav.toc li a { padding: 4px 9px; background: var(--surface-2); }
+    section.part, header.hero { padding: 20px 18px; }
+    header.hero h1 { font-size: 24px; }
+    .industry dl { grid-template-columns: minmax(0, 1fr); }
+    .industry dt { margin-top: 6px; }
+  }
+  @media print {
+    nav.toc { display: none; } .wrap { grid-template-columns: 1fr; } section.part { break-inside: avoid-page; }
+  }
+  pre { background: var(--code); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font: 13px/1.55 var(--mono); margin: 8px 0 14px; }
+  ol.steps > li { margin: 8px 0; }
+  .flow { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 10px 0 16px; text-align: center; }
+  .flow .box { border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px; padding: 10px 14px; font-weight: 600; min-width: 200px; }
+  .flow .main-box { background: var(--accent-soft); border-color: var(--accent); }
+  .flow .arrow { color: var(--muted); font-size: 13px; }
+  .flow .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+  .flow .row3 .box { min-width: 0; }
+  @media (max-width: 860px) { .flow .row3 { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <nav class="toc" aria-label="Contents">
+    <div class="brand">PegBit Witness</div>
+    <div class="sub">Platform guide · how it works and how to run it</div>
+    <ol>
+      <li><a href="#s1">1 · The pieces</a></li>
+      <li><a href="#s2">2 · Where it sits</a></li>
+      <li><a href="#s3">3 · One request, step by step</a></li>
+      <li><a href="#s4">4 · Setting it up</a></li>
+      <li><a href="#s5">5 · The policy file</a></li>
+      <li><a href="#s6">6 · Connecting agents</a></li>
+      <li><a href="#s7">7 · Running it day to day</a></li>
+      <li><a href="#s8">8 · Data and backups</a></li>
+      <li><a href="#s9">9 · Command reference</a></li>
+      <li><a href="#s10">10 · API reference</a></li>
+      <li><a href="#s11">11 · Settings reference</a></li>
+      <li><a href="#s12">12 · Troubleshooting</a></li>
+    </ol>
+    <div class="theme"><button class="theme-btn" id="theme-btn" type="button">Switch theme</button></div>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <h1>PegBit Witness: platform guide</h1>
+      <p>How the platform is put together, what happens to every AI request, and how to set it up and run it. For the ideas behind it, read the study guide; for updating, read <code>docs/UPDATING.md</code>.</p>
+      <div class="pitch">Version 1.1.0 · One server · Console, API, gateway and proof in one place</div>
+    </header>
+
+    <!-- 1 -->
+    <section class="part" id="s1">
+      <div class="kicker">Section 1</div>
+      <h2>The pieces</h2>
+      <p>Witness is one program, the <b>Witness server</b>. It runs in a container, with a few small companions around it.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Piece</th><th>What it does</th><th>Where it runs</th></tr>
+        <tr><td><b>Console and API</b></td><td>The web console people use, and the API that tools, SDKs and the watchdog call</td><td>Witness server, port 3001</td></tr>
+        <tr><td><b>Model gateway</b></td><td>Sits between agents and the AI model (Claude, OpenAI and others). Records every request and reply, and checks any tool the model asks to use.</td><td>Witness server, one port per workspace (e.g. 8080)</td></tr>
+        <tr><td><b>Guard API</b></td><td>Answers an agent's "may I use this tool?" with allow, ask a person, or block</td><td>Witness server, <code>/v1/guard/…</code></td></tr>
+        <tr><td><b>Guard (rules engine)</b></td><td>Applies the policy: allowed tools, destinations, secrets, tricks, containment, personal data, chains of actions</td><td>Inside the server</td></tr>
+        <tr><td><b>Evidence store</b></td><td>The add-only, chained record of everything</td><td>Data volume, one folder per workspace</td></tr>
+        <tr><td><b>Anchoring</b></td><td>Every minute, has the newest records time-stamped by DigiCert, and checks each stamp's signature</td><td>Inside the server; calls DigiCert</td></tr>
+        <tr><td><b>Receipt copies</b> (optional)</td><td>Copies each time-stamp receipt to locked storage off the server</td><td>S3 Object Lock or a write-once folder</td></tr>
+        <tr><td><b>Alerts</b></td><td>Sends security events to the team's tools</td><td>Slack, Teams, Splunk, syslog, webhooks</td></tr>
+        <tr><td><b>SDKs and hook</b></td><td>Small libraries (TypeScript, Python) and a coding-assistant hook that connect agents to the guard API</td><td>Inside the agent</td></tr>
+        <tr><td><b>Watchdog</b> (recommended)</td><td>The outside alarm: alerts when Witness or an agent goes quiet</td><td>A <b>different</b> machine</td></tr>
+        <tr><td><b>Front website</b></td><td>The public page, a sample console and the offline verifier</td><td>witness.pegbitstudio.com</td></tr>
+      </table></div>
+      <h3>Workspaces</h3>
+      <p>One Witness server can hold several <b>workspaces</b>, one per team or client. For example, "GPA live" and "GPA staging". Each workspace has its own:</p>
+      <ul>
+        <li>keys and people</li>
+        <li>policy and policy history</li>
+        <li>evidence chain and time stamps</li>
+        <li>gateway port</li>
+      </ul>
+      <p>One workspace's keys can't open another's.</p>
+    </section>
+
+    <!-- 2 -->
+    <section class="part" id="s2">
+      <div class="kicker">Section 2</div>
+      <h2>Where it sits</h2>
+      <div class="flow">
+        <div class="box">People<br><span class="muted">operators, approvers, auditors</span></div>
+        <div class="arrow">↓ browser · company login or password + code</div>
+        <div class="box main-box">Witness server<br><span class="muted">console · API · guard · gateway · evidence · anchoring</span></div>
+        <div class="row3">
+          <div><div class="arrow">↑ "may I?" or AI requests</div><div class="box">AI agents<br><span class="muted">agent keys only</span></div></div>
+          <div><div class="arrow">↓ checked requests</div><div class="box">AI model<br><span class="muted">Claude, OpenAI… (key held by Witness)</span></div></div>
+          <div><div class="arrow">↓ stamps · copies · alerts</div><div class="box">Outside services<br><span class="muted">DigiCert · S3 · Slack/Teams/Splunk</span></div></div>
+        </div>
+        <div class="arrow">↑ checks every minute, from another machine</div>
+        <div class="box">Watchdog</div>
+      </div>
+      <p><b>The golden rule:</b> agents reach the AI model <b>only</b> through Witness, and run where they can't touch Witness's machine. See <code>docs/SEPARATION.md</code>.</p>
+    </section>
+
+    <!-- 3 -->
+    <section class="part" id="s3">
+      <div class="kicker">Section 3</div>
+      <h2>One request, step by step</h2>
+      <h3>A. Through the model gateway</h3>
+      <ol>
+        <li>The agent sends its AI request to Witness's gateway with its <b>agent key</b>.</li>
+        <li>Witness checks the key, then <b>records the request</b> (as fingerprints) before forwarding it. If it can't record it, it refuses (fail-safe).</li>
+        <li>Any <b>tool results</b> in the request (web pages, emails, documents) are scanned for tricks (prompt injection) and personal data.</li>
+        <li>Witness swaps in the real AI key and forwards the request to the model.</li>
+        <li>The model replies. If the reply asks to use a tool, the <b>guard decides</b>: allow, ask a person, or block. Blocked tool calls never reach the agent.</li>
+        <li>The reply and the decision are <b>recorded</b>, and the reply goes back to the agent.</li>
+      </ol>
+      <h3>B. Through the guard API</h3>
+      <ol>
+        <li>When the agent reads outside content, it sends it to <code>/v1/guard/ingest</code>. Witness scans it and sets how far the session is trusted.</li>
+        <li>Before using a tool, the agent asks <code>/v1/guard/decide</code> with the tool name and details.</li>
+        <li>The guard checks, in order:
+          <ul>
+            <li>whether the agent is frozen</li>
+            <li>whether the agent and tool are known and allowed</li>
+            <li>limits</li>
+            <li>containment, including attempts to stop or bypass Witness</li>
+            <li>trap credentials and secrets</li>
+            <li>destinations</li>
+            <li>personal data</li>
+            <li>chains of actions and daily limits</li>
+            <li>two-person rules</li>
+            <li>the session's trust</li>
+          </ul>
+        </li>
+        <li>The answer is <b>recorded first</b>, then returned:
+          <ul>
+            <li><b>Allow:</b> the agent goes ahead.</li>
+            <li><b>Ask a person:</b> the request waits on the Approvals page. It needs one or two named people, and no answer in time means no.</li>
+            <li><b>Block:</b> refused. Very serious or repeated attempts freeze the agent.</li>
+          </ul>
+        </li>
+        <li>After using the tool, the agent reports the result to <code>/v1/guard/result</code>, as fingerprints.</li>
+      </ol>
+      <h3>C. In the background, every minute</h3>
+      <ul>
+        <li>The newest records are combined into one fingerprint and time-stamped by DigiCert. The stamp's signature is checked.</li>
+        <li>The receipt is copied off the server, if that's set up.</li>
+        <li>The heartbeat ping goes out, if set up.</li>
+        <li>The watchdog, on its own machine, checks Witness is alive, the evidence verifies, and nothing has gone quiet.</li>
+      </ul>
+      <div class="note"><b>Watch-only mode</b>Steps run exactly the same, but "ask a person" and "block" are recorded as "would have…" and the action goes ahead. Manual freezes still stop agents.</div>
+    </section>
+
+    <!-- 4 -->
+    <section class="part" id="s4">
+      <div class="kicker">Section 4</div>
+      <h2>Setting it up</h2>
+      <ol class="steps">
+        <li><b>Get a server.</b> A small Linux VM (2 CPUs, 2 GB RAM is plenty for a pilot) with Docker, on its own, away from the agents' machines.</li>
+        <li><b>Create the settings file</b> (<code>.env</code>, never committed):
+          <ul>
+            <li>Pick the version: <code>WITNESS_VERSION=1.1.0</code>.</li>
+            <li>Generate keys with <code>openssl rand -hex 32</code>. One per role: agent, auditor, approver, operator. Plus one admin key, kept for emergencies.</li>
+          </ul>
+        </li>
+        <li><b>Write the policy:</b> which agents exist, which tools each may use, where they may send data, and their personal-data jobs (Section 5). Start with <code>"mode": "watch"</code>.</li>
+        <li><b>Start it:</b>
+<pre>docker compose -f deploy/hosting/docker-compose.yml --env-file .env up -d</pre>
+          Caddy gets the HTTPS certificate automatically. Check that <code>https://your-domain/api/health</code> says ok.</li>
+        <li><b>Set up sign-in for people:</b>
+          <ul>
+            <li>Company login (<code>WITNESS_OIDC_*</code>), or</li>
+            <li>named accounts (<code>witness users add you@org --role operator</code>, then sign in and scan the code into an authenticator app).</li>
+          </ul>
+          See <code>docs/SIGN_IN.md</code>.</li>
+        <li><b>Connect alerts:</b> set <code>WITNESS_SLACK_WEBHOOK</code> (or Teams, Splunk, syslog), then use <b>Policy &amp; integrations → Send test alert</b>.</li>
+        <li><b>Keep the AI key in Witness:</b> set <code>WITNESS_UPSTREAM_KEY</code> (or <code>proxy.upstreamKeyEnv</code> per workspace), then remove the AI key from the agents.</li>
+        <li><b>Connect the agents</b> (Section 6).</li>
+        <li><b>Add the outside protection:</b>
+          <ul>
+            <li>receipt copies (<code>WITNESS_RECEIPT_COPY_S3</code>)</li>
+            <li>a heartbeat (<code>WITNESS_HEARTBEAT_URL</code>)</li>
+            <li><code>witness watchdog</code> on another machine</li>
+          </ul>
+        </li>
+        <li><b>Watch for 3 to 5 days,</b> review flags on <b>Review &amp; tune</b>, then switch agents to blocking one at a time.</li>
+        <li><b>Switch off shared keys for people</b> once everyone signs in as themselves (<code>WITNESS_SHARED_SIGNIN=off</code>).</li>
+      </ol>
+    </section>
+
+    <!-- 5 -->
+    <section class="part" id="s5">
+      <div class="kicker">Section 5</div>
+      <h2>The policy file</h2>
+      <p>The policy is one JSON file per workspace. After the first start, change it in the console (<b>Policy &amp; integrations → Edit policy</b>). Every change becomes a sealed version, with who made it and why.</p>
+<pre>{
+  "tenantId": "global-prayer-altar",
+  "mode": "watch",
+  "tools": {
+    "get_prayer_request": { "capabilities": ["read"], "personalData": true, "subjectArg": "email" },
+    "send_email":         { "capabilities": ["external_send"], "destinationArg": "to" },
+    "pay":                { "capabilities": ["payment"] }
+  },
+  "agents": {
+    "prayer-assistant": {
+      "allowedTools": ["get_prayer_request", "send_email"],
+      "allowedDestinations": ["prayeraltar.org"],
+      "maxActionsPerMinute": 30,
+      "maxOutboundPerDay": 200,
+      "personalData": { "purpose": "Reply to the person who sent a prayer request", "maxRecordsPerSession": 5 }
+    },
+    "finance-bot": { "allowedTools": ["pay"], "twoPersonApproval": ["capability:payment"] }
+  },
+  "personalDataLocations": ["/data/members"],
+  "oversight": { "names": ["gpaltar-witness"] }
+}</pre>
+      <div class="table-wrap"><table>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+        <tr><td><code>mode</code></td><td><code>watch</code> (record only) or <code>enforce</code> (block). Can also be set per agent.</td></tr>
+        <tr><td><code>tools.*.capabilities</code></td><td>What a tool can do: read, write, delete, read_secrets, external_send, execute, permission_change, payment, spawn</td></tr>
+        <tr><td><code>pathArg</code> / <code>destinationArg</code> / <code>commandArg</code></td><td>Which argument holds a file path, a recipient or URL, or a command, so those can be checked</td></tr>
+        <tr><td><code>outputTrusted</code></td><td>Whether a tool's output is trusted (an internal knowledge base) or not (web pages, email)</td></tr>
+        <tr><td><code>personalData</code>, <code>subjectArg</code></td><td>The tool holds personal data; which argument says whose</td></tr>
+        <tr><td><code>agents.*.allowedTools</code></td><td>Tools the agent may use. Anything else is blocked. <code>"*"</code> allows all; avoid it.</td></tr>
+        <tr><td><code>allowedDestinations</code></td><td>Domains the agent may send to</td></tr>
+        <tr><td><code>mayReadSecrets</code>, <code>maySpawn</code>, <code>mayModifyConfig</code></td><td>Off by default</td></tr>
+        <tr><td><code>maxActionsPerMinute</code>, <code>maxActionsPerSession</code>, <code>maxOutboundPerDay</code>, <code>validUntil</code></td><td>Limits, and an expiry date</td></tr>
+        <tr><td><code>personalData</code> (agent)</td><td>Its job with personal data: <code>purpose</code>, limits per session and per day, whether one session may cover several people, whether it may share</td></tr>
+        <tr><td><code>twoPersonApproval</code></td><td>Tools or capabilities that need two different named people</td></tr>
+        <tr><td><code>personalDataLocations</code></td><td>Folders, files or tables holding personal data</td></tr>
+        <tr><td><code>protectedResources</code></td><td>Extra files or places no agent may change</td></tr>
+        <tr><td><code>sequences</code></td><td>Your own chain-of-action rules (e.g. read customer file, then upload)</td></tr>
+        <tr><td><code>oversight</code></td><td>Witness's names on the host, and extra AI addresses agents must not call directly</td></tr>
+        <tr><td><code>decoys</code></td><td>Trap credentials. They're never shown in the console.</td></tr>
+        <tr><td><code>untrustedSensitiveAction</code>, <code>escalation</code>, <code>baseline</code></td><td>Behaviour after reading outside content; when repeat offenders are frozen; how new-tool use is treated</td></tr>
+      </table></div>
+    </section>
+
+    <!-- 6 -->
+    <section class="part" id="s6">
+      <div class="kicker">Section 6</div>
+      <h2>Connecting agents</h2>
+      <h3>Model gateway: no code changes</h3>
+      <p>Point the agent's AI address at the gateway, and give it its agent key as the <code>x-witness-key</code> header. Optional headers label the record: <code>x-system-id</code> (which feature), <code>x-trace-id</code> (what it's about), <code>x-witness-session</code>.</p>
+<pre>ANTHROPIC_BASE_URL=https://witness.example.org:8446   # the workspace's gateway
+# header on each request:  x-witness-key: &lt;agent key&gt;</pre>
+      <h3>Guard API: Python</h3>
+<pre>from pegbit_witness import WitnessGuardClient, WitnessBlocked
+guard = WitnessGuardClient("https://witness.example.org", agent_id="claims-bot", api_key="&lt;agent key&gt;")
+
+guard.ingest(fetched_page, source="web", origin=url)   # what the agent read
+
+@guard.tool("send_email")                               # checked before every call
+def send_email(to, body): ...</pre>
+      <p>The TypeScript client (<code>WitnessClient</code>) works the same way. There are also wrappers for the OpenAI client and LangChain.</p>
+      <h3>Coding assistants</h3>
+      <p>Add <code>hooks/witness-hook.mjs</code> to Claude Code, Gemini CLI or Kiro CLI settings, with <code>WITNESS_URL</code>, <code>WITNESS_API_KEY</code> and <code>WITNESS_AGENT_ID</code>. See <code>docs/CODING_AGENTS.md</code>.</p>
+      <h3>Other AI products</h3>
+      <p>Export their audit log, then run <code>witness import export.json --source m365-copilot</code>. This records only; it can't block.</p>
+      <div class="note"><b>Fail-safe</b>Don't let applications fall back to calling the AI directly when Witness is unreachable, or Witness becomes a record-keeper instead of a control.</div>
+    </section>
+
+    <!-- 7 -->
+    <section class="part" id="s7">
+      <div class="kicker">Section 7</div>
+      <h2>Running it day to day</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Role</th><th>Day-to-day work</th></tr>
+        <tr><td><b>Approver</b></td><td>Answer requests on <b>Approvals</b>, which time out in 2 minutes (4 for two-person). Mark flags as real or false alarms on <b>Review &amp; tune</b>. Freeze any agent that looks wrong.</td></tr>
+        <tr><td><b>Operator</b></td><td>Apply suggested rule changes. Edit the policy, always with a reason. Unfreeze agents after checking. Manage people (<code>witness users</code>). Update Witness (<code>docs/UPDATING.md</code>).</td></tr>
+        <tr><td><b>Auditor</b></td><td>Download the <b>Auditor report (PDF)</b>, run <b>Verify now</b>, export evidence for the offline verifier, and answer "who touched my data" requests on <b>Personal data</b>.</td></tr>
+      </table></div>
+      <h3>Checklist</h3>
+      <div class="grid">
+        <div class="card"><h4>Daily</h4><ul><li>Overview: anything waiting or frozen?</li><li>Review new flags</li><li>Glance at alerts</li></ul></div>
+        <div class="card"><h4>Weekly</h4><ul><li>Verify now: "Evidence intact"</li><li>Noisy rules: tune them</li><li>Tools allowed but never used: remove them</li><li>Off-server copies: up to date</li></ul></div>
+        <div class="card"><h4>Monthly</h4><ul><li>Auditor PDF to the risk owner</li><li>Review people and their roles</li><li>Test a backup restore with <code>witness verify</code></li><li>Check for a new Witness release</li></ul></div>
+      </div>
+    </section>
+
+    <!-- 8 -->
+    <section class="part" id="s8">
+      <div class="kicker">Section 8</div>
+      <h2>Data and backups</h2>
+      <div class="table-wrap"><table>
+        <tr><th>File (per workspace folder)</th><th>What it holds</th></tr>
+        <tr><td><code>evidence.jsonl</code></td><td>The chained record. Add-only. Fingerprints, not private content.</td></tr>
+        <tr><td><code>anchors.jsonl</code></td><td>Time-stamp receipts, themselves chained</td></tr>
+        <tr><td><code>policy-history.jsonl</code></td><td>Every policy version, who changed it and why</td></tr>
+        <tr><td><code>alerts.jsonl</code></td><td>Alerts sent (if the file destination is on)</td></tr>
+        <tr><td><code>users.json</code> (server)</td><td>Named accounts: password hashes and authenticator secrets. Keep it private.</td></tr>
+      </table></div>
+      <ul>
+        <li><b>Backups:</b> copy the data volume. Because records are add-only, incremental backups work well.</li>
+        <li><b>Checking a backup:</b> <code>witness verify evidence.jsonl --copies &lt;receipt copies&gt;</code> works offline.</li>
+        <li><b>Retention:</b> evidence is never deleted by Witness. Set retention on the storage to match your rules; S3 copies are locked for 7 years by default.</li>
+        <li><b>Encryption at rest:</b> use the server's disk encryption.</li>
+      </ul>
+    </section>
+
+    <!-- 9 -->
+    <section class="part" id="s9">
+      <div class="kicker">Section 9</div>
+      <h2>Command reference</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Command</th><th>Does</th></tr>
+        <tr><td><code>witness serve</code></td><td>Runs the server. Key options: <code>--policy</code> or <code>--config</code>, <code>--data</code>, <code>--port</code>, <code>--host</code>, <code>--proxy-port</code>, <code>--upstream</code>, <code>--users</code>, <code>--no-shared-sign-in</code>, <code>--receipt-copies</code>, <code>--secure-cookies</code>, <code>--trust-proxy</code>, <code>--anchor-interval</code>, <code>--no-auth</code></td></tr>
+        <tr><td><code>witness verify &lt;file&gt;</code></td><td>Checks an evidence file. <code>--anchors</code> or <code>--copies</code> also checks the time stamps.</td></tr>
+        <tr><td><code>witness users add|list|disable|enable|reset|remove</code></td><td>Manages named accounts</td></tr>
+        <tr><td><code>witness watchdog</code></td><td>The outside alarm. <code>--every</code>, <code>--quiet-after</code>, <code>--agent-quiet-after</code>, <code>--once</code>.</td></tr>
+        <tr><td><code>witness import &lt;file&gt; --source &lt;name&gt;</code></td><td>Seals another AI product's audit export</td></tr>
+        <tr><td><code>witness export-report &lt;file&gt;</code></td><td>Compliance report (ISO 42001, FRE 902(13))</td></tr>
+        <tr><td><code>witness anchor &lt;file&gt;</code></td><td>Time-stamps an evidence file by hand</td></tr>
+        <tr><td><code>witness version</code></td><td>Shows the version and build</td></tr>
+      </table></div>
+    </section>
+
+    <!-- 10 -->
+    <section class="part" id="s10">
+      <div class="kicker">Section 10</div>
+      <h2>API reference</h2>
+      <p>Send <code>Authorization: Bearer &lt;key&gt;</code>, or use the console's sign-in cookie. Add <code>?workspace=&lt;id&gt;</code> when a key opens several workspaces.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Route</th><th>Who</th><th>Does</th></tr>
+        <tr><td><code>GET /api/health</code></td><td>Anyone</td><td>Is it running?</td></tr>
+        <tr><td><code>GET|POST|DELETE /api/session</code></td><td>Anyone</td><td>Sign-in methods, sign in, sign out</td></tr>
+        <tr><td><code>GET /api/sso/start</code>, <code>/callback</code></td><td>Anyone</td><td>Company login</td></tr>
+        <tr><td><code>POST /v1/guard/ingest | decide | result</code></td><td>Agent</td><td>Report reading, ask permission, report results</td></tr>
+        <tr><td><code>POST /v1/import</code></td><td>Operator</td><td>Import another product's records</td></tr>
+        <tr><td><code>GET /api/workspaces</code>, <code>/status</code>, <code>/chain</code>, <code>/anchors</code>, <code>/verify</code>, <code>/agents</code>, <code>/approvals</code>, <code>/policy</code>, <code>/policy/history</code>, <code>/watch/review</code>, <code>/report.pdf</code>, <code>/stream</code></td><td>Auditor and up</td><td>Read everything</td></tr>
+        <tr><td><code>POST /api/personal-data/lookup</code></td><td>Auditor and up</td><td>Who touched my data (sealed)</td></tr>
+        <tr><td><code>POST /api/approvals/:id</code></td><td>Approver and up</td><td>Approve or deny</td></tr>
+        <tr><td><code>POST /api/agents/:id/freeze</code></td><td>Approver and up</td><td>Freeze an agent</td></tr>
+        <tr><td><code>POST /api/watch/feedback</code></td><td>Approver and up</td><td>Mark a flag real or a false alarm</td></tr>
+        <tr><td><code>POST /api/agents/:id/unfreeze</code></td><td>Operator</td><td>Unfreeze</td></tr>
+        <tr><td><code>PUT /api/policy</code>, <code>POST /api/watch/apply</code></td><td>Operator</td><td>Change rules, apply suggestions</td></tr>
+        <tr><td><code>POST /api/anchor</code>, <code>/api/alerts/test</code></td><td>Operator</td><td>Time-stamp now, send a test alert</td></tr>
+      </table></div>
+    </section>
+
+    <!-- 11 -->
+    <section class="part" id="s11">
+      <div class="kicker">Section 11</div>
+      <h2>Settings reference</h2>
+      <p>Set these as environment variables (in <code>.env</code>). Keys always go in the environment, never in files that are committed.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Setting</th><th>Purpose</th></tr>
+        <tr><td><code>WITNESS_VERSION</code></td><td>Which release to run (compose)</td></tr>
+        <tr><td><code>WITNESS_API_KEY</code></td><td>Admin key: every workspace. The emergency key once shared sign-in is off.</td></tr>
+        <tr><td><code>WITNESS_AGENT_KEYS</code>, <code>_AUDITOR_KEYS</code>, <code>_APPROVER_KEYS</code>, <code>_OPERATOR_KEYS</code></td><td>Role keys, as <code>name:key</code>, comma-separated (single workspace)</td></tr>
+        <tr><td><code>WITNESS_UPSTREAM_KEY</code></td><td>The AI provider key, held by the gateway</td></tr>
+        <tr><td><code>WITNESS_USERS_FILE</code>, <code>WITNESS_SHARED_SIGNIN=off</code></td><td>Named accounts; turning off shared keys for people</td></tr>
+        <tr><td><code>WITNESS_OIDC_ISSUER</code>, <code>_CLIENT_ID</code>, <code>_CLIENT_SECRET</code>, <code>_ROLES</code>, <code>_LABEL</code>, <code>_DOMAINS</code>, <code>_GROUPS_CLAIM</code>, <code>WITNESS_PUBLIC_URL</code></td><td>Company login</td></tr>
+        <tr><td><code>WITNESS_SLACK_WEBHOOK</code>, <code>_TEAMS_WEBHOOK</code>, <code>_SPLUNK_HEC_URL</code> + <code>_TOKEN</code>, <code>_SYSLOG</code>, <code>_ALERT_WEBHOOK</code>, <code>_ALERT_FILE</code></td><td>Alert destinations</td></tr>
+        <tr><td><code>WITNESS_RECEIPT_COPY_S3</code>, <code>_COPY_DIR</code>, <code>_RETAIN_DAYS</code>, <code>_COPY_S3_ENDPOINT</code>, plus <code>AWS_ACCESS_KEY_ID</code> / <code>AWS_SECRET_ACCESS_KEY</code></td><td>Off-server receipt copies</td></tr>
+        <tr><td><code>WITNESS_HEARTBEAT_URL</code>, <code>_HEARTBEAT_SEC</code></td><td>Uptime-service heartbeat</td></tr>
+        <tr><td><code>WITNESS_DASHBOARD_URL</code>, <code>WITNESS_SECURE_COOKIES</code>, <code>WITNESS_TRUST_PROXY</code></td><td>Console link in alerts; running behind HTTPS and a proxy</td></tr>
+        <tr><td><code>WITNESS_SECOND_OPINION=anthropic</code> + <code>ANTHROPIC_API_KEY</code></td><td>Optional AI second opinion on outside content</td></tr>
+        <tr><td><code>WITNESS_URL</code></td><td>Where the CLI, hook and watchdog find Witness</td></tr>
+      </table></div>
+      <p>For several workspaces, use a <code>workspaces.json</code> file (<code>--config</code>). It lists each workspace's id, data folder, policy, keys (by environment variable name) and gateway.</p>
+    </section>
+
+    <!-- 12 -->
+    <section class="part" id="s12">
+      <div class="kicker">Section 12</div>
+      <h2>Troubleshooting</h2>
+      <div class="table-wrap"><table>
+        <tr><th>You see</th><th>Likely cause</th><th>Do this</th></tr>
+        <tr><td>Witness won't start: "Refusing to listen… with no access key"</td><td>It's reachable from the network with no key</td><td>Set <code>WITNESS_API_KEY</code> or role keys</td></tr>
+        <tr><td>"Access keys must be at least 16 characters"</td><td>A key is too short</td><td>Use <code>openssl rand -hex 32</code></td></tr>
+        <tr><td>An app says "Witness is not reachable"</td><td>Wrong address (staging vs production), Witness stopped, or a firewall</td><td>Check <code>/api/health</code> at the address the app uses; <code>docker compose ps</code> and <code>logs</code></td></tr>
+        <tr><td>401 from the API</td><td>Wrong or missing key</td><td>Check the key and which workspace it opens</td></tr>
+        <tr><td>403 from the API</td><td>The key's role can't do that (e.g. an agent key reading records)</td><td>Use the right role (Section 10)</td></tr>
+        <tr><td>429 "Too many…"</td><td>Lockout after wrong keys or sign-ins</td><td>Wait 10 to 15 minutes; check the log for who's guessing</td></tr>
+        <tr><td>Approvals keep timing out</td><td>Nobody watching the console</td><td>Send alerts to the team's chat; assign approvers on a rota</td></tr>
+        <tr><td>Lots of flags in watch-only</td><td>The rules don't fit real work yet</td><td>Review &amp; tune: mark false alarms, apply the suggestions</td></tr>
+        <tr><td>"Evidence has been altered"</td><td>A record or receipt was changed or removed</td><td>Don't restart or edit anything. Export the evidence, run <code>witness verify --copies</code> elsewhere, and treat it as an incident.</td></tr>
+        <tr><td>Receipts say "Local mock"</td><td>DigiCert unreachable at that moment</td><td>Check outbound internet from the server. Later batches use DigiCert again.</td></tr>
+        <tr><td>Receipt copies "failing"</td><td>Storage credentials or Object Lock not enabled on the bucket</td><td>Check the AWS keys and bucket settings; copies retry automatically</td></tr>
+        <tr><td>Policy file edits have no effect after a restart</td><td>Witness keeps the latest version from its history</td><td>Edit in the console, or set <code>"forcePolicyFromConfig": true</code> for one restart</td></tr>
+        <tr><td>An agent is frozen</td><td>A serious or repeated violation</td><td>Read the reason on <b>Agents</b>, check the activity, then an operator unfreezes it</td></tr>
+      </table></div>
+    </section>
+
+    <footer>PegBit Witness platform guide · version 1.1.0 · 3 November 2026. Related: study guide, SIGN_IN.md, SEPARATION.md, UPDATING.md, CODING_AGENTS.md, HOSTING.md.</footer>
+  </main>
+</div>
+<script>
+  (function () {
+    var root = document.documentElement;
+    try { var saved = localStorage.getItem("witness-guide-theme"); if (saved) root.dataset.theme = saved; } catch (e) {}
+    document.getElementById("theme-btn").addEventListener("click", function () {
+      var dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      root.dataset.theme = dark ? "light" : "dark";
+      try { localStorage.setItem("witness-guide-theme", root.dataset.theme); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>
