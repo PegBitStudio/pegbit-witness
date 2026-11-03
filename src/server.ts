@@ -25,6 +25,7 @@ import type { AlertDestinationConfig, WitnessAlert } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
 import { WitnessBlockedError, type ContentSource } from "./guard.ts";
 import { receiptCopyTarget, type ReceiptCopyConfig } from "./receipt-copies.ts";
+import { startHeartbeat } from "./watchdog.ts";
 import { OidcClient, UserStore, checkPassword, newTotpSecret, normaliseEmail, otpauthUrl, verifyTotp, type OidcConfig, type RoleGrants } from "./identity.ts";
 import { buildAuditorReport } from "./report-pdf.ts";
 import { Workspace, type AnchorRecord, type PendingApproval, type WitnessPolicyFile, type KeyRole, type WorkspaceConfig, type WorkspaceKey, type WorkspaceRuntime } from "./workspace.ts";
@@ -92,6 +93,8 @@ export interface WitnessServerOptions {
   readonly personSessionHours?: number;
   /** Copy every timestamp receipt, as it is made, to write-once storage off this server. */
   readonly receiptCopies?: readonly ReceiptCopyConfig[];
+  /** Ping this outside uptime service every `intervalSec` (default 60); it alerts when the pings stop. */
+  readonly heartbeat?: { readonly url: string; readonly intervalSec?: number };
 }
 
 /** What a request may reach: every workspace, or a set of them. */
@@ -125,6 +128,7 @@ export class WitnessServer {
   private readonly failedAccounts = new Map<string, number[]>();
   /** Password accepted, authenticator code still to come: token → account and expiry. */
   private readonly pendingMfa = new Map<string, { email: string; enrolSecret?: string; expires: number; tries: number }>();
+  private heartbeatTimer?: NodeJS.Timeout;
   private readonly users?: UserStore;
   private readonly oidc?: OidcClient;
   private readonly log: (line: string) => void;
@@ -173,7 +177,7 @@ export class WitnessServer {
   anchorNow(): Promise<AnchorRecord | null> { return this.primary.anchorNow(); }
   verify() { return this.primary.verify(); }
   pendingApprovals(): PendingApproval[] { return this.primary.pendingApprovals(); }
-  resolveApproval(id: string, approved: boolean, approverId: string): boolean { return this.primary.resolveApproval(id, approved, approverId); }
+  resolveApproval(id: string, approved: boolean, approverId: string) { return this.primary.resolveApproval(id, approved, approverId); }
 
   async start(): Promise<{ port: number; proxyPort?: number; proxyPorts: Record<string, number> }> {
     const host = this.options.host ?? "127.0.0.1";
@@ -199,12 +203,20 @@ export class WitnessServer {
       this.server!.on("error", reject);
       this.server!.listen(this.options.port ?? 3001, this.options.host ?? "127.0.0.1", () => resolve((this.server!.address() as { port: number }).port));
     });
+    if (this.options.heartbeat) {
+      // Says only that Witness is alive and how much it has recorded: no keys, no content.
+      this.heartbeatTimer = startHeartbeat(this.options.heartbeat.url, this.options.heartbeat.intervalSec ?? 60, async () => ({
+        at: new Date().toISOString(),
+        workspaces: [...this.workspaces.values()].map((w) => ({ id: w.id, entries: w.count() })),
+      }), this.log);
+    }
     const proxyPorts: Record<string, number> = {};
     for (const w of this.workspaces.values()) if (w.proxyPort) proxyPorts[w.id] = w.proxyPort;
     return { port, proxyPort: this.primary.proxyPort, proxyPorts };
   }
 
   async stop(): Promise<void> {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     for (const w of this.workspaces.values()) await w.stop();
     await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
   }
@@ -617,6 +629,8 @@ export class WitnessServer {
         anchors: anchors.length,
         lastAnchor: anchors[anchors.length - 1]?.receipt ?? null,
         receiptCopies: w.receiptCopyStatus(anchors.length),
+        lastEntryAt: (await w.store.range(Math.max(0, w.count() - 1), w.count() - 1))[0]?.at ?? null,
+        agentsLastSeen: w.agentsLastSeen(),
         proxy: w.proxyConfig ? { port: w.proxyPort ?? w.proxyConfig.port, upstream: w.proxyConfig.upstream, failMode: "closed" } : null,
         frozenAgents: Object.fromEntries(w.guard.frozenAgents()),
         pendingApprovals: w.pendingApprovals().length,
@@ -715,8 +729,11 @@ export class WitnessServer {
       const b = await this.body(req);
       const approverId = this.actor(grant, b.approverId, "");
       if (!approverId) throw new HttpError(400, "approverId is required: every decision is recorded with the person who made it");
-      const found = w.resolveApproval(decodeURIComponent(approvalMatch[1]!), b.approved === true, approverId);
-      this.json(res, found ? 200 : 404, found ? { ok: true } : { error: "No pending approval with that id (it may have timed out)" });
+      // Only a name the server vouches for (a named key, or a person signed in as themselves) counts towards two-person approval.
+      const r = await w.resolveApproval(decodeURIComponent(approvalMatch[1]!), b.approved === true, approverId, !!grant.name);
+      if (!r.found) { this.json(res, 404, { error: "No pending approval with that id (it may have timed out)" }); return; }
+      if (r.error) { this.json(res, 409, { error: r.error }); return; }
+      this.json(res, 200, { ok: true, done: r.done, ...(r.waitingFor ? { waitingFor: r.waitingFor } : {}) });
       return;
     }
     if (req.method === "POST" && p === "/api/alerts/test") {

@@ -47,6 +47,12 @@ export interface WitnessProxyOptions {
   readonly gatewayKey?: string;
   /** Several accepted gateway keys, e.g. one per agent. */
   readonly gatewayKeys?: readonly string[];
+  /**
+   * The real AI provider key, held by Witness only. Any key the caller sends is
+   * removed and this one is used, so agents never hold a key that would let
+   * them call the model directly, around Witness.
+   */
+  readonly upstreamKey?: string;
 }
 
 /** A tool call proposed by a model, extracted from an OpenAI or Anthropic response. */
@@ -227,6 +233,16 @@ export class WitnessProxy {
     });
   }
 
+  /** Agents never hold the provider key: whatever key they sent is dropped and Witness's own is used. */
+  private useUpstreamKey(headers: Record<string, string | string[] | undefined>, host: string): void {
+    const key = this.options.upstreamKey;
+    if (!key) return;
+    for (const h of ["authorization", "x-api-key", "api-key", "x-goog-api-key"]) delete headers[h];
+    if (/anthropic\.com$/i.test(host)) headers["x-api-key"] = key;
+    else if (/openai\.azure\.com$/i.test(host)) headers["api-key"] = key;
+    else headers.authorization = `Bearer ${key}`;
+  }
+
   public async close(): Promise<void> {
     return new Promise((resolve) => {
       if (this.server) {
@@ -272,6 +288,7 @@ export class WitnessProxy {
     delete forwardedHeaders["x-tenant-id"];
     delete forwardedHeaders["x-system-id"];
     delete forwardedHeaders["x-subject-id"];
+    this.useUpstreamKey(forwardedHeaders, targetUrl.hostname);
 
     // $O(1)$ RAM Incremental Streaming Hasher
     const inputHasher = nodeCrypto.createHash("sha256");
@@ -460,6 +477,7 @@ export class WitnessProxy {
     const targetUrl = new URL(req.url ?? "/", this.upstreamUrl);
     const headers: Record<string, string | string[] | undefined> = { ...req.headers, host: targetUrl.host, "content-length": String(body.length) };
     for (const h of ["x-trace-id", "x-tenant-id", "x-system-id", "x-subject-id", "x-witness-session", "x-witness-key", "accept-encoding"]) delete headers[h];
+    this.useUpstreamKey(headers, targetUrl.hostname);
 
     const upstream = await new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
       const requester = targetUrl.protocol === "https:" ? https.request : http.request;

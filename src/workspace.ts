@@ -21,7 +21,7 @@ import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig } f
 import { anchorBatch, HttpRFC3161Client, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt, type TimestampAuthorityClient } from "./anchor.ts";
 import type { SealedEntry } from "./contract.ts";
 import { IndexedEvidenceStore } from "./evidence-store.ts";
-import { DEFAULT_PROTECTED_RESOURCES, WitnessGuard, type AgentPolicy, type ApprovalRequest, type Capability, type GuardMode, type GuardOptions, type ProtectedResource, type ToolPolicy } from "./guard.ts";
+import { DEFAULT_PROTECTED_RESOURCES, WitnessGuard, type AgentPolicy, type ApprovalRequest, type Capability, type GuardMode, type GuardOptions, type ProtectedResource, type SequenceRule, type ToolPolicy } from "./guard.ts";
 import { WitnessProxy } from "./proxy.ts";
 import { verifyStreamingEvidenceFile } from "./verifier.ts";
 import { applySuggestions, buildWatchReview, type FeedbackLabel, type WatchReview } from "./watch-review.ts";
@@ -45,6 +45,10 @@ export interface WitnessPolicyFile {
   readonly mode?: GuardMode;
   /** Folders, files, tables or URLs that hold personal data. */
   readonly personalDataLocations?: string[];
+  /** How Witness is known where it runs (container, service and host names), and AI provider addresses agents must not call directly. */
+  readonly oversight?: { names?: string[]; modelHosts?: string[] };
+  /** Patterns across several actions; the built-in ones apply when this is left out, [] turns them off. */
+  readonly sequences?: SequenceRule[];
 }
 
 /**
@@ -78,7 +82,8 @@ export interface WorkspaceConfig {
   /** Keys with a single role each. */
   readonly keys?: readonly WorkspaceKey[];
   /** Model gateway for this workspace. */
-  readonly proxy?: { readonly port: number; readonly upstream: string };
+  /** upstreamKey: the provider key, held by Witness so agents never have it (see WitnessProxyOptions). */
+  readonly proxy?: { readonly port: number; readonly upstream: string; readonly upstreamKey?: string };
   readonly alerts?: readonly AlertDestinationConfig[];
   /** Load `policy` as a new version even when edited versions exist. Default false: edits survive restarts. */
   readonly forcePolicyFromConfig?: boolean;
@@ -119,6 +124,10 @@ export interface PendingApproval {
   readonly reasons: readonly string[];
   readonly requestedAt: string;
   readonly expiresAt: string;
+  /** 1, or 2 for two-person approval. */
+  readonly needed: number;
+  /** Who has approved so far (two-person approvals wait for a second, different person). */
+  readonly approvedBy: readonly string[];
 }
 
 export interface PolicyVersion {
@@ -164,6 +173,15 @@ export function validatePolicy(p: unknown): string[] {
       else if (pd.maxRecordsPerSession !== undefined && (!Number.isInteger(pd.maxRecordsPerSession) || pd.maxRecordsPerSession < 1)) errors.push(`Agent ${name}: personalData.maxRecordsPerSession must be a whole number above 0`);
     }
   }
+  for (const [name, a] of Object.entries(o.agents ?? {})) {
+    if (a?.maxOutboundPerDay !== undefined && (!Number.isInteger(a.maxOutboundPerDay) || a.maxOutboundPerDay < 1)) errors.push(`Agent ${name}: maxOutboundPerDay must be a whole number above 0`);
+    if (a?.personalData?.maxRecordsPerDay !== undefined && (!Number.isInteger(a.personalData.maxRecordsPerDay) || a.personalData.maxRecordsPerDay < 1)) errors.push(`Agent ${name}: personalData.maxRecordsPerDay must be a whole number above 0`);
+    if (a?.twoPersonApproval !== undefined && (!Array.isArray(a.twoPersonApproval) || a.twoPersonApproval.some((t) => typeof t !== "string" || !t))) errors.push(`Agent ${name}: twoPersonApproval must be a list of tool names or "capability:<name>"`);
+  }
+  for (const r of o.sequences ?? []) {
+    if (!r?.name || !/^[a-z0-9_]{1,40}$/.test(r.name) || !Array.isArray(r.steps) || r.steps.length < 2 || !["review", "block"].includes(r.action) || !r.description) errors.push(`Sequence ${JSON.stringify(r?.name ?? r)} needs a name (a-z, 0-9, _), a description, at least two steps and action review or block`);
+  }
+  if (o.oversight !== undefined && (typeof o.oversight !== "object" || [o.oversight.names, o.oversight.modelHosts].some((l) => l !== undefined && (!Array.isArray(l) || l.some((x) => typeof x !== "string" || !x.trim()))))) errors.push("oversight.names and oversight.modelHosts must be lists of names");
   if (o.personalDataLocations !== undefined && (!Array.isArray(o.personalDataLocations) || o.personalDataLocations.some((l) => typeof l !== "string" || !l.trim()))) errors.push("personalDataLocations must be a list of paths or names");
   if (o.untrustedSensitiveAction && !["review", "block"].includes(o.untrustedSensitiveAction)) errors.push("untrustedSensitiveAction must be review or block");
   if (o.mode !== undefined && !["enforce", "watch"].includes(o.mode)) errors.push("mode must be enforce or watch");
@@ -201,6 +219,7 @@ export class Workspace {
   private proxyPortNow?: number;
   private anchorTimer: NodeJS.Timeout | null = null;
   private anchoring = false;
+  private readonly lastSeen = new Map<string, string>();
   /** Per off-server target: receipts confirmed copied (by record hash), and the last failure. */
   private readonly copyState = new Map<string, { copied: Set<string>; lastError: string | null; lastAt: string | null }>();
 
@@ -247,6 +266,7 @@ export class Workspace {
     // One streaming pass: a restart must not lift a freeze or forget what normal looks like.
     await this.store.init((e) => {
       this.guard.restoreEntry(e);
+      if (e.security) this.lastSeen.set(e.subjectId, e.at);
       if (e.operation === "vendor_event" && e.payloadProof?.inputHash) this.importedHashes.add(e.payloadProof.inputHash);
     });
     await this.resumePolicy();
@@ -261,6 +281,7 @@ export class Workspace {
         guard: this.guard,
         failMode: "closed",
         ...(gatewayKeys.length ? { gatewayKeys } : {}),
+        ...(this.config.proxy.upstreamKey ? { upstreamKey: this.config.proxy.upstreamKey } : {}),
         defaultTenantId: this.policyNow.tenantId,
         defaultSystemId: this.policyNow.systemId,
         onSealed: (e) => this.onSealed(e),
@@ -295,6 +316,8 @@ export class Workspace {
       escalation: p.escalation,
       baseline: p.baseline,
       personalDataLocations: p.personalDataLocations,
+      oversight: p.oversight,
+      sequences: p.sequences,
     };
   }
 
@@ -618,11 +641,45 @@ export class Workspace {
     return [...this.approvals.values()].map((a) => a.approval);
   }
 
-  resolveApproval(id: string, approved: boolean, approverId: string): boolean {
+  /**
+   * Record a person's answer. A denial by anyone ends it. Two-person approvals
+   * need two different named people; the first approval is sealed and the
+   * request keeps waiting for the second.
+   */
+  async resolveApproval(id: string, approved: boolean, approverId: string, named = true): Promise<{ found: boolean; done?: boolean; error?: string; waitingFor?: number }> {
     const pending = this.approvals.get(id);
-    if (!pending) return false;
-    pending.settle({ approved, approverId });
-    return true;
+    if (!pending) return { found: false };
+    const a = pending.approval;
+    if (!approved || a.needed <= 1) {
+      pending.settle({ approved, approverId });
+      return { found: true, done: true };
+    }
+    // Two people: each must be a real, distinct identity, not two names typed on one shared key.
+    if (!named) return { found: true, error: "Two-person approvals need people signed in as themselves or named keys" };
+    const who = approverId.trim().toLowerCase();
+    if (a.approvedBy.some((p) => p.toLowerCase() === who)) return { found: true, error: `${approverId} has already approved: a second, different person must approve` };
+    const approvedBy = [...a.approvedBy, approverId];
+    if (approvedBy.length >= a.needed) {
+      pending.settle({ approved: true, approverId: approvedBy.join(" and ") });
+      return { found: true, done: true };
+    }
+    pending.approval = { ...a, approvedBy };
+    const sealed = await record(this.store, {
+      traceId: a.sessionId,
+      at: new Date().toISOString(),
+      subjectId: approverId,
+      tenantId: this.policyNow.tenantId,
+      ...(this.policyNow.systemId ? { systemId: this.policyNow.systemId } : {}),
+      operation: "approval_partial",
+      summary: `${approverId} approved ${a.agentId} → ${a.tool}; waiting for a second person`,
+      outcome: "ok",
+      provider: "witness_console",
+      actionMetadata: { toolName: a.tool },
+      metadata: { approvalId: a.id, approvedBy, needed: a.needed },
+    });
+    this.onSealed(sealed);
+    this.broadcast({ type: "approval_progress", approval: pending.approval });
+    return { found: true, done: false, waitingFor: a.needed - approvedBy.length };
   }
 
   /**
@@ -630,7 +687,8 @@ export class Workspace {
    * the console, and wait for Approve or Deny. No answer in time is a refusal.
    */
   private async requestApproval(request: ApprovalRequest): Promise<{ approved: boolean; approverId: string }> {
-    const timeoutSec = this.rt.approvalTimeoutSec;
+    // Two people take longer to reach than one.
+    const timeoutSec = this.rt.approvalTimeoutSec * (request.approvalsNeeded === 2 ? 2 : 1);
     const now = Date.now();
     const approval: PendingApproval = {
       id: nodeCrypto.randomUUID(),
@@ -642,6 +700,8 @@ export class Workspace {
       reasons: request.verdict.findings.map((f) => f.description),
       requestedAt: new Date(now).toISOString(),
       expiresAt: new Date(now + timeoutSec * 1000).toISOString(),
+      needed: request.approvalsNeeded,
+      approvedBy: [],
     };
 
     const asked = await record(this.store, {
@@ -738,10 +798,16 @@ export class Workspace {
 
   subscriberCount(): number { return this.clients.size; }
 
+  /** When each agent last did anything, for the watchdog's "an agent went silent" check. */
+  agentsLastSeen(): Record<string, string> {
+    return Object.fromEntries(this.lastSeen);
+  }
+
   onSealed(entry: SealedEntry): void {
     // The guard and the gateway can both report the same sealed entry.
     if (this.emitted.has(entry.seal.hash)) return;
     this.emitted.add(entry.seal.hash);
+    if (entry.security) this.lastSeen.set(entry.subjectId, entry.at);
     if (this.emitted.size > 2000) this.emitted.delete(this.emitted.values().next().value!);
     this.broadcast({ type: "append", block: entry });
     // Fire and forget: the decision is already sealed; delivery must not delay it.

@@ -77,6 +77,16 @@ async function verifyAnchorsFile(evidencePath: string, anchors: readonly AnchorL
  * Reads a multi-workspace config. Keys are never stored in the file: each
  * workspace names the environment variable that holds its key.
  */
+/** A workspace's gateway, with its provider key taken from the environment variable it names (never the file). */
+function upstreamKeyFor(w: Record<string, unknown>): WorkspaceConfig["proxy"] {
+  const p = w.proxy as { port: number; upstream: string; upstreamKey?: string; upstreamKeyEnv?: string };
+  if (p.upstreamKey) throw new Error(`Workspace ${String(w.id)}: put the provider key in an environment variable and name it in proxy.upstreamKeyEnv, not in the file`);
+  if (!p.upstreamKeyEnv) return { port: p.port, upstream: p.upstream };
+  const key = process.env[p.upstreamKeyEnv];
+  if (!key) throw new Error(`Workspace ${String(w.id)}: environment variable ${p.upstreamKeyEnv} for the provider key is not set`);
+  return { port: p.port, upstream: p.upstream, upstreamKey: key };
+}
+
 function loadWorkspaces(file: string): WorkspaceConfig[] {
   const base = path.dirname(file);
   const raw = JSON.parse(fs.readFileSync(file, "utf-8")) as { workspaces?: Array<Record<string, unknown>> };
@@ -99,7 +109,7 @@ function loadWorkspaces(file: string): WorkspaceConfig[] {
       policy: policy as WitnessPolicyFile,
       ...(keyEnv ? { apiKey: process.env[keyEnv]! } : {}),
       ...(keys.length ? { keys } : {}),
-      ...(w.proxy ? { proxy: w.proxy as WorkspaceConfig["proxy"] } : {}),
+      ...(w.proxy ? { proxy: upstreamKeyFor(w) } : {}),
       ...(Array.isArray(w.alerts) ? { alerts: w.alerts as WorkspaceConfig["alerts"] } : {}),
     } as WorkspaceConfig;
   });
@@ -255,6 +265,18 @@ COMMANDS:
     Off-server receipt copies: WITNESS_RECEIPT_COPY_DIR, or WITNESS_RECEIPT_COPY_S3="bucket@region[/prefix/]"
     (S3 Object Lock, compliance mode; AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY; optional
     WITNESS_RECEIPT_RETAIN_DAYS, default 2555; WITNESS_RECEIPT_COPY_S3_ENDPOINT for S3-compatible stores)
+
+    WITNESS_UPSTREAM_KEY  The AI provider key, held by the gateway so agents never have it
+    WITNESS_HEARTBEAT_URL Ping an outside uptime service every minute (WITNESS_HEARTBEAT_SEC to change)
+
+  watchdog              The outside alarm: run on ANOTHER machine; alerts when Witness or an agent goes quiet
+    --server <url>      Witness to watch (default WITNESS_URL); WITNESS_API_KEY should be an auditor key
+    --every <s>         Seconds between checks (default 60)
+    --quiet-after <min> Alert when nothing is recorded for this long
+    --agent-quiet-after <min>  Alert when a known agent does nothing for this long
+    --anchor-late-after <min>  Alert when timestamps fall this far behind (default 15)
+    --once              Check once and exit (1 if anything is wrong), e.g. from cron
+    Alerts go to the same destinations as the server (WITNESS_SLACK_WEBHOOK and the rest)
 
   users <add|list|disable|enable|reset|remove> [email]   Manage named accounts for people
     --role <role>       auditor, approver, operator or admin (add)
@@ -471,6 +493,35 @@ EXAMPLES:
     await new Promise(() => {});
   } else if (command === "users") {
     usersCommand(args);
+  } else if (command === "watchdog") {
+    const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
+    const num = (name: string) => (opt(name) !== undefined ? Number(opt(name)) : undefined);
+    const destinations = destinationsFromEnv();
+    if (!destinations.length) {
+      console.error("The watchdog needs somewhere to send alerts: set WITNESS_SLACK_WEBHOOK, WITNESS_TEAMS_WEBHOOK, WITNESS_ALERT_WEBHOOK, WITNESS_SPLUNK_HEC_URL or WITNESS_SYSLOG.");
+      process.exit(1);
+    }
+    const { AlertDispatcher, destinationFromConfig } = await import("./alerts.ts");
+    const { Watchdog } = await import("./watchdog.ts");
+    const every = num("every") ?? 60;
+    const dog = new Watchdog({
+      server: opt("server") ?? process.env.WITNESS_URL ?? "http://127.0.0.1:3001",
+      ...(process.env.WITNESS_API_KEY ? { apiKey: process.env.WITNESS_API_KEY } : {}),
+      ...(opt("workspace") ? { workspace: opt("workspace")! } : {}),
+      ...(num("quiet-after") ? { quietAfterMin: num("quiet-after")! } : {}),
+      ...(num("agent-quiet-after") ? { agentQuietAfterMin: num("agent-quiet-after")! } : {}),
+      ...(num("anchor-late-after") ? { anchorLateAfterMin: num("anchor-late-after")! } : {}),
+      alerts: new AlertDispatcher({ destinations: destinations.map(destinationFromConfig) }),
+    });
+    console.log(`[Watchdog] Checking ${opt("server") ?? process.env.WITNESS_URL ?? "http://127.0.0.1:3001"} every ${every}s; alerts to ${destinations.length} destination(s).`);
+    if (args.includes("--once")) {
+      const problems = await dog.check();
+      console.log(problems.length ? problems.map((p) => `  ✖ ${p.title}: ${p.detail}`).join("\n") : "  ✔ All checks passed");
+      process.exit(problems.length ? 1 : 0);
+    }
+    await dog.check();
+    setInterval(() => void dog.check(), every * 1000);
+    await new Promise(() => {});
   } else if (command === "import") {
     const file = args[1];
     const opt = (name: string) => {
@@ -528,7 +579,7 @@ EXAMPLES:
         : {
           dataDir: path.resolve(opt("data") ?? "./data/witness"),
           policy: JSON.parse(fs.readFileSync(path.resolve(policyPath!), "utf-8")) as WitnessPolicyFile,
-          ...(proxyPort ? { proxy: { port: Number(proxyPort), upstream: opt("upstream") ?? "https://api.anthropic.com" } } : {}),
+          ...(proxyPort ? { proxy: { port: Number(proxyPort), upstream: opt("upstream") ?? "https://api.anthropic.com", ...(process.env.WITNESS_UPSTREAM_KEY ? { upstreamKey: process.env.WITNESS_UPSTREAM_KEY } : {}) } } : {}),
           alerts: destinationsFromEnv(),
           keys: keysFromEnv(),
         }),
@@ -547,6 +598,7 @@ EXAMPLES:
       ...(oidc ? { oidc } : {}),
       ...(sharedSignInOff ? { sharedSignIn: false } : {}),
       ...(receiptCopies.length ? { receiptCopies } : {}),
+      ...(process.env.WITNESS_HEARTBEAT_URL ? { heartbeat: { url: process.env.WITNESS_HEARTBEAT_URL, ...(process.env.WITNESS_HEARTBEAT_SEC ? { intervalSec: Number(process.env.WITNESS_HEARTBEAT_SEC) } : {}) } } : {}),
     });
     const started = await server.start();
 
