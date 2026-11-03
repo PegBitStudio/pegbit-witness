@@ -109,6 +109,21 @@ export interface SecurityVerdict {
   readonly capabilities?: readonly string[];
   /** Set in watch-only mode: the action was allowed, but enforcement would have done this. */
   readonly watchOnly?: { readonly wouldHave: "review" | "block" };
+  /**
+   * Personal data this action touched. Fingerprints only: they let an auditor
+   * find every action involving one person without the data being stored.
+   */
+  readonly personalData?: {
+    readonly kinds: readonly string[];
+    /** Fingerprints of the personal values seen, and of the person named. */
+    readonly fingerprints: readonly string[];
+    /** True when the tool or place is declared as holding personal data. */
+    readonly store: boolean;
+    /** Fingerprint of the person the call names, when the tool says whose data it is. */
+    readonly person?: string;
+    /** Fingerprint of the person a message is addressed to. */
+    readonly recipient?: string;
+  };
 }
 
 export interface Seal {

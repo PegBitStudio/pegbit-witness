@@ -136,6 +136,7 @@
     policyHistory: null,
     review: null,
     reviewPicked: new Set(),
+    lookup: null,
     loadingOlder: false,
   };
 
@@ -696,6 +697,7 @@
       escalation: p.escalation, baseline: p.baseline };
     if (p.defaultTool) out.defaultTool = p.defaultTool;
     if (p.customProtectedResources?.length) out.protectedResources = p.customProtectedResources;
+    if (p.personalDataLocations?.length) out.personalDataLocations = p.personalDataLocations;
     return out;
   }
 
@@ -777,6 +779,7 @@
     { id: "activity", label: "Activity", icon: "activity" },
     { id: "approvals", label: "Approvals", icon: "approval" },
     { id: "review", label: "Review & tune", icon: "eye" },
+    { id: "privacy", label: "Personal data", icon: "lock" },
     { id: "agents", label: "Agents", icon: "agents" },
     { id: "integrity", label: "Evidence & integrity", icon: "integrity" },
     { id: "settings", label: "Policy & integrations", icon: "settings" },
@@ -888,7 +891,7 @@
     const scroll = window.scrollY;
     const focusId = document.activeElement?.id;
     clear(page);
-    const view = { overview: viewOverview, activity: viewActivity, approvals: viewApprovals, review: viewReview, agents: viewAgents, integrity: viewIntegrity, settings: viewSettings }[state.route];
+    const view = { overview: viewOverview, activity: viewActivity, approvals: viewApprovals, review: viewReview, privacy: viewPrivacy, agents: viewAgents, integrity: viewIntegrity, settings: viewSettings }[state.route];
     if (state.sample) page.append(h("div", { class: "banner" }, icon("eye"), h("span", null, "You are viewing a recorded sample from a live demo run. Actions are disabled. Run a Witness server to see your own agents.")));
     page.append(view());
     if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
@@ -1389,6 +1392,11 @@
     "taint.sensitive_action_after_untrusted_input": "Sensitive action after outside content",
     "decoy.credential_used": "Trap credential used",
     "enforcement.approval_required": "Needed a person's approval",
+    "personal_data.no_purpose": "Personal data without a job for it",
+    "personal_data.bulk": "Too much personal data",
+    "personal_data.other_person": "Another person's data",
+    "personal_data.sent_out": "Personal data sent out",
+    "personal_data.copied_out": "Personal data copied elsewhere",
     ...CONTAINMENT,
   };
   function ruleName(rule) { return RULE_NAMES[rule] || rule; }
@@ -1523,6 +1531,81 @@
             h("div", { class: "card-body", style: "display:flex;flex-direction:column;gap:8px" },
               r.unused.length ? r.unused.map((u) => h("div", null, h("b", null, u.agentId), ": ", h("span", { class: "mono" }, u.tools.join(", "))))
                 : empty("check", "Every allowed tool was used"))))));
+  }
+
+  // ── Personal data ─────────────────────────────────────────────────────────
+
+  const KIND_NAMES = { email: "Email", phone: "Phone", card: "Card number", national_id: "National ID", bank_account: "Bank account", person: "Named person", recipient: "Message to them" };
+
+  async function lookupPerson(value) {
+    if (!requireLive()) return;
+    if (!value) { toast("Enter an email, phone number or ID", "", "warn"); return; }
+    let who = keyName() || state.approver;
+    if (!who) {
+      who = await modal({ title: "Who is searching?", text: "Every lookup is sealed with the name of the person who made it. The value you search for is not stored.", fieldLabel: "Your ID or email", fieldRequired: true, confirmLabel: "Continue" });
+      if (!who) return;
+      rememberApprover(who);
+    }
+    try {
+      const r = await post("/api/personal-data/lookup", { value, by: who });
+      state.lookup = { matches: r.matches, at: new Date().toISOString() };
+      render();
+    } catch (err) { toast("Lookup failed", err.message, "crit"); }
+  }
+
+  function personalEvents() {
+    return state.chain.filter((e) => e.security?.personalData).slice(-200).reverse();
+  }
+
+  function viewPrivacy() {
+    const jobs = Object.entries(state.policy?.agents ?? {}).map(([name, a]) => ({ name, job: a.personalData }));
+    const places = state.policy?.personalDataLocations ?? [];
+    const stores = Object.entries(state.policy?.tools ?? {}).filter(([, t]) => t.personalData).map(([n]) => n);
+    const recent = personalEvents();
+    const input = h("input", { class: "input", id: "lookup-value", type: "search", autocomplete: "off", placeholder: "e.g. jane@example.com or +44 20 7946 0958", style: "flex:1;min-width:220px" });
+    const search = () => lookupPerson(input.value.trim());
+    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") search(); });
+    const L = state.lookup;
+    return h("div", null,
+      pageHead("Personal data", "Which agents may use personal data and for what, where it lives, and every AI action that touched it. Witness keeps fingerprints, never the data itself."),
+      h("div", { class: "stack" },
+        h("section", { class: "card" },
+          h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Who touched my data?"), h("div", { class: "card-sub" }, "Find every AI action involving one person. Your search is sealed; the value is not stored."))),
+          h("div", { class: "card-body" },
+            state.sample ? empty("lock", "Not available on sample evidence") : h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, input, h("button", { class: "btn primary", onclick: search }, icon("search"), "Search")),
+            L ? (L.matches.length ? h("div", { class: "table-wrap", style: "margin-top:14px" }, h("table", null,
+              h("thead", null, h("tr", null, h("th", null, "When"), h("th", null, "Agent"), h("th", null, "Action"), h("th", null, "Data"), h("th", null, "Outcome"))),
+              h("tbody", null, L.matches.slice().reverse().map((m) => h("tr", { onclick: () => openDetail(m.seq) },
+                h("td", { class: "num", style: "white-space:nowrap" }, fullTime(m.at)),
+                h("td", null, m.agentId),
+                h("td", { class: "mono" }, m.tool ?? m.operation),
+                h("td", null, m.kinds.map((k) => KIND_NAMES[k] ?? k).join(", ")),
+                h("td", null, h("span", { class: `chip ${m.decision === "blocked" ? "crit" : m.watchOnly ? "warn" : "ok"}` }, h("span", { class: "dot" }),
+                  m.decision === "blocked" ? "Blocked" : m.watchOnly ? "Flagged (watch-only)" : "Allowed")))))))
+              : h("p", { class: "muted", style: "margin-top:14px" }, "No AI action in this workspace's evidence touched that value.")) : null)),
+
+        h("div", { class: "grid halves" },
+          h("section", { class: "card" },
+            h("div", { class: "card-head", style: "padding-bottom:12px" }, h("h2", { class: "card-title" }, "Each agent's job with personal data"), h("span", { class: "card-sub" }, "No job means no personal data")),
+            h("div", { class: "card-body", style: "display:flex;flex-direction:column;gap:10px" },
+              jobs.length ? jobs.map((j) => h("div", { class: "finding" },
+                h("div", { style: "display:flex;justify-content:space-between;gap:8px" }, h("b", null, j.name),
+                  j.job ? h("span", { class: "chip ok" }, h("span", { class: "dot" }), "Has a job") : h("span", { class: "chip outline" }, "Not allowed")),
+                j.job ? h("span", { class: "muted", style: "font-size:12.5px" },
+                  `${j.job.purpose} · up to ${j.job.maxRecordsPerSession ?? 20} per session · ${j.job.multiplePeople ? "many people per session" : "one person per session"} · ${j.job.mayShare ? "may share" : "replies to that person only"}`) : null))
+                : empty("agents", "No agents in the policy"))),
+          h("section", { class: "card" },
+            h("div", { class: "card-head", style: "padding-bottom:12px" }, h("h2", { class: "card-title" }, "Where personal data lives"), h("span", { class: "card-sub" }, "Always checked, whatever the content")),
+            h("div", { class: "card-body", style: "display:flex;flex-direction:column;gap:8px" },
+              stores.length || places.length ? [
+                ...stores.map((s) => h("div", null, h("span", { class: "chip outline" }, "Tool"), " ", h("span", { class: "mono" }, s))),
+                ...places.map((s) => h("div", null, h("span", { class: "chip outline" }, "Place"), " ", h("span", { class: "mono" }, s))),
+              ] : empty("lock", "None marked yet", "Mark tools and folders that hold personal data in the policy.")))),
+
+        h("section", { class: "card" },
+          h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Recent actions involving personal data"), h("div", { class: "card-sub" }, "Newest first"))),
+          h("div", { class: "card-body", style: "padding:8px 0 4px" },
+            recent.length ? h("div", { class: "feed" }, recent.slice(0, 25).map(eventRow)) : empty("lock", "No personal data handled yet")))));
   }
 
   // ── Agents ────────────────────────────────────────────────────────────────

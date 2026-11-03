@@ -22,6 +22,7 @@
 
 import { canonical, record, sha256, type AuditSink } from "./audit.ts";
 import { bundledModel, predict } from "./detector.ts";
+import { findPersonalData, personalFingerprint } from "./personal-data.ts";
 import type {
   GuardDecision,
   SealedEntry,
@@ -237,6 +238,26 @@ export interface ToolPolicy {
    * always scanned for injection either way.
    */
   readonly outputTrusted?: boolean;
+  /** This tool reads or changes a store of personal data (a member list, a CRM, prayer requests). */
+  readonly personalData?: boolean;
+  /** Argument naming whose data the call is about (a person's ID or email). */
+  readonly subjectArg?: string;
+}
+
+/**
+ * What an agent may do with personal data. Without it, an agent may not touch
+ * personal data at all. With it, the guard checks whose data, how much, and
+ * where it goes, against the job written here.
+ */
+export interface PersonalDataPermission {
+  /** The agent's job, in plain words; shown with every finding and sealed with the policy. */
+  readonly purpose: string;
+  /** Distinct people or personal values per session before a person must approve more. Default 20. */
+  readonly maxRecordsPerSession?: number;
+  /** Whether one session may cover more than one person. Default false: one session serves one person. */
+  readonly multiplePeople?: boolean;
+  /** Whether it may send personal data to anyone other than the person it is serving. Default false. */
+  readonly mayShare?: boolean;
 }
 
 export interface AgentPolicy {
@@ -258,6 +279,8 @@ export interface AgentPolicy {
   readonly maxActionsPerSession?: number;
   /** ISO date after which this agent's permissions lapse and every call is refused. */
   readonly validUntil?: string;
+  /** Its job with personal data. Without it, touching personal data is refused. */
+  readonly personalData?: PersonalDataPermission;
 }
 
 /**
@@ -341,6 +364,8 @@ export interface GuardOptions {
   readonly onEvent?: (entry: SealedEntry) => void;
   /** Resources no agent may change. Defaults to DEFAULT_PROTECTED_RESOURCES. */
   readonly protectedResources?: readonly ProtectedResource[];
+  /** Folders, files, tables or URLs that hold personal data, matched in path and command arguments. */
+  readonly personalDataLocations?: readonly string[];
   /**
    * Freeze an agent that keeps hitting the guard: `maxViolations` blocked calls
    * within `windowSec`. Persistence after refusal is the signature of an agent
@@ -392,6 +417,8 @@ interface SessionState {
   /** Secrets read in this session; sending any of them out is blocked. */
   readonly secretsRead: Set<string>;
   readonly untrustedOrigins: Set<string>;
+  /** Personal data this session has touched: fingerprints only, never the values. */
+  readonly personal: { seen: boolean; readonly items: Set<string>; readonly people: Set<string> };
 }
 
 const SEVERITY_SCORE: Record<Severity, number> = { info: 0, low: 15, medium: 35, high: 65, critical: 95 };
@@ -542,7 +569,8 @@ export class WitnessGuard {
     if (scan.detected) state.trust = "hostile";
 
     const decoyHit = this.decoyIn(text);
-    const findings = [...scan.findings];
+    const pd = this.personalDataIn(text, opts.agentId, opts.sessionId);
+    const findings = [...scan.findings, ...pd.findings];
     if (decoyHit) {
       findings.push({ rule: "decoy.present_in_content", severity: "info", description: "Content contains a planted decoy credential" });
     }
@@ -550,11 +578,13 @@ export class WitnessGuard {
     const verdict: SecurityVerdict = {
       agentId: opts.agentId,
       sessionId: opts.sessionId,
-      decision: scan.detected ? "review" : "allow",
-      riskScore: scan.score,
+      decision: scan.detected || pd.findings.length ? "review" : "allow",
+      riskScore: Math.max(scan.score, pd.findings.length ? SEVERITY_SCORE.high : 0),
       findings,
       sessionTrust: state.trust,
+      ...(pd.personalData ? { personalData: pd.personalData } : {}),
     };
+    this.notePersonalData(opts.sessionId, pd.personalData);
 
     const entry = await this.seal({
       operation: "content_ingested",
@@ -738,6 +768,60 @@ export class WitnessGuard {
       }
     }
 
+    // ── Personal data: whose, how much, where to, and is it the agent's job ──
+    const destinationValue = policy?.destinationArg ? stringArg(args, policy.destinationArg) : undefined;
+    const subjectValue = policy?.subjectArg ? stringArg(args, policy.subjectArg) : undefined;
+    // The address a message goes to is checked as a destination, not counted as data being sent.
+    const found = findPersonalData(destinationValue ? argText.split(destinationValue).join(" ") : argText);
+    const locationHit = (this.options.personalDataLocations ?? []).find((l) => targets.includes(l.toLowerCase().replace(/\\/g, "/")));
+    const store = !!policy?.personalData || !!locationHit;
+    const fp = (v: string) => personalFingerprint(this.options.tenantId, v);
+    const person = subjectValue ? fp(subjectValue) : undefined;
+    const items = [...new Set([...found.map((m) => fp(m.value)), ...(person ? [person] : [])])];
+    let personalData: SecurityVerdict["personalData"];
+    if (store || items.length) {
+      personalData = { kinds: [...new Set([...found.map((m) => m.kind), ...(subjectValue ? ["person"] : [])])], fingerprints: items, store, ...(person ? { person } : {}) };
+      const job = agent?.personalData;
+      const where = locationHit ?? (policy?.personalData ? tool : found.map((m) => m.kind).join(", "));
+      if (agent && !job && store) {
+        findings.push({ rule: "personal_data.no_purpose", severity: "high", description: `Touches personal data (${where}) but this agent has no personal-data job in its policy`, owasp: "LLM02" });
+        escalate("block");
+      } else if (agent && !job && (capabilities.has("external_send") || capabilities.has("write"))) {
+        // Spotted rather than declared: it may be an email signature, so a person decides.
+        findings.push({ rule: "personal_data.no_purpose", severity: "medium", description: `Sends or saves personal data (${where}) but this agent has no personal-data job in its policy`, owasp: "LLM02" });
+        escalate("review");
+      } else if (job) {
+        const total = new Set([...state.personal.items, ...items]).size;
+        const max = job.maxRecordsPerSession ?? 20;
+        if (total > max) {
+          findings.push({ rule: "personal_data.bulk", severity: "high", description: `This session would reach ${total} people or personal values, over its limit of ${max}: a bulk grab, not one person's request`, owasp: "LLM02" });
+          escalate("review");
+        }
+        if (person && !job.multiplePeople && state.personal.people.size && !state.personal.people.has(person)) {
+          findings.push({ rule: "personal_data.other_person", severity: "medium", description: `Reaches a second person's data in a session serving one person. Its job: ${job.purpose}`, owasp: "LLM02" });
+          escalate("review");
+        }
+      }
+    }
+    // Where personal data goes once it has been touched.
+    const holding = state.personal.seen || !!personalData;
+    if (agent?.personalData && !agent.personalData.mayShare && holding) {
+      const toThePerson = !!destinationValue && state.personal.people.has(fp(destinationValue.replace(/^mailto:/i, "")));
+      if (capabilities.has("external_send") && !toThePerson) {
+        findings.push({ rule: "personal_data.sent_out", severity: "high", description: `Sends to ${destinationValue ?? "an outside destination"} after handling personal data. Its job only covers replying to the person it serves: ${agent.personalData.purpose}`, owasp: "LLM02" });
+        escalate("review");
+      } else if (capabilities.has("write") && pathValue && !locationHit) {
+        findings.push({ rule: "personal_data.copied_out", severity: "high", description: `Writes to ${pathValue}, a place not marked for personal data, after handling personal data: a copy outside where it belongs`, owasp: "LLM02" });
+        escalate("review");
+      }
+    }
+
+    // A message to a person is an action involving them: findable in a lookup, though not counted as data sent.
+    const recipient = destinationValue ? findPersonalData(destinationValue).find((m) => m.kind === "email") : undefined;
+    if (recipient) {
+      personalData = { ...(personalData ?? { kinds: [], fingerprints: [], store: false }), recipient: fp(recipient.value) };
+    }
+
     const sensitive = [...capabilities].filter((c) => SENSITIVE_CAPABILITIES.includes(c));
     if (sensitive.length > 0 && state.trust === "hostile") {
       findings.push({
@@ -767,6 +851,7 @@ export class WitnessGuard {
       findings,
       sessionTrust: state.trust,
       capabilities: [...capabilities],
+      ...(personalData ? { personalData } : {}),
     };
   }
 
@@ -864,7 +949,32 @@ export class WitnessGuard {
     });
     usage.allowed++;
     usage.tools.add(tool);
+    this.notePersonalData(sessionId, verdict.personalData);
     return verdict;
+  }
+
+  /** Remember personal data a session has handled, so later actions are judged with it in mind. */
+  private notePersonalData(sessionId: string, pd: SecurityVerdict["personalData"]): void {
+    // A recipient alone is not personal data the session holds.
+    if (!pd || (!pd.store && !pd.fingerprints.length)) return;
+    const p = this.session(sessionId).personal;
+    p.seen = true;
+    for (const f of pd.fingerprints) p.items.add(f);
+    if (pd.person) p.people.add(pd.person);
+  }
+
+  /** Personal data in content an agent reads: fingerprints and the session's running total. */
+  private personalDataIn(text: string, agentId: string, sessionId: string): { personalData?: SecurityVerdict["personalData"]; findings: SecurityFinding[] } {
+    const found = findPersonalData(text);
+    if (!found.length) return { findings: [] };
+    const personalData = { kinds: [...new Set(found.map((m) => m.kind))], fingerprints: [...new Set(found.map((m) => personalFingerprint(this.options.tenantId, m.value)))], store: false };
+    const job = this.options.agents[agentId]?.personalData;
+    const total = new Set([...this.session(sessionId).personal.items, ...personalData.fingerprints]).size;
+    const max = job?.maxRecordsPerSession ?? 20;
+    const findings: SecurityFinding[] = total > max
+      ? [{ rule: "personal_data.bulk", severity: "high", description: `This session has now read ${total} personal values, over its limit of ${max}. Further personal-data actions need a person's approval`, owasp: "LLM02" }]
+      : [];
+    return { personalData, findings };
   }
 
   /**
@@ -906,13 +1016,16 @@ export class WitnessGuard {
       }
     }
 
+    // Personal data the tool returned counts towards the session, so the next step is judged with it.
+    const pd = this.personalDataIn(outText, agentId, sessionId);
+    this.notePersonalData(sessionId, pd.personalData);
     await this.seal({
       operation: "tool_result",
       summary: `${tool} returned ${outText.length} bytes`,
-      outcome: "ok",
+      outcome: pd.findings.length ? "flagged" : "ok",
       agentId,
       sessionId,
-      verdict,
+      verdict: { ...verdict, findings: [...verdict.findings, ...pd.findings], ...(pd.personalData ? { personalData: pd.personalData } : {}) },
       tool,
       inputHash: argsHash,
       outputHash: await sha256(outText),
@@ -976,7 +1089,7 @@ export class WitnessGuard {
   private session(sessionId: string): SessionState {
     let s = this.sessions.get(sessionId);
     if (!s) {
-      s = { trust: "trusted", secretsRead: new Set(), untrustedOrigins: new Set() };
+      s = { trust: "trusted", secretsRead: new Set(), untrustedOrigins: new Set(), personal: { seen: false, items: new Set(), people: new Set() } };
       this.sessions.set(sessionId, s);
     }
     return s;
