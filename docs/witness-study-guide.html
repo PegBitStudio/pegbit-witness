@@ -105,6 +105,7 @@
       <li><a href="#p9">9 · Connecting agents</a></li>
       <li><a href="#p10">10 · Honest limits</a></li>
       <li><a href="#p11">11 · Industry use cases</a></li>
+      <li><a href="#p12">12 · Updates and releases</a></li>
       <li><a href="#terms">Key terms</a></li>
       <li><a href="#lines">Lines to say</a></li>
     </ol>
@@ -380,7 +381,12 @@
         <ol>
           <li>If Witness refuses a request or is down, GPA sends it straight to Claude. Witness can't block anything at GPA yet, and requests made during downtime aren't recorded.</li>
           <li>GPA's Witness rules file is still a copy of the bank demo, and needs GPA's own rules.</li>
+          <li>Live and staging run in one container, so staging can't try a new Witness version first. They should be split into two services (see Part 12).</li>
         </ol>
+      </div>
+      <div class="added"><b>Updated on 3 November 2026</b>
+        <p>GPA's Witness was updated to the latest code and checked: sign-in works, <b>Verify now</b> says "Evidence intact", and a new AI request appeared in Activity.</p>
+        <p>It was updated by copying the new code onto GPA's server and rebuilding there. That works for a pilot, but isn't the standard way. GPA moves to downloading signed releases, described in Part 12.</p>
       </div>
       <div class="say"><b>Line to say</b>Witness connects either between your agent and the AI model, or as a permission check before each action. Every request is recorded, and risky actions can be blocked. It adds about a hundredth of a second.</div>
     </section>
@@ -399,7 +405,8 @@
         <tr><td>No metrics feed for monitoring tools yet</td><td>A health check and alerts exist; metrics are next.</td></tr>
         <tr><td>Company login not yet tested with a real Okta or Entra account; no SAML</td><td>Built on the standard and tested with a stand-in; confirmed during a pilot.</td></tr>
         <tr><td>Certificate revocation isn't checked online; the browser verifier does a simpler check</td><td>Signatures and certificate chains are fully checked.</td></tr>
-        <tr><td>Missing paperwork: security policy, licence, change log, software bill of materials, retention and disaster-recovery documents; no SOC 2 or penetration test yet</td><td>Provided during the pilot; SOC 2 follows demand.</td></tr>
+        <tr><td>Some paperwork missing: security policy, licence, data-retention and disaster-recovery documents; no SOC 2 or penetration test yet. (Done: change log, signed releases, software bill of materials.)</td><td>Provided during the pilot; SOC 2 follows demand.</td></tr>
+        <tr><td>An agent with administrator rights on the same machine as Witness can act outside its view, and the rules recognise known command shapes, not every trick</td><td>Run Witness where agents have no rights (the separation guide). The blocking rules are the second line.</td></tr>
         <tr><td>Encryption of stored data relies on the server's disk encryption</td><td>Standard on cloud servers; stated in the setup guide.</td></tr>
         <tr><td>Records-only setups can't block (imports, watch-only, GPA today)</td><td>By design for trials; blocking is switched on per agent.</td></tr>
         <tr><td>Young product; GPA is the first live pilot</td><td>That's why a supervised pilot is offered.</td></tr>
@@ -553,6 +560,53 @@
     </section>
 
     <!-- TERMS -->
+    <!-- PART 12 -->
+    <section class="part" id="p12">
+      <div class="kicker">Part 12</div>
+      <h2>Updates and releases</h2>
+      <p>Professional software isn't updated by copying code onto a server and building it there. Witness now follows the standard way: <b>versioned, signed releases that servers download</b>.</p>
+
+      <h3>Version numbers</h3>
+      <div class="table-wrap"><table>
+        <tr><th>Change</th><th>Example</th><th>Meaning</th></tr>
+        <tr><td>Patch</td><td>1.1.0 → 1.1.1</td><td>Fixes only. Safe to apply.</td></tr>
+        <tr><td>Minor</td><td>1.1 → 1.2</td><td>New features, switched off until you turn them on. Safe to apply.</td></tr>
+        <tr><td>Major</td><td>1.x → 2.0</td><td>May need changes on your side. Read the release notes first.</td></tr>
+      </table></div>
+      <p>The current release is <b>1.1.0</b>. Witness shows its version in the console sidebar, its status and <code>witness version</code>. Every change is listed in the change log (<code>CHANGELOG.md</code>).</p>
+
+      <h3>How a release is made</h3>
+      <p>When PegBit tags a release (for example <code>v1.1.0</code>), GitHub automatically:</p>
+      <ol>
+        <li>Checks the version and change log agree.</li>
+        <li>Runs every test.</li>
+        <li>Builds the image for both common server chip types (Intel/AMD and ARM).</li>
+        <li>Adds a <b>software bill of materials</b> (a list of everything inside) and build provenance.</li>
+        <li><b>Signs</b> the image, so a server can prove it's genuine PegBit code.</li>
+        <li>Publishes it, and creates a release page from the change log.</li>
+      </ol>
+
+      <h3>How a server is updated</h3>
+      <ol>
+        <li><b>Read the release notes</b> and back up the data.</li>
+        <li><b>Check the image is genuine</b> (one <code>cosign verify</code> command).</li>
+        <li><b>Staging first:</b> change the version number, then <code>docker compose pull &amp;&amp; docker compose up -d</code>.</li>
+        <li><b>Check:</b> the console shows the new version, Verify now says "Evidence intact", and agents are still recorded.</li>
+        <li><b>Production</b>, a few days later, the same way.</li>
+        <li><b>Rollback</b>, if anything is wrong: set the previous version number and repeat step 3.</li>
+      </ol>
+      <p>Records, time stamps, rule history, frozen agents and accounts always carry over; they live on the data volume, not in the image. A restart takes a few seconds, so update at a quiet time.</p>
+
+      <h3>Moving Global Prayer Altar to this</h3>
+      <ul>
+        <li>Use the published image (<code>ghcr.io/pegbitstudio/witness:1.1.0</code>) instead of building from copied code.</li>
+        <li>Split live and staging into two services, so staging can run a new version first.</li>
+        <li>From then on, an update is: change the version number on staging, check, then do the same on live.</li>
+      </ul>
+      <div class="note"><b>One-time steps still to do</b>Merge the releases pull request, publish the first release (v1.1.0), and give GPA's server access to the published image.</div>
+      <div class="say"><b>Line to say</b>Every update is a signed, tested release. You try it on staging first, can check it's genuine, and can roll back in one step.</div>
+    </section>
+
     <section class="part" id="terms">
       <div class="kicker">Reference</div>
       <h2>Key terms</h2>
@@ -577,6 +631,18 @@
         <tr><td>Single sign-on (SSO)</td><td>Signing in with the company's own login (Okta, Entra and others)</td></tr>
         <tr><td>MFA</td><td>A second check at sign-in, such as a code from an authenticator app</td></tr>
         <tr><td>Object Lock / WORM</td><td>Storage that can't be changed or deleted for a set time</td></tr>
+        <tr><td>Container image</td><td>A ready-to-run package of Witness, built once and identical on every server</td></tr>
+        <tr><td>Version number</td><td>The release's label, e.g. 1.1.0 (major.minor.patch)</td></tr>
+        <tr><td>Release</td><td>A tested, published version, with notes on what changed</td></tr>
+        <tr><td>Change log</td><td>The list of what changed in each version</td></tr>
+        <tr><td>Signed image</td><td>An image with a signature proving it came from PegBit's release process</td></tr>
+        <tr><td>Software bill of materials (SBOM)</td><td>A list of every component inside the software</td></tr>
+        <tr><td>Staging</td><td>A copy of the real setup, used to try changes before production</td></tr>
+        <tr><td>Production (live)</td><td>The setup real users depend on</td></tr>
+        <tr><td>Rollback</td><td>Going back to the previous version if an update causes problems</td></tr>
+        <tr><td>Watchdog</td><td>A separate program, on another machine, that alerts when Witness or an agent goes quiet</td></tr>
+        <tr><td>Heartbeat</td><td>A regular "I'm alive" ping Witness sends to an uptime service, which alerts if the pings stop</td></tr>
+        <tr><td>Two-person approval</td><td>An action that needs two different named people to approve it</td></tr>
       </table></div>
     </section>
 
@@ -596,6 +662,8 @@
         <li>Witness connects between your agent and the AI model, or as a permission check before each action, and adds about a hundredth of a second.</li>
         <li>Ready for a supervised pilot today; the gaps are known, listed and on the roadmap.</li>
         <li>Wherever an AI agent does real work, Witness gives control before the action and proof after it.</li>
+        <li>A rogue agent can't switch Witness off or go around it, and if Witness ever goes quiet, an alarm outside it goes off.</li>
+        <li>Every update is a signed, tested release. You try it on staging first, can check it's genuine, and can roll back in one step.</li>
       </ol>
     </section>
 
