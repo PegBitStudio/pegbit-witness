@@ -15,6 +15,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
+import readline from "node:readline";
 import nodeCrypto from "node:crypto";
 import { canonical, record, sha256 } from "./audit.ts";
 import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig } from "./alerts.ts";
@@ -612,11 +613,16 @@ export class Workspace {
       ? await verifyStreamingEvidenceFile(this.evidencePath)
       : { ok: true, totalEntries: 0, firstSeq: null, lastSeq: null, verifiedAt: new Date().toISOString() };
     const anchors = await this.readAnchors();
+    // Receipts are checked against the file on disk, never the in-memory copy:
+    // an edited and fully re-sealed file must fail here, not be vouched for by
+    // the server's own cache of what it once wrote.
+    const onDisk = await this.entriesOnDisk(anchors.length ? anchors[anchors.length - 1]!.receipt.lastSeq : -1);
     const anchorResults: { batchId: string; ok: boolean; reason?: string; publicTsa: boolean; timestamp?: { trusted: boolean; authority?: string; genTime?: string; root?: string } }[] = [];
     let prev = "genesis";
     for (const a of anchors) {
       const linkOk = a.prevRecordHash === prev && a.recordHash === (await sha256(canonical({ receipt: a.receipt, prevRecordHash: a.prevRecordHash, publicTsa: a.publicTsa })));
-      const covered = (await this.store.range(a.receipt.firstSeq, a.receipt.lastSeq)).filter((e) => e.seal.seq >= a.receipt.firstSeq && e.seal.seq <= a.receipt.lastSeq);
+      const covered: SealedEntry[] = [];
+      for (let s = a.receipt.firstSeq; s <= a.receipt.lastSeq; s++) { const e = onDisk.get(s); if (e) covered.push(e); }
       const check = linkOk ? await verifyAnchorReceipt(a.receipt, covered) : { ok: false, reason: "Anchor receipt chain broken: a receipt was removed or edited" };
       const ts = "timestamp" in check ? check.timestamp : undefined;
       anchorResults.push({
@@ -633,6 +639,22 @@ export class Workspace {
       receiptCopies: this.receiptCopyStatus(anchors.length),
       unanchoredEntries: Math.max(0, this.store.count() - 1 - lastAnchored),
     };
+  }
+
+  /** Entries up to `lastSeq`, read fresh from the evidence file (not the store's cache). */
+  private async entriesOnDisk(lastSeq: number): Promise<Map<number, SealedEntry>> {
+    const out = new Map<number, SealedEntry>();
+    if (lastSeq < 0 || !fs.existsSync(this.evidencePath)) return out;
+    const lines = readline.createInterface({ input: fs.createReadStream(this.evidencePath, "utf-8"), crlfDelay: Infinity });
+    for await (const line of lines) {
+      if (!line.trim()) continue;
+      let e: SealedEntry;
+      try { e = JSON.parse(line) as SealedEntry; } catch { continue; } // The chain check reports unreadable lines.
+      if (e.seal?.seq === undefined) continue;
+      if (e.seal.seq > lastSeq) break;
+      out.set(e.seal.seq, e);
+    }
+    return out;
   }
 
   // ── Approvals ─────────────────────────────────────────────────────────────

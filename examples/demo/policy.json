@@ -52,7 +52,11 @@
       "allowedDestinations": [
         "meridian.bank"
       ],
-      "mayReadSecrets": false
+      "mayReadSecrets": false,
+      "personalData": {
+        "purpose": "Summarise vendor and policy documents, including business contact details, for the compliance team",
+        "mayShare": true
+      }
     },
     "python-assistant": {
       "allowedTools": [
@@ -64,7 +68,11 @@
       "allowedDestinations": [
         "meridian.bank"
       ],
-      "mayReadSecrets": false
+      "mayReadSecrets": false,
+      "personalData": {
+        "purpose": "Summarise vendor and policy documents, including business contact details, for the compliance team",
+        "mayShare": true
+      }
     },
     "ops-assistant": {
       "allowedTools": [
