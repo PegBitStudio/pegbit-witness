@@ -23,10 +23,13 @@ if (process.argv.includes("--restore")) {
   fs.rmSync(backup);
   console.log(`${C.green}Evidence restored to its original state.${C.reset}`);
 } else {
-  const lines = fs.readFileSync(evidence, "utf-8").split("\n");
+  // The backup is the untouched original. Never overwrite it: a second run (say
+  // --rebuild straight after a plain edit) starts again from the original, so
+  // --restore always brings back the real evidence.
+  if (!fs.existsSync(backup)) fs.copyFileSync(evidence, backup);
+  const lines = fs.readFileSync(backup, "utf-8").split("\n");
   const i = lines.findIndex((l) => l.includes('"operation":"tool_call_blocked"'));
   if (i < 0) throw new Error("No blocked action in the log yet. Run the attack scenario first.");
-  fs.copyFileSync(evidence, backup);
 
   const entry = JSON.parse(lines[i]!);
   entry.operation = "tool_call_authorized";

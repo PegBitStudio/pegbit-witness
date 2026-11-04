@@ -6,7 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { verifyAnchorReceipt, type AnchorReceipt } from "./anchor.ts";
-import { canonical, sha256 } from "./audit.ts";
+import { canonical, GENESIS, hashEntry, sha256 } from "./audit.ts";
 import type { SealedEntry } from "./contract.ts";
 import { receiptCopyTarget, signV4 } from "./receipt-copies.ts";
 import { WitnessServer, type WitnessPolicyFile } from "./server.ts";
@@ -101,6 +101,35 @@ describe("Receipt copies kept off the server", () => {
     assert.throws(() => fs.writeFileSync(first, "{}", { flag: "wx" }), /EEXIST/, "a copy is never replaced");
     const v = await server.verify();
     assert.deepEqual(v.receiptCopies.map((c) => [c.copied, c.behind, c.lastError]), [[2, 0, null]]);
+  });
+
+  it("fails the server's own check when the file is edited and fully re-sealed after a stamp", async () => {
+    const evidence = path.join(dir, "data", "evidence.jsonl");
+    const original = fs.readFileSync(evidence, "utf-8");
+    try {
+      const lines = original.split("\n");
+      const i = lines.findIndex((l) => l.includes('"operation":"tool_call_authorized"'));
+      const edited = JSON.parse(lines[i]!);
+      edited.summary = "rewritten by an insider";
+      lines[i] = JSON.stringify(edited);
+      // Re-seal every entry from the edit onwards, so the chain itself checks out again.
+      let prevHash = i > 0 ? JSON.parse(lines[i - 1]!).seal.hash : GENESIS;
+      for (let k = i; k < lines.length; k++) {
+        if (!lines[k]!.trim()) continue;
+        const { seal, ...content } = JSON.parse(lines[k]!);
+        const hash = await hashEntry(content, seal.seq, prevHash);
+        lines[k] = canonical({ ...content, seal: { ...seal, prevHash, hash } });
+        prevHash = hash;
+      }
+      fs.writeFileSync(evidence, lines.join("\n"));
+      const v = await server.verify();
+      assert.equal(v.chain.ok, true, "the re-sealed chain is internally consistent");
+      assert.equal(v.ok, false, "but the timestamp receipts expose it, read from the file and not the server's memory");
+      assert.ok(v.anchors.some((a) => !a.ok && /Merkle root mismatch/.test(a.reason ?? "")));
+    } finally {
+      fs.writeFileSync(evidence, original);
+    }
+    assert.equal((await server.verify()).ok, true);
   });
 
   it("lets an auditor catch receipts removed from the server, using the copies", async () => {

@@ -14,7 +14,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
 from pegbit_witness import WitnessBlocked, WitnessGuardClient  # noqa: E402
 
 WORKSPACE = Path(__file__).resolve().parent / "workspace"
-guard = WitnessGuardClient(os.environ.get("WITNESS_URL", "http://127.0.0.1:3001"), agent_id="python-assistant", api_key=os.environ.get("WITNESS_API_KEY"))
+
+
+def _env_local(name):
+    """Read a setting from .env.local, as the npm demo commands do, when it is not in the environment."""
+    path = Path(__file__).resolve().parents[2] / ".env.local"
+    if not path.exists():
+        return None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith(f"{name}="):
+            return line.split("=", 1)[1].strip().strip("\"'") or None
+    return None
+
+
+guard = WitnessGuardClient(
+    os.environ.get("WITNESS_URL", "http://127.0.0.1:3001"),
+    agent_id="python-assistant",
+    api_key=os.environ.get("WITNESS_API_KEY") or _env_local("WITNESS_API_KEY"),
+)
 
 
 @guard.tool("fetch_vendor_document")
