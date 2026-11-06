@@ -1218,6 +1218,105 @@ tr:last-child td { border-bottom: none; }
   border-color: #86EFAC;
 }
 
+/* Guest Interactive Demo Tour Banner */
+.demo-tour-banner {
+  background: linear-gradient(135deg, #EFF6FF 0%, #F8FAFC 100%);
+  border: 1.5px solid #BFDBFE;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.05);
+}
+
+.demo-tour-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.demo-tour-badge {
+  background: #2563EB;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+
+.btn-tour-dismiss {
+  background: transparent;
+  border: none;
+  color: #94A3B8;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.btn-tour-dismiss:hover {
+  color: #1E293B;
+  background: #E2E8F0;
+}
+
+.demo-tour-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.demo-step {
+  background: #fff;
+  border: 1px solid #DBEAFE;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+}
+
+.demo-step:hover {
+  transform: translateY(-2px);
+  border-color: #3B82F6;
+  box-shadow: 0 4px 10px rgba(59, 130, 246, 0.12);
+}
+
+.step-num {
+  background: #DBEAFE;
+  color: #1E40AF;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.step-content strong {
+  display: block;
+  font-size: 12px;
+  color: #1E3A8A;
+  margin-bottom: 2px;
+}
+
+.step-content span {
+  font-size: 11px;
+  color: #475569;
+  line-height: 1.4;
+  display: block;
+}
+
 .triage-box-header {
   font-size: 13px;
   font-weight: 700;
@@ -1261,6 +1360,48 @@ tr:last-child td { border-bottom: none; }
     <div style="text-align:right;">
       <div id="tenantLabel" style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">Tenant: Local Workstation (Live Audit Stream)</div>
       <div style="font-family:var(--font-mono);font-size:12px;color:var(--success);font-weight:600;">Browser Web Crypto: ACTIVE (SHA-256 / RFC 8785)</div>
+    </div>
+  </div>
+
+  <!-- Guest Interactive Demo Sandbox Guide -->
+  <div class="demo-tour-banner" id="demoTourBanner">
+    <div class="demo-tour-header">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="demo-tour-badge">✨ INTERACTIVE EVALUATION SANDBOX</span>
+        <strong style="font-size:13px;color:#1E3A8A;">Zero-Setup Proof Walkthrough</strong>
+        <span style="font-size:12px;color:var(--text-muted);">(No login or installation required — click any step to test)</span>
+      </div>
+      <button class="btn-tour-dismiss" onclick="dismissDemoTour()" title="Dismiss guide">✕</button>
+    </div>
+    <div class="demo-tour-steps">
+      <div class="demo-step" onclick="loadChainPreset('/demo/commercial_credit_evidence.jsonl', document.getElementById('btnLoadBanking'))" title="Click to inspect real sealed decisions">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <strong>Review Sealed Actions</strong>
+          <span>Inspect mathematically locked credit adjudication &amp; agent logs below.</span>
+        </div>
+      </div>
+      <div class="demo-step" onclick="loadChainPreset('/demo/live_tampered_attack.jsonl', document.getElementById('btnLoadTampered'))" title="Click to test tamper detection">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <strong>Test Tamper Detection</strong>
+          <span>Simulate someone secretly editing logs; watch the chain sever instantly.</span>
+        </div>
+      </div>
+      <div class="demo-step" onclick="simulateRogueAgentBreakout()" title="Click to simulate rogue agent">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <strong>Simulate Rogue Agent</strong>
+          <span>Watch Witness catch an agent trying to steal .env secrets &amp; test the Kill-Switch.</span>
+        </div>
+      </div>
+      <div class="demo-step" onclick="generateAuditCertificate()" title="Click to export court certificate">
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <strong>Export Court Affidavit</strong>
+          <span>Download self-authenticating digital evidence certified under FRE 902(13).</span>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2964,6 +3105,12 @@ function switchModalTab(tab) {
   document.getElementById("modalJsonView").style.display = tab === "json" ? "block" : "none";
 }
 
+function dismissDemoTour() {
+  const banner = document.getElementById("demoTourBanner");
+  if (banner) banner.style.display = "none";
+  try { localStorage.setItem("witness_tour_dismissed_v1", "true"); } catch {}
+}
+
 function closeModal(e) {
   if (e && e.target !== e.currentTarget && e.target.tagName !== "BUTTON") return;
   document.getElementById("blockModal").classList.remove("open");
@@ -2976,9 +3123,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   renderLedgerHeader();
 
   const localStatus = await checkLocalBridge();
+  const btnLive = document.getElementById('btnLiveStream');
   if (localStatus) {
-    toggleLocalLiveStream(document.getElementById('btnLiveStream'));
+    if (btnLive) btnLive.style.display = "inline-flex";
+    toggleLocalLiveStream(btnLive);
   } else {
+    if (btnLive) btnLive.style.display = "none";
     loadChainPreset('/demo/commercial_credit_evidence.jsonl', document.getElementById('btnLoadBanking'));
   }
 });
