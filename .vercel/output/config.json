@@ -17,15 +17,21 @@
       "dest": "/home.html"
     },
     {
-      "src": "/demo",
-      "dest": "/demo.html"
+      "src": "/console",
+      "status": 308,
+      "headers": {
+        "Location": "/console/"
+      }
     },
     {
       "src": "/dashboard",
-      "dest": "/dashboard.html"
+      "status": 308,
+      "headers": {
+        "Location": "/console/"
+      }
     },
     {
-      "src": "/console",
+      "src": "/demo",
       "status": 308,
       "headers": {
         "Location": "/console/"

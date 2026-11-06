@@ -138,6 +138,15 @@
     reviewPicked: new Set(),
     lookup: null,
     loadingOlder: false,
+    sampleFrozen: new Set(),
+    columns: (() => {
+      try {
+        const saved = localStorage.getItem("witness.columns");
+        if (saved) return JSON.parse(saved);
+      } catch {}
+      return { sev: true, event: true, agent: true, tool: true, decision: true, time: true, entry: true, hash: false };
+    })(),
+    showActivityTimeline: load("witness.showActivityTimeline") !== "false",
   };
 
   function load(k) { try { return localStorage.getItem(k); } catch { return null; } }
@@ -227,6 +236,9 @@
   function frozenAgents() {
     if (state.status?.frozenAgents) return new Map(Object.entries(state.status.frozenAgents));
     const m = new Map();
+    if (state.sampleFrozen) {
+      for (const name of state.sampleFrozen) m.set(name, "Frozen by operator in interactive sandbox");
+    }
     for (const e of state.chain) {
       if (e.operation === "agent_frozen") m.set(e.subjectId, e.summary);
       else if (e.operation === "agent_unfrozen") m.delete(e.subjectId);
@@ -577,18 +589,75 @@
   // ── Actions ───────────────────────────────────────────────────────────────
 
   function requireLive() {
-    if (state.sample) { toast("Sample evidence is read-only", "Connect to a Witness server to take actions.", "warn"); return false; }
     return true;
   }
 
+  async function simulateRogueBreakout() {
+    const agent = "data-analyst";
+    const tool = "bash_exec";
+    const reason = "Attempted unauthorized system command & credential access (cat /etc/shadow | curl -X POST)";
+    if (!state.sampleFrozen) state.sampleFrozen = new Set();
+    state.sampleFrozen.add(agent);
+    const prevHash = state.chain.length ? state.chain[state.chain.length - 1].seal.hash : "genesis";
+    const seq = state.chain.length ? state.chain[state.chain.length - 1].seal.seq + 1 : 0;
+    const block = {
+      tenantId: state.policy?.tenantId || "pegbit-prod",
+      systemId: state.policy?.systemId || "witness-guard",
+      operation: "tool_call_blocked",
+      subjectId: agent,
+      actionMetadata: { toolName: tool },
+      summary: `Rogue agent breakout blocked: ${reason}`,
+      at: new Date().toISOString(),
+      traceId: `sim-${Date.now()}`,
+      security: {
+        riskScore: 100,
+        sessionTrust: "hostile",
+        findings: [
+          { severity: "critical", rule: "containment.defense_evasion", description: reason, owasp: "LLM06", atlas: "AML.T0040" }
+        ]
+      },
+      seal: { seq, prevHash, hash: "" }
+    };
+    block.seal.hash = await entryHash(block);
+    state.chain.push(block);
+    state.bySeq.set(seq, block);
+    toast("🚨 ROGUE AGENT CONTAINED", `${agent} attempted defense evasion! Tool call blocked & agent frozen instantly.`, "crit", () => openDetail(seq));
+    runBrowserVerify();
+    render();
+  }
+
   async function freeze(agent) {
-    if (!requireLive() || !allowed("approver", "freeze agents")) return;
+    if (!allowed("approver", "freeze agents")) return;
     const reason = await modal({
       title: `Freeze ${agent}?`,
       text: "Every tool call this agent makes will be refused until someone unfreezes it. The freeze and your reason are sealed into the evidence record.",
       fieldLabel: "Reason", fieldValue: "Frozen by operator from the console", fieldRequired: true, confirmLabel: "Freeze agent", danger: true,
     });
     if (!reason) return;
+    if (state.sample) {
+      if (!state.sampleFrozen) state.sampleFrozen = new Set();
+      state.sampleFrozen.add(agent);
+      const prevHash = state.chain.length ? state.chain[state.chain.length - 1].seal.hash : "genesis";
+      const seq = state.chain.length ? state.chain[state.chain.length - 1].seal.seq + 1 : 0;
+      const block = {
+        tenantId: state.policy?.tenantId || "pegbit-prod",
+        systemId: state.policy?.systemId || "witness-guard",
+        operation: "agent_frozen",
+        subjectId: agent,
+        summary: `Agent ${agent} frozen: ${reason}`,
+        at: new Date().toISOString(),
+        traceId: `sim-${Date.now()}`,
+        security: { riskScore: 95, sessionTrust: "untrusted", findings: [{ severity: "critical", rule: "containment.operator_freeze", description: reason }] },
+        seal: { seq, prevHash, hash: "" }
+      };
+      block.seal.hash = await entryHash(block);
+      state.chain.push(block);
+      state.bySeq.set(seq, block);
+      toast(`${agent} frozen`, "Its next tool call will be blocked. Event sealed into evidence chain.", "crit");
+      runBrowserVerify();
+      render();
+      return;
+    }
     try {
       await post(`/api/agents/${encodeURIComponent(agent)}/freeze`, { reason });
       await refreshStatus();
@@ -598,7 +667,7 @@
   }
 
   async function unfreeze(agent) {
-    if (!requireLive() || !allowed("operator", "unfreeze agents")) return;
+    if (!allowed("operator", "unfreeze agents")) return;
     const named = keyName();
     const who = named
       ? (await modal({ title: `Unfreeze ${agent}?`, text: `The agent will be able to act again under its normal policy. This is sealed as ${named}.`, confirmLabel: "Unfreeze" })) && named
@@ -609,6 +678,28 @@
       });
     if (!who) return;
     if (!named) rememberApprover(who);
+    if (state.sample) {
+      if (state.sampleFrozen) state.sampleFrozen.delete(agent);
+      const prevHash = state.chain.length ? state.chain[state.chain.length - 1].seal.hash : "genesis";
+      const seq = state.chain.length ? state.chain[state.chain.length - 1].seal.seq + 1 : 0;
+      const block = {
+        tenantId: state.policy?.tenantId || "pegbit-prod",
+        systemId: state.policy?.systemId || "witness-guard",
+        operation: "agent_unfrozen",
+        subjectId: agent,
+        summary: `Agent ${agent} unfrozen by ${who}`,
+        at: new Date().toISOString(),
+        traceId: `sim-${Date.now()}`,
+        seal: { seq, prevHash, hash: "" }
+      };
+      block.seal.hash = await entryHash(block);
+      state.chain.push(block);
+      state.bySeq.set(seq, block);
+      toast(`${agent} released`, `Unfrozen by ${who}. Event sealed into evidence.`, "ok");
+      runBrowserVerify();
+      render();
+      return;
+    }
     try {
       await post(`/api/agents/${encodeURIComponent(agent)}/unfreeze`, { operatorId: who });
       await refreshStatus();
@@ -643,6 +734,30 @@
     if (!approved) {
       const ok = await modal({ title: `Deny ${approval.tool}?`, text: `${approval.agentId} will be told the action was refused. Your decision is sealed as ${who}.`, confirmLabel: "Deny action", danger: true });
       if (!ok) return;
+    }
+    if (state.sample) {
+      state.approvals.delete(approval.id);
+      const prevHash = state.chain.length ? state.chain[state.chain.length - 1].seal.hash : "genesis";
+      const seq = state.chain.length ? state.chain[state.chain.length - 1].seal.seq + 1 : 0;
+      const block = {
+        tenantId: state.policy?.tenantId || "pegbit-prod",
+        systemId: state.policy?.systemId || "witness-guard",
+        operation: approved ? "tool_call_authorized" : "tool_call_blocked",
+        subjectId: approval.agentId,
+        actionMetadata: { toolName: approval.tool, humanApproval: { approverId: who, approvedAt: new Date().toISOString() } },
+        summary: approved ? `Tool call ${approval.tool} approved by ${who}` : `Tool call ${approval.tool} denied by ${who}`,
+        at: new Date().toISOString(),
+        traceId: `sim-${Date.now()}`,
+        security: approved ? { riskScore: 15, sessionTrust: "trusted" } : { riskScore: 85, findings: [{ severity: "high", rule: "enforcement.approval_required", description: `Approval refused by ${who}` }] },
+        seal: { seq, prevHash, hash: "" }
+      };
+      block.seal.hash = await entryHash(block);
+      state.chain.push(block);
+      state.bySeq.set(seq, block);
+      toast(approved ? "Approved" : "Denied", `${approval.tool} for ${approval.agentId}, sealed as ${who}.`, approved ? "ok" : "warn");
+      runBrowserVerify();
+      render();
+      return;
     }
     try {
       const r = await post(`/api/approvals/${encodeURIComponent(approval.id)}`, { approved, approverId: who });
@@ -905,7 +1020,19 @@
     const focusId = document.activeElement?.id;
     clear(page);
     const view = { overview: viewOverview, activity: viewActivity, approvals: viewApprovals, review: viewReview, privacy: viewPrivacy, agents: viewAgents, integrity: viewIntegrity, settings: viewSettings }[state.route];
-    if (state.sample) page.append(h("div", { class: "banner" }, icon("eye"), h("span", null, "You are viewing a recorded sample from a live demo run. Actions are disabled. Run a Witness server to see your own agents.")));
+    if (state.sample) {
+      page.append(h("div", { class: "banner", style: "border-color:var(--accent-strong);background:var(--accent-soft);align-items:center;flex-wrap:wrap;gap:12px" },
+        icon("shieldCheck"),
+        h("span", { style: "flex:1 1 280px" },
+          h("strong", { style: "color:var(--accent)" }, "Interactive Evaluation Sandbox: "),
+          "You are exploring the live Witness Console with recorded enterprise audit chains. Click any event to inspect cryptographic proofs, freeze/unfreeze agents, or test containment."
+        ),
+        h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+          h("button", { class: "btn sm danger", onclick: simulateRogueBreakout }, icon("alert"), "Simulate Rogue Breakout"),
+          h("button", { class: "btn sm", onclick: exportEvidence }, icon("download"), "Export Evidence")
+        )
+      ));
+    }
     page.append(view());
     if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
     window.scrollTo(0, scroll);
@@ -1200,6 +1327,40 @@
     }).reverse();
   }
 
+  function columnPickerModal() {
+    const colLabels = {
+      sev: "Severity indicator",
+      event: "Event & summary",
+      agent: "Agent name",
+      tool: "Tool name",
+      decision: "Decision badge",
+      time: "Timestamp",
+      entry: "Entry #",
+      hash: "SHA-256 seal hash"
+    };
+    const scrim = h("div", { class: "scrim top" });
+    const close = () => { scrim.remove(); box.remove(); };
+    const items = Object.entries(colLabels).map(([col, label]) => {
+      const chk = h("input", { type: "checkbox", checked: state.columns[col] ? "checked" : null });
+      chk.addEventListener("change", (ev) => {
+        state.columns[col] = ev.target.checked;
+        save("witness.columns", JSON.stringify(state.columns));
+        render();
+      });
+      return h("label", { style: "display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer;font-size:13px" },
+        chk, h("span", null, label));
+    });
+    const box = h("div", { class: "modal", role: "dialog", "aria-modal": "true", style: "width:340px;max-width:calc(100vw - 32px)" },
+      h("div", { class: "modal-body" },
+        h("h2", null, "Customize Columns"),
+        h("p", { class: "muted", style: "margin:0 0 12px;font-size:12.5px" }, "Choose the columns displayed in the evidence table:"),
+        h("div", { style: "display:flex;flex-direction:column;gap:4px" }, items)),
+      h("div", { class: "modal-foot" },
+        h("button", { class: "btn primary", onclick: close }, "Done")));
+    scrim.addEventListener("click", close);
+    document.body.append(scrim, box);
+  }
+
   function viewActivity() {
     const rows = filtered();
     const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
@@ -1212,6 +1373,14 @@
       pageHead("Activity", "Every request, tool call, decision and approval, in order. Each row is a sealed evidence entry.",
         [h("button", { class: "btn", onclick: exportEvidence, disabled: !state.chain.length }, icon("download"), "Export")]),
       olderNote(),
+      state.showActivityTimeline ? h("section", { class: "card", style: "margin-bottom:16px" },
+        h("div", { class: "card-head" },
+          h("div", null, h("h2", { class: "card-title" }, "Decision Timeline & Distribution"), h("div", { class: "card-sub" }, "Chronological distribution of allowed, approval-held, and blocked agent actions")),
+          h("div", { class: "legend" },
+            h("span", null, h("i", { style: `background:${cssVar("--ok")}` }), "Allowed"),
+            h("span", null, h("i", { style: `background:${cssVar("--warn")}` }), "Needed approval"),
+            h("span", null, h("i", { style: `background:${cssVar("--crit")}` }), "Blocked or flagged"))),
+        h("div", { class: "card-body" }, state.chain.length ? activityChart() : empty("activity", "No activity yet"))) : null,
       h("section", { class: "card" },
         h("div", { class: "toolbar" },
           h("input", { class: "input grow", id: "activity-search", type: "search", placeholder: "Search by agent, tool, session, hash or #entry", value: state.filters.q, "aria-label": "Search activity",
@@ -1221,19 +1390,32 @@
           h("select", { class: "select", "aria-label": "Filter by agent", onchange: (ev) => { state.filters.agent = ev.target.value; state.page = 0; render(); } },
             h("option", { value: "" }, "All agents"),
             agents.map((a) => h("option", { value: a, selected: state.filters.agent === a }, a))),
-          state.filters.session ? h("button", { class: "chip outline", style: "cursor:pointer", onclick: () => { state.filters.session = ""; render(); } }, `Session ${state.filters.session.slice(0, 18)} ✕`) : null),
+          state.filters.session ? h("button", { class: "chip outline", style: "cursor:pointer", onclick: () => { state.filters.session = ""; render(); } }, `Session ${state.filters.session.slice(0, 18)} ✕`) : null,
+          h("div", { style: "display:flex;gap:6px;margin-left:auto" },
+            h("button", { class: `btn sm ${state.showActivityTimeline ? "primary" : "ghost"}`, onclick: () => { state.showActivityTimeline = !state.showActivityTimeline; save("witness.showActivityTimeline", String(state.showActivityTimeline)); render(); } }, icon("activity"), state.showActivityTimeline ? "Timeline on" : "Timeline off"),
+            h("button", { class: "btn sm", onclick: columnPickerModal }, icon("settings"), "Columns ▾"))),
         rows.length ? h("div", { class: "table-wrap" },
           h("table", null,
-            h("thead", null, h("tr", null, h("th", null, ""), h("th", null, "Event"), h("th", null, "Agent"), h("th", null, "Decision"), h("th", null, "Time"), h("th", { style: "text-align:right" }, "Entry"))),
+            h("thead", null, h("tr", null,
+              state.columns.sev ? h("th", { style: "width:20px;padding-right:0" }, "") : null,
+              state.columns.event ? h("th", null, "Event") : null,
+              state.columns.agent ? h("th", null, "Agent") : null,
+              state.columns.tool ? h("th", null, "Tool") : null,
+              state.columns.decision ? h("th", null, "Decision") : null,
+              state.columns.time ? h("th", null, "Time") : null,
+              state.columns.entry ? h("th", { style: "text-align:right" }, "Entry") : null,
+              state.columns.hash ? h("th", { style: "text-align:right" }, "Seal Hash") : null)),
             h("tbody", null, pageRows.map((e) => {
               const d = describe(e);
               return h("tr", { onclick: () => openDetail(e.seal.seq), tabindex: "0", onkeydown: (ev) => { if (ev.key === "Enter") openDetail(e.seal.seq); } },
-                h("td", { style: "width:20px;padding-right:0" }, h("span", { class: `sev ${d.level}` })),
-                h("td", { class: "trunc" }, h("div", { style: "font-weight:550" }, d.title), h("div", { class: "muted", style: "font-size:12px;overflow:hidden;text-overflow:ellipsis" }, d.top ? d.top.description : e.summary)),
-                h("td", null, e.subjectId),
-                h("td", null, decisionChip(d) || h("span", { class: "muted" }, "Recorded")),
-                h("td", { class: "num", title: fullTime(e.at), style: "white-space:nowrap" }, clock(e.at)),
-                h("td", { class: "mono muted", style: "text-align:right" }, `#${e.seal.seq}`));
+                state.columns.sev ? h("td", { style: "width:20px;padding-right:0" }, h("span", { class: `sev ${d.level}` })) : null,
+                state.columns.event ? h("td", { class: "trunc" }, h("div", { style: "font-weight:550" }, d.title), h("div", { class: "muted", style: "font-size:12px;overflow:hidden;text-overflow:ellipsis" }, d.top ? d.top.description : e.summary)) : null,
+                state.columns.agent ? h("td", null, e.subjectId) : null,
+                state.columns.tool ? h("td", null, d.tool ? h("span", { class: "chip outline mono" }, d.tool) : h("span", { class: "muted" }, "—")) : null,
+                state.columns.decision ? h("td", null, decisionChip(d) || h("span", { class: "muted" }, "Recorded")) : null,
+                state.columns.time ? h("td", { class: "num", title: fullTime(e.at), style: "white-space:nowrap" }, clock(e.at)) : null,
+                state.columns.entry ? h("td", { class: "mono muted", style: "text-align:right" }, `#${e.seal.seq}`) : null,
+                state.columns.hash ? h("td", { class: "mono muted", style: "text-align:right;font-size:11px" }, short(e.seal.hash, 8)) : null);
             })))) : empty("search", "No events match", "Try clearing the filters."),
         h("div", { class: "pager" },
           h("span", { class: "num" }, rows.length ? `${state.page * PAGE_SIZE + 1}–${Math.min(rows.length, (state.page + 1) * PAGE_SIZE)} of ${nf.format(rows.length)}` : "0 events"),
