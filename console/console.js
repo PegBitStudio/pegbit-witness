@@ -981,7 +981,8 @@
         h("div", { class: "conn" },
           h("span", { class: `dot ${state.clientVerify ? (state.clientVerify.ok ? "live" : "crit") : ""}`, style: "animation:none" }),
           state.clientVerify ? (state.clientVerify.ok ? `Chain verified in browser` : "Chain verification failed") : "Verifying chain…"),
-        state.status?.version ? h("div", { class: "conn", style: "opacity:.7" }, `Witness ${state.status.version}`) : null));
+        state.status?.version ? h("div", { class: "conn", style: "opacity:.7" }, `Witness ${state.status.version}`) : null,
+        h("div", { class: "conn", style: "opacity:.5;font-size:10px;margin-top:2px" }, "© 2026 PegBit Technologies LTD")));
   }
 
   function renderTopbar() {

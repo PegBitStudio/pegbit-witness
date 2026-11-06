@@ -281,6 +281,17 @@ h1 {
 <body>
 
 <div class="sheet">
+  <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--border);font-size:12.5px;">
+    <a href="/" style="color:var(--text-muted);text-decoration:none;display:flex;align-items:center;gap:6px;font-weight:600;">
+      ← Return to Main Site
+    </a>
+    <div style="display:flex;gap:14px;">
+      <a href="/console/" style="color:var(--accent);text-decoration:none;font-weight:600;">Witness Console (Live Demo)</a>
+      <a href="/verifier" style="color:var(--text-muted);text-decoration:none;">Offline Verifier</a>
+      <a href="/proposal" style="color:var(--text-muted);text-decoration:none;">Technical Proposal</a>
+    </div>
+  </div>
+
   <!-- Header -->
   <header class="header">
     <div>
@@ -319,16 +330,16 @@ h1 {
 
   <div class="grid-3">
     <div class="card">
-      <h3><span>🛡️</span> Detect &amp; Block</h3>
-      <p>Scans everything an agent reads for prompt injection and decides every tool call before it runs. Risky actions after untrusted input are blocked; decoy credentials catch what slips through.</p>
+      <h3><span>🛡️</span> Rogue Agent Containment</h3>
+      <p>Interprets MITRE ATLAS and OWASP agent breakout patterns. Blocks defense evasion, self-modification, unauthorized spawning, and instantly isolates rogue agents with an immutable kill-switch.</p>
     </div>
     <div class="card">
-      <h3><span>✋</span> Human Approval &amp; Kill Switch</h3>
-      <p>Sensitive actions wait for a named person to approve or deny from the dashboard. Any agent can be frozen instantly. Every decision is sealed with who made it.</p>
+      <h3><span>✋</span> Human Approval &amp; Two-Person Rule</h3>
+      <p>Sensitive actions wait for a named person to approve or deny from the console. Critical operations support multi-approver consensus with fail-closed automatic expiration.</p>
     </div>
     <div class="card">
-      <h3><span>📡</span> Fits Your Security Stack</h3>
-      <p>Alerts go to Slack, Microsoft Teams, Splunk and any CEF/syslog SIEM such as Microsoft Sentinel. Runs in your environment as one container; Python and TypeScript SDKs.</p>
+      <h3><span>📡</span> Enterprise SIEM &amp; DLP</h3>
+      <p>Native CEF over syslog for Microsoft Sentinel, Splunk HEC, Slack &amp; Teams. Fingerprints personal data (GDPR/HIPAA) without storing raw plaintext customer payloads.</p>
     </div>
   </div>
 
@@ -404,10 +415,16 @@ h1 {
       <h4>Enterprise Pilot Program — 30-Day Production Proof of Value</h4>
       <p>Deploy in 15 minutes via zero-code reverse proxy. Audit one high-risk AI workflow, test refusal drift, and receive a complete CRO Audit Readiness Package signed by external TSA.</p>
     </div>
-    <div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="/console/" class="cta" style="background:#0F172A;border:1px solid #334155;">Open Console Demo</a>
       <a href="mailto:enterprise@pegbit.com" class="cta">Request Executive Pilot</a>
     </div>
   </div>
+
+  <footer style="margin-top:32px;padding-top:20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);flex-wrap:wrap;gap:8px;">
+    <span>© 2026 PegBit Technologies LTD · PegBit Witness™ · All Rights Reserved.</span>
+    <span>FRE 902(13) &amp; ISO 42001 Audited Architecture</span>
+  </footer>
 </div>
 
 </body>
