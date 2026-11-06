@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PegBit and Pantech Partnership</title>
+<meta name="description" content="Draft: every way PegBit Witness and Pantech Dynamics could work together, and a recommended path.">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --surface-2: #f0f0ec; --text: #1c1d21; --text-2: #4a4c55; --muted: #6b6e78;
+    --border: #e2e2dc; --accent: #5b5bd6; --accent-soft: #ebebfb; --ok: #1f8a5b; --ok-soft: #e3f4ec;
+    --warn: #a86400; --warn-soft: #fbf0dc; --crit: #c23a3a; --crit-soft: #fbe6e6; --code: #f0f0ec;
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111216; --surface: #1a1b21; --surface-2: #22242b; --text: #ecedf1; --text-2: #c2c4cc; --muted: #9295a0;
+      --border: #2e3039; --accent: #8f8ff0; --accent-soft: #26264a; --ok: #4cc38a; --ok-soft: #173327;
+      --warn: #f0b350; --warn-soft: #3a2c12; --crit: #f07171; --crit-soft: #3d1c1c; --code: #22242b;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111216; --surface: #1a1b21; --surface-2: #22242b; --text: #ecedf1; --text-2: #c2c4cc; --muted: #9295a0;
+    --border: #2e3039; --accent: #8f8ff0; --accent-soft: #26264a; --ok: #4cc38a; --ok-soft: #173327;
+    --warn: #f0b350; --warn-soft: #3a2c12; --crit: #f07171; --crit-soft: #3d1c1c; --code: #22242b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 var(--font); }
+  a { color: var(--accent); }
+  .wrap { display: grid; grid-template-columns: 260px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; gap: 40px; padding: 32px 24px 80px; }
+  nav.toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; font-size: 14px; }
+  nav.toc .brand { font-weight: 700; margin-bottom: 4px; }
+  nav.toc .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+  nav.toc li a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--text-2); text-decoration: none; }
+  nav.toc li a:hover { background: var(--surface-2); color: var(--text); }
+  nav.toc .theme { margin-top: 16px; }
+  main { min-width: 0; }
+  header.hero { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin-bottom: 28px; }
+  header.hero h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.25; }
+  header.hero p { margin: 0; color: var(--text-2); }
+  .pitch { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: var(--accent-soft); font-weight: 600; }
+  section.part { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px 28px; margin-bottom: 22px; }
+  .kicker { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+  h2 { margin: 2px 0 12px; font-size: 24px; line-height: 1.3; }
+  h3 { margin: 22px 0 8px; font-size: 18px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  .table-wrap { overflow-x: auto; margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 650; }
+  tr:last-child td { border-bottom: 0; }
+  code { font-family: var(--mono); font-size: .9em; background: var(--code); padding: 1px 6px; border-radius: 6px; }
+  .say { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0 4px; }
+  .say b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin-bottom: 2px; }
+  .note { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  .added { border-left: 4px solid var(--ok); background: var(--ok-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  .added > b, .note > b { display: block; margin-bottom: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 12px 0; }
+  .card { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--surface-2); }
+  .card h4 { margin: 0 0 6px; font-size: 16px; }
+  .card p, .card ul { font-size: 14.5px; color: var(--text-2); margin-bottom: 6px; }
+  .industry { border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin: 14px 0; }
+  .industry h3 { margin-top: 0; }
+  .industry dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 14.5px; }
+  .industry dt { color: var(--muted); font-weight: 600; }
+  .industry dd { margin: 0; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); margin: 0 4px 4px 0; }
+  .muted { color: var(--muted); }
+  button.theme-btn { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
+  @media (max-width: 860px) {
+    .wrap { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 60px; gap: 16px; }
+    nav.toc { position: static; max-height: none; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    nav.toc ol { display: flex; flex-wrap: wrap; gap: 4px; }
+    nav.toc li a { padding: 4px 9px; background: var(--surface-2); }
+    section.part, header.hero { padding: 20px 18px; }
+    header.hero h1 { font-size: 24px; }
+    .industry dl { grid-template-columns: minmax(0, 1fr); }
+    .industry dt { margin-top: 6px; }
+  }
+  @media print {
+    nav.toc { display: none; } .wrap { grid-template-columns: 1fr; } section.part { break-inside: avoid-page; }
+  }
+  .draft { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 3px 10px; margin-bottom: 10px; }
+  .option { border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin: 14px 0; }
+  .option h3 { margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
+  .option p { margin: 0 0 6px; font-size: 15px; }
+  .num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; flex: none; }
+  .pc { color: var(--text-2); }
+  .pro { color: var(--ok); font-weight: 650; }
+  .con { color: var(--crit); font-weight: 650; margin-left: 6px; }
+  ul.checks { list-style: none; padding-left: 0; }
+  ul.checks li::before { content: '☐ '; color: var(--accent); }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <nav class="toc" aria-label="Contents">
+    <div class="brand">PegBit × Pantech</div>
+    <div class="sub">Partnership options · draft</div>
+    <ol>
+      <li><a href="#summary">Summary</a></li>
+      <li><a href="#who">Who Pantech is</a></li>
+      <li><a href="#fit">Why we fit</a></li>
+      <li><a href="#options">The partnership options</a></li>
+      <li><a href="#compare">Options side by side</a></li>
+      <li><a href="#offer">The joint offer</a></li>
+      <li><a href="#customers">Who we'd sell to</a></li>
+      <li><a href="#tech">How it works technically</a></li>
+      <li><a href="#money">Commercial models</a></li>
+      <li><a href="#plan">Recommended path</a></li>
+      <li><a href="#checks">Checks before committing</a></li>
+      <li><a href="#risks">Risks and answers</a></li>
+      <li><a href="#questions">Questions for the first call</a></li>
+      <li><a href="#next">Next steps</a></li>
+    </ol>
+    <div class="theme"><button class="theme-btn" id="theme-btn" type="button">Switch theme</button></div>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <div class="draft">DRAFT · PegBit internal · not yet shared with Pantech Dynamics</div>
+      <h1>Partnering with Pantech Dynamics</h1>
+      <p>Every way PegBit Witness and Pantech Dynamics could work together, what each option involves, and a recommended path. Based on Pantech's public website, read on 4 November 2026. Their figures have not been checked independently.</p>
+      <div class="pitch">Together: AI agents controlled, and the proof kept, in Nigeria, under Nigerian law.</div>
+    </header>
+
+    <section class="part" id="summary">
+      <div class="kicker">Summary</div>
+      <h2>In one minute</h2>
+      <ul>
+        <li><b>Pantech Dynamics</b> is a young, indigenous data-centre company in Katampe, Abuja. It sells compute, storage, databases and backup, on the promise that data stays in Africa under African law.</li>
+        <li><b>PegBit Witness</b> controls what AI agents do and keeps tamper-proof evidence of it.</li>
+        <li><b>The fit:</b> organisations that care where their data lives (banks, fintech, government, healthcare) are the same ones regulators push hardest on AI accountability. A combined offer answers both questions at once: <i>where is my data?</i> and <i>what did my AI do?</i></li>
+        <li><b>Ten ways to work together</b> are set out below, from a simple referral to a joint product.</li>
+        <li><b>Recommendation:</b> start with a <b>joint pilot</b> (Witness hosted on Pantech, with one Nigerian fintech or bank as the first customer). Run <b>co-selling</b> alongside, and decide on a <b>marketplace listing</b> once the pilot proves the offer.</li>
+      </ul>
+    </section>
+
+    <section class="part" id="who">
+      <div class="kicker">Background</div>
+      <h2>Who Pantech is</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Item</th><th>What their website says</th></tr>
+        <tr><td>Location</td><td>One building in Katampe, Abuja, Nigeria, under the Nigeria Data Protection Act</td></tr>
+        <tr><td>Size</td><td>About 30 machines (HPE ProLiant DL380 Gen10) in 5 dedicated racks, each behind its own firewall. A team of 7.</td></tr>
+        <tr><td>Products</td><td>Virtual machines (ready in under 60 seconds), dedicated servers, S3-compatible object storage, managed PostgreSQL/MySQL/MariaDB, backup and disaster recovery (replicating from AWS, Azure, GCP or on-premises)</td></tr>
+        <tr><td>Selling points</td><td>Data stays in Africa; about 8 ms latency from Lagos (versus about 135 ms to Frankfurt); billing in naira; no egress charges; hardware customers can visit in person</td></tr>
+        <tr><td>Target customers</td><td>Financial institutions and fintech, telecoms, government, healthcare, e-commerce, media, enterprises, software companies, startups, research</td></tr>
+        <tr><td>Developer tools</td><td>Console, API, CLI and documentation; a public status page; a GitHub organisation</td></tr>
+        <tr><td>Stated ambitions</td><td>Colocation, cloud, AI workloads and high-performance computing, as a continental infrastructure platform</td></tr>
+      </table></div>
+      <p class="muted">A web search found no independent coverage of Pantech yet. They appear to be at an early stage.</p>
+    </section>
+
+    <section class="part" id="fit">
+      <div class="kicker">Fit</div>
+      <h2>Why we fit together</h2>
+      <div class="grid">
+        <div class="card"><h4>What Pantech brings</h4><ul><li>In-country hosting and data residency</li><li>Low latency for Nigerian users</li><li>Naira billing, no egress fees</li><li>S3-compatible storage and backup</li><li>Relationships with Nigerian enterprises</li><li>Physical presence buyers can visit</li></ul></div>
+        <div class="card"><h4>What PegBit brings</h4><ul><li>Control of AI agents: allow, ask a person, block</li><li>Tamper-proof, time-stamped evidence</li><li>Personal-data checks (NDPA-relevant)</li><li>Auditor reports and "who touched my data"</li><li>A product that runs on ordinary servers</li><li>A live pilot (Global Prayer Altar)</li></ul></div>
+        <div class="card"><h4>What customers get</h4><ul><li>One answer to "where is my data?" and "what did my AI do?"</li><li>Evidence that stays in Nigeria</li><li>Local support and local billing</li><li>A path to AI adoption that regulators will accept</li></ul></div>
+      </div>
+      <p><b>The shared story:</b> Pantech says Africa's data should be hosted and owned in Africa. PegBit adds that Africa's AI should be governed, with the proof held in Africa too.</p>
+    </section>
+
+    <section class="part" id="options">
+      <div class="kicker">The options</div>
+      <h2>Ten ways to work together</h2>
+      <p>These aren't mutually exclusive. Most partnerships combine two or three.</p>
+
+      <div class="option">
+        <h3><span class="num">1</span> Referral partnership</h3>
+        <p><b>What:</b> each side introduces customers to the other. Pantech refers clients running AI to PegBit; PegBit refers clients needing Nigerian hosting to Pantech.</p>
+        <p><b>Who does what:</b> a simple referral agreement and a shared lead sheet. No technical work.</p>
+        <p><b>Money:</b> a referral fee on the first year's revenue (see Commercial models).</p>
+        <p><b>Effort:</b> very low. <b>Time to start:</b> 2 weeks.</p>
+        <p class="pc"><span class="pro">For:</span> quick, no commitment, tests interest. <span class="con">Against:</span> passive; depends on each side remembering to refer.</p>
+      </div>
+
+      <div class="option">
+        <h3><span class="num">2</span> Infrastructure partnership: Witness hosted on Pantech</h3>
+        <p><b>What:</b> PegBit runs Witness, for Nigerian and West African clients, on Pantech servers in Abuja: our hosted "Witness Cloud Africa".</p>
+        <p><b>Who does what:</b> Pantech provides servers, storage, backups and power resilience. PegBit deploys, operates and supports Witness.</p>
+        <p><b>Money:</b> PegBit pays Pantech for infrastructure, possibly at partner rates, and charges clients for Witness.</p>
+        <p><b>Effort:</b> low to medium. <b>Time to start:</b> 2 to 4 weeks.</p>
+        <p class="pc"><span class="pro">For:</span> gives PegBit a credible in-country hosting answer straight away. <span class="con">Against:</span> single site, so serious clients need a backup site as well.</p>
+      </div>
+
+      <div class="option">
+        <h3><span class="num">3</span> Joint offer and co-selling</h3>
+        <p><b>What:</b> a packaged "Sovereign AI Governance" offer (Section 6), sold together to shared target customers, with joint pitches, proposals and events.</p>
+        <p><b>Who does what:</b> both sales teams. Pantech leads on infrastructure, PegBit on AI governance. One joint proposal.</p>
+        <p><b>Money:</b> each side bills its own part, or one side bills and shares (Section 9).</p>
+        <p><b>Effort:</b> medium. <b>Time to start:</b> 4 to 6 weeks.</p>
+        <p class="pc"><span class="pro">For:</span> the strongest pitch to regulated buyers, and bigger deals. <span class="con">Against:</span> needs both sides to commit sales time.</p>
+      </div>
+
+      <div class="option">
+        <h3><span class="num">4</span> Marketplace listing: Witness in Pantech's console</h3>
+        <p><b>What:</b> Witness appears in Pantech's console as an add-on ("AI governance"), next to databases and backup. Customers start it in a few clicks, from PegBit's signed release image.</p>
+        <p><b>Who does what:</b> PegBit provides the image, setup and support. Pantech lists it and bills it.</p>
+        <p><b>Money:</b> Pantech bills the customer and passes PegBit its share (or the reverse).</p>
+        <p><b>Effort:</b> medium (integration with Pantech's console and billing). <b>Time to start:</b> 2 to 3 months.</p>
+        <p class="pc"><span class="pro">For:</span> self-service distribution to every Pantech customer. <span class="con">Against:</span> depends on Pantech's customer base growing.</p>
+      </div>
+
+      <div class="option">
+        <h3><span class="num">5</span> Reseller agreement</h3>
+        <p><b>What:</b> Pantech resells Witness licences to its customers under PegBit's name.</p>
+        <p><b>Who does what:</b> Pantech sells and does first-line support. PegBit trains Pantech's team and handles second-line support and product.</p>
+        <p><b>Money:</b> Pantech buys at a partner discount and sells at list price.</p>
+        <p><b>Effort:</b> medium. <b>Time to start:</b> 1 to 2 months (training and sales materials).</p>
+        <p class="pc"><span class="pro">For:</span> Pantech's sales reach, with local billing in naira. <span class="con">Against:</span> PegBit is further from the customer.</p>
+      </div>
+
+      <div class="option">
+        <h3><span class="num">6</span> Managed service: Pantech runs Witness for its customers</h3>
+        <p><b>What:</b> Pantech offers "managed AI governance". Its team operates Witness for clients: updates, backups, monitoring, the watchdog.</p>
+        <p><b>Who does what:</b> Pantech operates it, after PegBit certifies the team. PegBit supplies product, releases and escalation support.</p>
+        <p><b>Money:</b> Pantech charges a monthly service fee and pays PegBit per workspace or per agent.</p>
+        <p><b>Effort:</b> medium to high (training, runbooks, shared on-call). <b>Time to start:</b> 3 months.</p>
+        <p class="pc"><span class="pro">For:</span> recurring revenue for both, and suits customers without technical teams. <span class="con">Against:</span> PegBit's reputation rests on Pantech's operations.</p>
+      </div>
+
+      <div class="option">
+        <h3><span class="num">7</span> White label (OEM)</h3>
+        <p><b>What:</b> Witness is sold under Pantech's brand, e.g. "Pantech AI Assurance, powered by PegBit Witness".</p>
+        <p><b>Who does what:</b> PegBit provides a branded build. Pantech owns the customer relationship.</p>
+        <p><b>Money:</b> a licence fee per installation or a revenue share.</p>
+        <p><b>Effort:</b> high. <b>Time to start:</b> 3 to 6 months.</p>
+        <p class="pc"><span class="pro">For:</span> deep integration into Pantech's platform. <span class="con">Against:</span> PegBit's brand is hidden, which is early to give up. Consider this later, not first.</p>
+      </div>
+
+      <div class="option">
+        <h3><span class="num">8</span> Technical integration</h3>
+        <p><b>What:</b> make the two products work well together.</p>
+        <ul>
+          <li>Witness's off-server receipt copies go to Pantech object storage, using Object Lock if Pantech supports it.</li>
+          <li>Evidence backups use Pantech's backup service.</li>
+          <li>A ready-made Pantech deployment template for Witness.</li>
+          <li>Witness alerts can feed Pantech's monitoring.</li>
+        </ul>
+        <p><b>Who does what:</b> engineers on both sides; most of the work is on PegBit's side.</p>
+        <p><b>Money:</b> none directly; it underpins options 2 to 6.</p>
+        <p><b>Effort:</b> low to medium. <b>Time to start:</b> 2 to 6 weeks.</p>
+        <p class="pc"><span class="pro">For:</span> evidence and proof stay fully in-country. <span class="con">Against:</span> depends on Pantech's storage features.</p>
+      </div>
+
+      <div class="option">
+        <h3><span class="num">9</span> Pantech as a Witness customer</h3>
+        <p><b>What:</b> Pantech uses Witness for its own AI. That could be operations assistants, support agents, or automation on its infrastructure, guarded against stopping or bypassing controls.</p>
+        <p><b>Who does what:</b> PegBit deploys and supports; Pantech becomes a reference customer.</p>
+        <p><b>Money:</b> a standard licence, possibly discounted as a design partner.</p>
+        <p><b>Effort:</b> low. <b>Time to start:</b> 2 weeks.</p>
+        <p class="pc"><span class="pro">For:</span> a reference ("the data centre trusts it") and real feedback. <span class="con">Against:</span> only relevant if Pantech uses AI agents.</p>
+      </div>
+
+      <div class="option">
+        <h3><span class="num">10</span> Strategic alliance</h3>
+        <p><b>What:</b> a deeper, long-term tie: joint grant and funding applications (digital-sovereignty and AI-safety funds), joint public-sector bids, shared events, and possibly a joint venture for "Sovereign AI Africa" later.</p>
+        <p><b>Who does what:</b> leadership on both sides.</p>
+        <p><b>Money:</b> to be agreed; grants and public contracts can fund the work.</p>
+        <p><b>Effort:</b> high. <b>Time to start:</b> 6 months or more.</p>
+        <p class="pc"><span class="pro">For:</span> big upside if both companies grow. <span class="con">Against:</span> too early until the pilot proves the fit.</p>
+      </div>
+    </section>
+
+    <section class="part" id="compare">
+      <div class="kicker">Comparison</div>
+      <h2>Options side by side</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Option</th><th>Effort</th><th>Time to start</th><th>Revenue potential</th><th>Risk</th><th>When</th></tr>
+        <tr><td>1 Referral</td><td>Very low</td><td>2 weeks</td><td>Low</td><td>Very low</td><td>Now</td></tr>
+        <tr><td>2 Hosting on Pantech</td><td>Low–medium</td><td>2–4 weeks</td><td>Medium</td><td>Low</td><td>Now</td></tr>
+        <tr><td>3 Joint offer and co-selling</td><td>Medium</td><td>4–6 weeks</td><td>High</td><td>Low</td><td>Now</td></tr>
+        <tr><td>4 Marketplace listing</td><td>Medium</td><td>2–3 months</td><td>Medium–high</td><td>Low</td><td>After pilot</td></tr>
+        <tr><td>5 Reseller</td><td>Medium</td><td>1–2 months</td><td>Medium–high</td><td>Medium</td><td>After pilot</td></tr>
+        <tr><td>6 Managed service</td><td>Medium–high</td><td>3 months</td><td>High, recurring</td><td>Medium</td><td>Later</td></tr>
+        <tr><td>7 White label</td><td>High</td><td>3–6 months</td><td>High</td><td>Medium–high</td><td>Much later</td></tr>
+        <tr><td>8 Technical integration</td><td>Low–medium</td><td>2–6 weeks</td><td>Enabler</td><td>Low</td><td>Now</td></tr>
+        <tr><td>9 Pantech as customer</td><td>Low</td><td>2 weeks</td><td>Low</td><td>Very low</td><td>Now, if relevant</td></tr>
+        <tr><td>10 Strategic alliance</td><td>High</td><td>6+ months</td><td>Highest</td><td>High</td><td>Later</td></tr>
+      </table></div>
+    </section>
+
+    <section class="part" id="offer">
+      <div class="kicker">The product</div>
+      <h2>The joint offer: "Sovereign AI Governance"</h2>
+      <p>A working name for what we'd sell together.</p>
+      <div class="grid">
+        <div class="card"><h4>Starter (pilot)</h4><ul><li>Witness on one Pantech VM, in watch-only mode</li><li>Up to 5 agents</li><li>Evidence and receipt copies in Abuja</li><li>30-day supervised pilot with weekly reviews</li><li>Auditor report at the end</li></ul></div>
+        <div class="card"><h4>Business</h4><ul><li>Dedicated Witness on Pantech, with blocking switched on</li><li>Company login, two-person approval</li><li>Personal-data checks configured for NDPA</li><li>Daily backups, off-server receipt copies</li><li>Watchdog and alerts to the client's tools</li></ul></div>
+        <div class="card"><h4>Regulated</h4><ul><li>Dedicated server, isolated rack</li><li>Separate staging and production</li><li>A backup site outside the main building</li><li>Quarterly evidence review and auditor pack</li><li>Named support contacts on both sides</li></ul></div>
+      </div>
+      <p><b>The promise to the customer:</b> "Your AI agents are checked before they act, every action is recorded and independently time-stamped, and all of it stays in Nigeria."</p>
+      <div class="note"><b>Be clear about one detail</b>Witness's time stamps come from DigiCert, outside Nigeria. Only a fingerprint (a short code made from the data) leaves the country, never the data. For clients who need nothing to leave at all, we'd add a Nigerian or African time-stamp authority when one is available.</div>
+    </section>
+
+    <section class="part" id="customers">
+      <div class="kicker">Market</div>
+      <h2>Who we'd sell to</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Customer type</th><th>Why the joint offer fits</th></tr>
+        <tr><td>Banks and fintech</td><td>Central bank and data-protection expectations; AI used in credit, fraud and customer service; data residency questions from regulators</td></tr>
+        <tr><td>Insurance</td><td>AI in claims and underwriting; disputes need evidence</td></tr>
+        <tr><td>Telecoms</td><td>Customer-service agents with account access; large personal-data holdings</td></tr>
+        <tr><td>Government and agencies</td><td>Sovereignty requirements; public accountability for AI decisions</td></tr>
+        <tr><td>Healthcare</td><td>Patient data must stay protected; AI for records and appointments</td></tr>
+        <tr><td>Faith and charity organisations</td><td>Sensitive personal data, such as prayer requests; Global Prayer Altar is already a pilot</td></tr>
+        <tr><td>Software companies building AI products</td><td>Need to show their clients that the AI is controlled and data stays local</td></tr>
+      </table></div>
+    </section>
+
+    <section class="part" id="tech">
+      <div class="kicker">Technical</div>
+      <h2>How it works technically</h2>
+      <ol>
+        <li><b>Deploy:</b> Witness runs from PegBit's signed release image on a Pantech VM or dedicated server. It needs Docker or Kubernetes, and 2 CPUs and 2 GB of memory is enough for a pilot.</li>
+        <li><b>Store:</b> evidence sits on the server's disk and is backed up with Pantech's backup service. Time-stamp receipts are copied to Pantech object storage.</li>
+        <li><b>Separate:</b> the client's AI agents run on different machines from Witness. A firewall lets the agents reach AI providers only through Witness (see PegBit's separation guide).</li>
+        <li><b>Connect:</b> the client points its agents at the Witness gateway, or uses the SDKs.</li>
+        <li><b>Watch:</b> PegBit's watchdog runs from a different machine, ideally outside the Pantech building, and alerts if Witness goes quiet.</li>
+        <li><b>Update:</b> new Witness versions are pulled as signed images, staging first.</li>
+      </ol>
+      <div class="table-wrap"><table>
+        <tr><th>Need from Pantech</th><th>Why</th><th>Known?</th></tr>
+        <tr><td>VMs or dedicated servers with Docker</td><td>To run Witness</td><td>Yes (website)</td></tr>
+        <tr><td>S3-compatible storage</td><td>Receipt copies</td><td>Yes (website)</td></tr>
+        <tr><td>Object Lock (write-once) on storage</td><td>So receipts can't be deleted</td><td><b>To confirm</b></td></tr>
+        <tr><td>Private networking and firewall rules</td><td>Separate agents from Witness; one way out</td><td>Firewalls per rack (website); details to confirm</td></tr>
+        <tr><td>Outbound internet to DigiCert</td><td>Time stamps</td><td>To confirm</td></tr>
+        <tr><td>Encryption at rest</td><td>Protect evidence on disk</td><td>Backups are encrypted at rest (website); disks to confirm</td></tr>
+        <tr><td>Uptime commitment</td><td>Customer service levels</td><td>An SLA page exists; terms to read</td></tr>
+      </table></div>
+    </section>
+
+    <section class="part" id="money">
+      <div class="kicker">Commercial</div>
+      <h2>Commercial models</h2>
+      <p>Starting points for discussion, not agreed terms.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Model</th><th>How it works</th><th>Typical starting point</th></tr>
+        <tr><td>Referral fee</td><td>The referring side earns a share of the first year's revenue</td><td>10–15% of first-year contract value</td></tr>
+        <tr><td>Reseller margin</td><td>Pantech buys Witness at a discount and sells at list price</td><td>20–30% discount off list</td></tr>
+        <tr><td>Marketplace share</td><td>Pantech bills through its console and keeps a share</td><td>15–25% to Pantech</td></tr>
+        <tr><td>Managed service</td><td>Pantech charges a service fee and pays PegBit per workspace or agent</td><td>To set from pilot costs</td></tr>
+        <tr><td>Infrastructure</td><td>PegBit pays Pantech for hosting Witness Cloud Africa</td><td>Partner rates on Pantech list prices</td></tr>
+        <tr><td>Design partner</td><td>Early customers get reduced prices in return for feedback and a case study</td><td>Discounted first year</td></tr>
+      </table></div>
+      <ul>
+        <li><b>Billing currency:</b> naira for Nigerian customers, which matches Pantech's model.</li>
+        <li><b>Who owns the customer:</b> agree per deal. The default is that the side that found the customer leads.</li>
+        <li><b>Exclusivity:</b> avoid it at first. Revisit after a year if the partnership is working.</li>
+      </ul>
+    </section>
+
+    <section class="part" id="plan">
+      <div class="kicker">Recommendation</div>
+      <h2>Recommended path</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Phase</th><th>When</th><th>What</th><th>Success looks like</th></tr>
+        <tr><td><b>1. Get to know each other</b></td><td>Weeks 1–2</td><td>Intro call, site visit to Katampe, mutual NDA, technical checks (Section 11)</td><td>Both sides want to proceed; technical needs confirmed</td></tr>
+        <tr><td><b>2. Joint pilot</b></td><td>Weeks 3–10</td><td>Witness on Pantech (options 2 and 8), with one Nigerian fintech, bank or charity, in watch-only mode, then blocking</td><td>Pilot customer satisfied; evidence verified; case study agreed</td></tr>
+        <tr><td><b>3. Go to market</b></td><td>Months 3–6</td><td>Co-selling with the joint offer (option 3), plus referrals (option 1)</td><td>3–5 joint opportunities; 1–2 paying customers</td></tr>
+        <tr><td><b>4. Scale</b></td><td>Months 6–12</td><td>Marketplace listing or reseller agreement (options 4 and 5); consider managed service (option 6)</td><td>Self-service sign-ups; recurring revenue</td></tr>
+        <tr><td><b>5. Review</b></td><td>Month 12</td><td>Decide on a deeper alliance, white label or joint venture (options 7 and 10)</td><td>Clear evidence the partnership grows both companies</td></tr>
+      </table></div>
+    </section>
+
+    <section class="part" id="checks">
+      <div class="kicker">Due diligence</div>
+      <h2>Checks before committing</h2>
+      <ul class="checks">
+        <li>Company registration (CAC), directors and ownership</li>
+        <li>Uptime history and status-page record; the SLA and its credits</li>
+        <li>Power: grid, generators, fuel, UPS, and how long they run without grid power</li>
+        <li>Network: carriers, redundancy, internet exchange connection</li>
+        <li>Physical security and access control at the site</li>
+        <li>Certifications or plans for them (ISO 27001, Uptime Institute tier, PCI DSS)</li>
+        <li>Data processing agreement (DPA) terms and NDPA compliance</li>
+        <li>Object Lock support on object storage</li>
+        <li>Disaster recovery: what happens if the building is unavailable?</li>
+        <li>Insurance and liability limits</li>
+        <li>References from current customers</li>
+        <li>Financial stability and runway</li>
+      </ul>
+    </section>
+
+    <section class="part" id="risks">
+      <div class="kicker">Risks</div>
+      <h2>Risks and answers</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Risk</th><th>How we handle it</th></tr>
+        <tr><td>Single building: no failover if it's down</td><td>Pilots are fine. For regulated clients, add a second site or keep an off-site copy of evidence and receipts (Witness supports this already).</td></tr>
+        <tr><td>Early-stage partner with little track record</td><td>Start with low-commitment options (referral, pilot); avoid exclusivity; complete the checks above.</td></tr>
+        <tr><td>Power reliability in Nigeria</td><td>Confirm their power design; Witness fails safe and the watchdog alerts on outages.</td></tr>
+        <tr><td>Witness's time stamps use a foreign authority</td><td>Only fingerprints leave the country. Be upfront, and add an African time-stamp authority when one is available.</td></tr>
+        <tr><td>Brand confusion in white label</td><td>Keep "powered by PegBit Witness" visible; delay white label.</td></tr>
+        <tr><td>Support responsibilities unclear</td><td>A written support matrix: who answers what, how fast, and escalation paths.</td></tr>
+        <tr><td>Confidentiality</td><td>A mutual NDA before sharing customer names, pricing or technical detail.</td></tr>
+      </table></div>
+    </section>
+
+    <section class="part" id="questions">
+      <div class="kicker">First call</div>
+      <h2>Questions for the first call</h2>
+      <ol>
+        <li>Who are your customers today, and are any of them using or planning AI agents?</li>
+        <li>Do your customers ask about AI governance, NDPA compliance or audit evidence?</li>
+        <li>Does your object storage support Object Lock (write-once)?</li>
+        <li>What does your SLA guarantee, and what's your uptime record so far?</li>
+        <li>How is power resilience handled, and is a second site planned?</li>
+        <li>Do you have a marketplace or partner programme in your console?</li>
+        <li>How do you prefer to work with software partners: referral, reseller or managed?</li>
+        <li>Would you consider a joint pilot with one customer in the next two months?</li>
+        <li>Do you use AI agents in your own operations?</li>
+        <li>Who would be our day-to-day contact?</li>
+      </ol>
+    </section>
+
+    <section class="part" id="next">
+      <div class="kicker">Next steps</div>
+      <h2>Next steps</h2>
+      <ol>
+        <li>PegBit sends a short introduction and asks for a 30-minute call.</li>
+        <li>On the call: present Witness in 5 minutes, ask the questions above, and agree on a site visit.</li>
+        <li>Sign a mutual NDA.</li>
+        <li>Agree the pilot scope, the pilot customer and the success criteria.</li>
+        <li>Run the pilot; meet every two weeks.</li>
+        <li>Decide the longer-term model from the pilot results.</li>
+      </ol>
+      <div class="say"><b>One line for the introduction</b>Pantech keeps Africa's data in Africa. PegBit Witness keeps Africa's AI under control, with the proof held in Africa too. Together we can offer regulated organisations both, in one package.</div>
+    </section>
+
+    <footer>Draft prepared 4 November 2026 by PegBit Studio. Based on Pantech Dynamics' public website; nothing has been discussed with or confirmed by Pantech. Commercial figures are starting points for negotiation, not offers.</footer>
+  </main>
+</div>
+<script>
+  (function () {
+    var root = document.documentElement;
+    try { var saved = localStorage.getItem("witness-guide-theme"); if (saved) root.dataset.theme = saved; } catch (e) {}
+    document.getElementById("theme-btn").addEventListener("click", function () {
+      var dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      root.dataset.theme = dark ? "light" : "dark";
+      try { localStorage.setItem("witness-guide-theme", root.dataset.theme); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>

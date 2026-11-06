@@ -25,6 +25,7 @@ function stageOutput(targetDir) {
   // 1. Root index.html and dashboard
   fs.copyFileSync(path.join(rootDir, "index.html"), path.join(targetDir, "index.html"));
   fs.copyFileSync(path.join(rootDir, "index.html"), path.join(targetDir, "dashboard.html"));
+  fs.copyFileSync(path.join(rootDir, "index.html"), path.join(targetDir, "demo.html"));
 
   // 2. Verifier (flat and folder)
   fs.copyFileSync(path.join(rootDir, "verifier", "index.html"), path.join(targetDir, "verifier.html"));
@@ -73,8 +74,9 @@ const vercelConfig = {
       continue: true,
     },
     { src: "/", dest: "/home.html" },
+    { src: "/demo", dest: "/demo.html" },
+    { src: "/dashboard", dest: "/dashboard.html" },
     { src: "/console", status: 308, headers: { Location: "/console/" } },
-    { src: "/dashboard", status: 308, headers: { Location: "/console/" } },
     { src: "/classic", dest: "/index.html" },
     { src: "/verifier", dest: "/verifier.html" },
     { src: "/brief", dest: "/brief.html" },
