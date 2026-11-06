@@ -1204,12 +1204,12 @@
       <pre class="code-pre" id="code-proxy"><code># Run Witness Reverse Proxy locally or in your Kubernetes cluster
 docker run -d -p 3001:3001   -e WITNESS_PORT=3001   -e WITNESS_TARGET_URL=http://your-agent-engine:8000   -v witness-data:/app/data   pegbit/witness:latest
 
-# Point your agents at http://localhost:3001 instead of direct tools</code></pre>
+# Route agent traffic through your Witness proxy or VPC ingress</code></pre>
 
       <pre class="code-pre" id="code-python" style="display:none;"><code># Python SDK: Intercept agent tool calls with zero friction
 from pegbit_witness import WitnessClient
 
-witness = WitnessClient(endpoint="http://localhost:3001", access_key="wtk_prod_live")
+witness = WitnessClient(endpoint="https://witness.yourdomain.com", access_key=os.environ["WITNESS_API_KEY"])
 
 # Intercept and record an action before dispatch
 with witness.record_action(agent_id="credit-bot", tool="wire_transfer") as action:
@@ -1222,7 +1222,7 @@ with witness.record_action(agent_id="credit-bot", tool="wire_transfer") as actio
 import { WitnessGuard } from "@pegbit/witness";
 
 const guard = new WitnessGuard({
-  endpoint: "http://localhost:3001",
+  endpoint: "https://witness.yourdomain.com",
   tenantId: "corp-production"
 });
 
@@ -1240,7 +1240,7 @@ if (decision.allowed) {
 }</code></pre>
 
       <pre class="code-pre" id="code-curl" style="display:none;"><code># Verify a chain offline via REST or CLI
-curl -X POST http://localhost:3001/api/verify   -H "Content-Type: application/json"
+curl -X POST https://witness.yourdomain.com/api/verify   -H "Content-Type: application/json"
 
 # Response verifies complete SHA-256 Merkle proofs:
 # {"ok": true, "chain": {"totalEntries": 4812, "verifiedAt": "2026-11-06T12:00:00Z"}}</code></pre>
