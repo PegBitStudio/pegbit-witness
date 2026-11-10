@@ -32,7 +32,9 @@ const server = http.createServer((req, res) => {
   } else if (pathname === "/") {
     pathname = "/home.html";
   } else if (pathname === "/classic") {
-    pathname = "/index.html";
+    res.writeHead(308, { Location: "/console/" });
+    res.end();
+    return;
   } else if (pathname === "/verifier") {
     pathname = "/verifier.html";
   } else if (pathname === "/brief") {

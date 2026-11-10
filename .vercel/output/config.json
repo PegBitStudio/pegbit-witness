@@ -39,7 +39,10 @@
     },
     {
       "src": "/classic",
-      "dest": "/index.html"
+      "status": 308,
+      "headers": {
+        "Location": "/console/"
+      }
     },
     {
       "src": "/verifier",

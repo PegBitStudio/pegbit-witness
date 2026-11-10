@@ -5,14 +5,15 @@ const rootDir = process.cwd();
 
 console.log("[Build] Staging assets for Vercel Build Output API v3...");
 
-function copyDir(src, dest) {
+function copyDir(src, dest, skip = () => false) {
   fs.mkdirSync(dest, { recursive: true });
   const entries = fs.readdirSync(src, { withFileTypes: true });
   for (const entry of entries) {
+    if (skip(entry.name)) continue;
     const srcPath = path.join(src, entry.name);
     const destPath = path.join(dest, entry.name);
     if (entry.isDirectory()) {
-      copyDir(srcPath, destPath);
+      copyDir(srcPath, destPath, skip);
     } else {
       fs.copyFileSync(srcPath, destPath);
     }
@@ -22,8 +23,7 @@ function copyDir(src, dest) {
 function stageOutput(targetDir) {
   fs.mkdirSync(targetDir, { recursive: true });
   
-  // 1. Root index.html (classic dashboard)
-  fs.copyFileSync(path.join(rootDir, "index.html"), path.join(targetDir, "index.html"));
+  // 1. The old "classic" dashboard (root index.html) is retired: /classic redirects to the console.
 
   // 2. Verifier (flat and folder)
   fs.copyFileSync(path.join(rootDir, "verifier", "index.html"), path.join(targetDir, "verifier.html"));
@@ -51,9 +51,9 @@ function stageOutput(targetDir) {
   // 6. Witness Console (the new dashboard)
   copyDir(path.join(rootDir, "console"), path.join(targetDir, "console"));
 
-  // 7. Demo
+  // 7. Demo evidence files only. The generated HTML reports are not published: their wording needs review first.
   if (fs.existsSync(path.join(rootDir, "data", "demo"))) {
-    copyDir(path.join(rootDir, "data", "demo"), path.join(targetDir, "demo"));
+    copyDir(path.join(rootDir, "data", "demo"), path.join(targetDir, "demo"), (name) => name.endsWith(".html"));
   }
 }
 
@@ -82,7 +82,7 @@ const vercelConfig = {
     { src: "/console", status: 308, headers: { Location: "/console/" } },
     { src: "/dashboard", status: 308, headers: { Location: "/console/" } },
     { src: "/demo", status: 308, headers: { Location: "/console/" } },
-    { src: "/classic", dest: "/index.html" },
+    { src: "/classic", status: 308, headers: { Location: "/console/" } },
     { src: "/verifier", dest: "/verifier.html" },
     { src: "/brief", dest: "/brief.html" },
     { src: "/proposal", dest: "/proposal.html" },

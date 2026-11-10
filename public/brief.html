@@ -1,429 +1,147 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PegBit Witness™ — Executive One-Pager &amp; Fact Sheet</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
-<style>
-:root {
-  --primary: #0F172A;
-  --accent: #2563EB;
-  --accent-glow: rgba(37, 99, 235, 0.08);
-  --success: #059669;
-  --success-bg: rgba(5, 150, 105, 0.08);
-  --warning: #D97706;
-  --bg: #F8FAFC;
-  --card-bg: #FFFFFF;
-  --border: #E2E8F0;
-  --text-main: #0F172A;
-  --text-muted: #64748B;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-}
-
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body {
-  font-family: var(--font-sans);
-  background: var(--bg);
-  color: var(--text-main);
-  line-height: 1.5;
-  font-size: 14px;
-  -webkit-font-smoothing: antialiased;
-}
-
-.sheet {
-  max-width: 1024px;
-  margin: 32px auto;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 40px;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05);
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding-bottom: 24px;
-  border-bottom: 2px solid var(--border);
-  margin-bottom: 24px;
-}
-
-.brand-badge {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent);
-  background: var(--accent-glow);
-  padding: 4px 10px;
-  border-radius: 4px;
-  display: inline-block;
-  margin-bottom: 8px;
-  border: 1px solid rgba(37, 99, 235, 0.2);
-}
-
-h1 {
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--primary);
-  line-height: 1.2;
-}
-
-.subtitle {
-  font-size: 14px;
-  color: var(--text-muted);
-  font-weight: 500;
-  margin-top: 4px;
-}
-
-.header-meta {
-  text-align: right;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.header-meta strong {
-  color: var(--primary);
-  display: block;
-  font-size: 12px;
-}
-
-.grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-bottom: 24px;
-}
-
-.grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.section-title {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.section-title::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-
-.callout-box {
-  background: #FFFBEB;
-  border: 1px solid #FDE68A;
-  border-left: 4px solid var(--warning);
-  padding: 14px 18px;
-  border-radius: 6px;
-  font-size: 13px;
-  color: #78350F;
-  margin-bottom: 24px;
-}
-
-.card {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 16px;
-  background: #FAFAFB;
-}
-
-.card h3 {
-  font-size: 14px;
-  font-weight: 700;
-  margin-bottom: 6px;
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.card p {
-  font-size: 12.5px;
-  color: #475569;
-  line-height: 1.45;
-}
-
-.ladder-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: 24px;
-  font-size: 12.5px;
-}
-
-.ladder-table th, .ladder-table td {
-  padding: 10px 14px;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-}
-
-.ladder-table th {
-  background: #F1F5F9;
-  color: var(--primary);
-  font-weight: 700;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.ladder-table tr:hover {
-  background: #F8FAFC;
-}
-
-.tag {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.tag-blue { background: #DBEAFE; color: #1E40AF; }
-.tag-green { background: #D1FAE5; color: #065F46; }
-.tag-purple { background: #EDE9FE; color: #5B21B6; }
-
-.compliance-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.comp-item {
-  border: 1px solid var(--border);
-  padding: 12px;
-  border-radius: 6px;
-  background: #FFFFFF;
-}
-
-.comp-item .law {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 11px;
-  color: var(--accent);
-}
-
-.comp-item .desc {
-  font-size: 11.5px;
-  color: #64748B;
-  margin-top: 4px;
-}
-
-.pilot-banner {
-  background: linear-gradient(135deg, #0F172A, #1E293B);
-  color: #FFFFFF;
-  border-radius: 8px;
-  padding: 20px 24px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.pilot-banner h4 {
-  font-size: 16px;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-
-.pilot-banner p {
-  font-size: 12.5px;
-  color: #94A3B8;
-  max-width: 600px;
-}
-
-.pilot-banner .cta {
-  background: var(--accent);
-  color: white;
-  padding: 10px 18px;
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 12.5px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-@media print {
-  body { background: white; }
-  .sheet {
-    box-shadow: none;
-    border: none;
-    margin: 0;
-    padding: 0;
-    max-width: 100%;
-  }
-  .pilot-banner {
-    background: #0F172A !important;
-    color: white !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-}
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Executive Brief — PegBit Witness™</title>
+<meta name="description" content="A one-page brief on PegBit Witness: tamper-evident evidence and control for AI agents. In pilot now.">
+<link rel="canonical" href="https://witness.pegbitstudio.com/brief">
+<meta name="theme-color" content="#07090e">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PegBit Witness">
+<meta property="og:title" content="Executive Brief — PegBit Witness™">
+<meta property="og:description" content="A one-page brief on PegBit Witness: tamper-evident evidence and control for AI agents. In pilot now.">
+<meta property="og:url" content="https://witness.pegbitstudio.com/brief">
+<meta property="og:image" content="https://witness.pegbitstudio.com/assets/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d76f7'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-
-<div class="sheet">
-  <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--border);font-size:12.5px;">
-    <a href="/" style="color:var(--text-muted);text-decoration:none;display:flex;align-items:center;gap:6px;font-weight:600;">
-      ← Return to Main Site
+<div class="glow-mesh"></div>
+<div class="wrap">
+  <header class="site-header">
+    <a href="/" class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6d76f7"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>PegBit Witness™</span>
     </a>
-    <div style="display:flex;gap:14px;">
-      <a href="/console/" style="color:var(--accent);text-decoration:none;font-weight:600;">Witness Console (Live Demo)</a>
-      <a href="/verifier" style="color:var(--text-muted);text-decoration:none;">Offline Verifier</a>
-      <a href="/proposal" style="color:var(--text-muted);text-decoration:none;">Technical Proposal</a>
-    </div>
-  </div>
-
-  <!-- Header -->
-  <header class="header">
-    <div>
-      <span class="brand-badge">Enterprise Executive Brief</span>
-      <h1>PegBit Witness™</h1>
-      <p class="subtitle">Tamper-Evident Evidence and Control for Enterprise AI</p>
-    </div>
-    <div class="header-meta">
-      <strong>Target: Board Risk Committees, CROs &amp; CISOs</strong>
-      Status: Pilot-ready (v1.1)<br>
-      Maps to: ISO/IEC 42001 &amp; FRE 902(13)
-    </div>
+    <div class="badge-status"><span class="dot"></span><span>IN PILOT</span></div>
+    <nav class="header-nav">
+      <a href="/#features">Capabilities</a>
+      <a href="/#video">Demo Video</a>
+      <a href="/brief" aria-current="page">Executive Brief</a>
+      <a href="/verifier">Offline Verifier</a>
+      <a href="/console/" class="btn-nav">Open Console →</a>
+    </nav>
   </header>
 
-  <!-- The Regulatory Dilemma -->
-  <div class="callout-box">
-    <strong>The Regulatory Assurance Gap:</strong> Standard database logs, CloudWatch traces, and APM metrics lack cryptographic non-repudiation. During regulatory reviews and compliance assessments under the EU AI Act or ISO/IEC 42001, organizations struggle to demonstrate that high-risk AI logs were not altered, backdated, or deleted by internal administrators or compromised service accounts.
-  </div>
+  <main class="page">
+    <section class="page-hero">
+      <span class="page-tag">Executive Brief</span>
+      <h1>PegBit Witness™</h1>
+      <p class="page-lead">Tamper-evident evidence and control for AI agents.</p>
+      <div class="meta-grid">
+        <div class="meta-item"><div class="label">For</div><div class="val">Risk, security and legal leaders</div></div>
+        <div class="meta-item"><div class="label">Status</div><div class="val">In pilot (v1.1)</div></div>
+        <div class="meta-item"><div class="label">Deploys</div><div class="val">Your servers, or hosted</div></div>
+        <div class="meta-item"><div class="label">Evidence</div><div class="val">Supports audits and reviews</div></div>
+      </div>
+    </section>
 
-  <!-- Core Technological Pillars -->
-  <div class="section-title">Core Technological Architecture</div>
-  <div class="grid-3">
-    <div class="card">
-      <h3><span>🔒</span> Zero-Knowledge Split-Plane</h3>
-      <p>Customer PII, PHI, and prompt payloads remain strictly within your VPC under Customer-Managed Encryption Keys (CMEK). PegBit Witness processes and anchors only canonical SHA-256 state hashes.</p>
+    <div class="callout">
+      <strong>The gap:</strong> Ordinary logs (database logs, CloudWatch traces, APM metrics) can be edited by whoever runs the system. When a regulator or auditor asks what an AI agent did, it is hard to show that the record was not altered, backdated or deleted afterwards.
     </div>
-    <div class="card">
-      <h3><span>🔗</span> Immutable SHA-256 Chains</h3>
-      <p>Every AI decision, retrieval chunk, and model inference is linked via deterministic canonical JSON (RFC 8785) hash chaining. Any retrospective mutation breaks every subsequent block in the chain.</p>
-    </div>
-    <div class="card">
-      <h3><span>🏛️</span> External RFC 3161 Timestamping</h3>
-      <p>Periodic batches are synthesized into RFC 6962 Merkle trees and notarized against independent external RFC 3161 public Time Stamping Authorities, so a rolled-back or rebuilt log is detected by anyone, offline.</p>
-    </div>
-  </div>
 
-  <div class="grid-3">
-    <div class="card">
-      <h3><span>🛡️</span> Rogue Agent Containment</h3>
-      <p>Interprets MITRE ATLAS and OWASP agent breakout patterns. Blocks defense evasion, self-modification, unauthorized spawning, and instantly isolates rogue agents with an immutable kill-switch.</p>
+    <h2 class="sec">How it works</h2>
+    <div class="card-grid">
+      <div class="card"><h3>Your data stays with you</h3><p>Witness runs in your own environment and the evidence stays on your servers. The only thing sent to a public timestamp authority is a hash (a Merkle root).</p></div>
+      <div class="card"><h3>Tamper-evident hash chain</h3><p>Every tool call and model request is serialised as canonical JSON and linked to the one before it with SHA-256. Change an entry and the chain breaks from that point on.</p></div>
+      <div class="card"><h3>Public timestamps</h3><p>Batches of entries are built into Merkle trees (RFC 6962) and timestamped by an independent RFC 3161 authority, so a rolled-back or rebuilt log can be detected.</p></div>
     </div>
-    <div class="card">
-      <h3><span>✋</span> Human Approval &amp; Two-Person Rule</h3>
-      <p>Sensitive actions wait for a named person to approve or deny from the console. Critical operations support multi-approver consensus with fail-closed automatic expiration.</p>
+    <div class="card-grid">
+      <div class="card"><h3>Containment</h3><p>Blocks attempts to erase audit trails, start background jobs, change the agent's own rules or read credentials, and flags prompt injection. Findings carry OWASP and MITRE ATLAS reference tags. A person can freeze any agent.</p></div>
+      <div class="card"><h3>Human approval</h3><p>Sensitive actions wait for a named person to approve or deny them in the console. Chosen actions can require two different people. If no one answers in time, the action is refused.</p></div>
+      <div class="card"><h3>Alerts and personal data</h3><p>Alerts go to Sentinel and QRadar (CEF over syslog), Splunk HEC, Slack, Teams and webhooks. Personal data is fingerprinted instead of stored raw, with a log of which agents touched it.</p></div>
     </div>
-    <div class="card">
-      <h3><span>📡</span> Enterprise SIEM &amp; DLP</h3>
-      <p>Native CEF over syslog for Microsoft Sentinel, Splunk HEC, Slack &amp; Teams. Fingerprints personal data (GDPR/HIPAA) without storing raw plaintext customer payloads.</p>
-    </div>
-  </div>
 
-  <!-- The 5-Rung Commercial Ladder -->
-  <div class="section-title">The Enterprise Product Ladder</div>
-  <table class="ladder-table">
-    <thead>
-      <tr>
-        <th>Rung</th>
-        <th>Product Module</th>
-        <th>Core Capability &amp; Enterprise Value</th>
-        <th>Deployment</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Rung 1</strong></td>
-        <td><strong>Witness Core</strong></td>
-        <td>SHA-256 evidence chain, guarded gateway &amp; SDKs, injection detection, tool-call blocking, human approval, kill switch, offline verifier. <strong>Pilot-ready.</strong></td>
-        <td><span class="tag tag-blue">Drop-in Gateway</span></td>
-      </tr>
-      <tr>
-        <td><strong>Rung 2</strong></td>
-        <td><strong>Witness Assured</strong></td>
-        <td>Automated regression suite synthesis from live traffic &amp; model refusal drift alerts. <em>Early release.</em></td>
-        <td><span class="tag tag-blue">CI/CD Gate</span></td>
-      </tr>
-      <tr>
-        <td><strong>Rung 3</strong></td>
-        <td><strong>Witness Ground</strong></td>
-        <td>Deterministic citation verification; quarantines ungrounded hallucinations prior to user delivery. <em>Early release.</em></td>
-        <td><span class="tag tag-green">Real-time Gating</span></td>
-      </tr>
-      <tr>
-        <td><strong>Rung 4</strong></td>
-        <td><strong>Witness Route</strong></td>
-        <td>Multi-provider policy routing, automated failover, and GDPR/EU AI Act data residency gating. <em>Early release.</em></td>
-        <td><span class="tag tag-green">Smart Router</span></td>
-      </tr>
-      <tr>
-        <td><strong>Rung 5</strong></td>
-        <td><strong>Witness Sovereign</strong></td>
-        <td>Air-gapped on-premise appliance, enterprise HSM/PKCS#11 key management, full offline sovereignty. <em>Roadmap; container and Kubernetes deployment available today.</em></td>
-        <td><span class="tag tag-purple">Private Cloud / Bare Metal</span></td>
-      </tr>
-    </tbody>
-  </table>
+    <h2 class="sec">Product ladder</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Rung</th><th>Module</th><th>What it does</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1</strong></td><td><strong>Witness Core</strong></td><td>Hash-chained evidence, model gateway and SDKs, injection detection, tool-call blocking, human approval, kill switch and the offline verifier.</td><td><span class="tag built">Built · in pilot</span></td></tr>
+        <tr><td><strong>2</strong></td><td><strong>Witness Assured</strong></td><td>Builds regression tests from real traffic and flags changes in how a model refuses.</td><td><span class="tag early">Early prototype</span></td></tr>
+        <tr><td><strong>3</strong></td><td><strong>Witness Ground</strong></td><td>Checks that citations are real and holds back answers that are not grounded.</td><td><span class="tag early">Early prototype</span></td></tr>
+        <tr><td><strong>4</strong></td><td><strong>Witness Route</strong></td><td>Routes between model providers, fails over, and can limit by data-residency rules.</td><td><span class="tag early">Early prototype</span></td></tr>
+        <tr><td><strong>5</strong></td><td><strong>Witness Sovereign</strong></td><td>Isolated deployment inside your own cloud. Container and Kubernetes templates exist today.</td><td><span class="tag">Roadmap</span></td></tr>
+      </tbody>
+    </table></div>
 
-  <!-- Regulatory Compliance Mapping -->
-  <div class="section-title">Regulatory &amp; Statutory Compliance Crosswalk</div>
-  <div class="compliance-grid">
-    <div class="comp-item">
-      <div class="law">EU AI Act Art. 12 &amp; 19</div>
-      <div class="desc">Automatic, unalterable event logging of high-risk AI operations throughout lifecycle.</div>
+    <h2 class="sec">How the evidence is used</h2>
+    <div class="law-grid">
+      <div class="law-item"><div class="law">A sealed record</div><div class="desc">Every action, decision, approval and freeze is a sealed entry.</div></div>
+      <div class="law-item"><div class="law">Public timestamps</div><div class="desc">Independent RFC 3161 timestamps on batches of entries.</div></div>
+      <div class="law-item"><div class="law">Offline verifier</div><div class="desc">Anyone can recompute every hash in a browser, with no account.</div></div>
+      <div class="law-item"><div class="law">Reports</div><div class="desc">Export the evidence and a PDF report for reviews.</div></div>
     </div>
-    <div class="comp-item">
-      <div class="law">ISO/IEC 42001:2023</div>
-      <div class="desc">Supports Clauses 9/10: continuous verification, traceability and tamper-evident audit records.</div>
-    </div>
-    <div class="comp-item">
-      <div class="law">NIST AI RMF 1.0</div>
-      <div class="desc">Govern 1.2 &amp; Measure 2.5: Verifiable tracking of model drift, validity, and decision provenance.</div>
-    </div>
-    <div class="comp-item">
-      <div class="law">FRE 902(13) / 902(14)</div>
-      <div class="desc">Self-authenticating digital records verified by cryptographic hash algorithms under international evidence and compliance standards.</div>
-    </div>
-  </div>
+    <div class="callout warn"><strong>What Witness is not.</strong> Witness produces evidence that supports audits and reviews. It does not certify that you comply with any law or standard, and it is not legal advice. Your auditors and counsel decide how the evidence fits your obligations.</div>
 
-  <!-- 30-Day Pilot Call to Action -->
-  <div class="pilot-banner">
-    <div>
-      <h4>Enterprise Pilot Program — 30-Day Production Proof of Value</h4>
-      <p>Deploy in 15 minutes via zero-code reverse proxy. Audit one high-risk AI workflow, test refusal drift, and receive a complete CRO Audit Readiness Package signed by external TSA.</p>
+    <div class="pilot-banner">
+      <div>
+        <h4>Pilot program: 30 days</h4>
+        <p>Start through the model gateway with assisted set-up. Record one AI workflow in watch-only mode, then switch on enforcement. You finish with the sealed evidence, timestamp receipts and a PDF report.</p>
+      </div>
+      <div class="pilot-actions">
+        <a class="btn secondary" href="/console/">Open the Console</a>
+        <a class="btn primary" href="mailto:info@pegbitstudio.com?subject=Witness%20pilot">Ask About A Pilot</a>
+      </div>
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <a href="/console/" class="cta" style="background:#0F172A;border:1px solid #334155;">Open Console Demo</a>
-      <a href="mailto:enterprise@pegbit.com" class="cta">Request Executive Pilot</a>
-    </div>
-  </div>
+  </main>
 
-  <footer style="margin-top:32px;padding-top:20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);flex-wrap:wrap;gap:8px;">
-    <span>© 2026 PegBit Technologies LTD · PegBit Witness™ · All Rights Reserved.</span>
-    <span>Supports ISO/IEC 42001 &amp; EU AI Act Compliance Standards</span>
+  <footer class="site-footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <div class="brand" style="margin-bottom:12px;">
+          <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6d76f7"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span style="font-size:16px;">PegBit Witness™</span>
+        </div>
+        <p style="color:var(--text-3);max-width:320px;font-size:13px;line-height:1.5;">
+          A tamper-evident evidence and control layer for AI agents, for security, risk and legal teams. In pilot now.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h5>Product</h5>
+        <ul>
+          <li><a href="/console/">Console (sample data)</a></li>
+          <li><a href="/verifier">Offline Verifier</a></li>
+          <li><a href="/#video">Demo Video</a></li>
+          <li><a href="/#sandbox">Simulator</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Learn More</h5>
+        <ul>
+          <li><a href="/#how">How It Works</a></li>
+          <li><a href="/#faq">Questions</a></li>
+          <li><a href="/brief">Executive Brief</a></li>
+          <li><a href="/proposal">Technical Proposal</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Company</h5>
+        <ul>
+          <li><a href="mailto:info@pegbitstudio.com">Contact</a></li>
+          <li><a href="mailto:info@pegbitstudio.com?subject=Witness%20pilot">Ask About A Pilot</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 PegBit Technologies LTD · PegBit Witness™ · All Rights Reserved.</span>
+      <span>In pilot · Sample data only on this site</span>
+    </div>
   </footer>
 </div>
 
