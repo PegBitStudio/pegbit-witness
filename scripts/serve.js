@@ -15,7 +15,9 @@ const MIME_TYPES = {
   ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
-  ".txt": "text/plain; charset=utf-8"
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+  ".mp4": "video/mp4"
 };
 
 const server = http.createServer((req, res) => {
@@ -37,6 +39,8 @@ const server = http.createServer((req, res) => {
     pathname = "/brief.html";
   } else if (pathname === "/proposal") {
     pathname = "/proposal.html";
+  } else if (pathname === "/privacy") {
+    pathname = "/privacy.html";
   }
 
   // Look in dist/ first, then root

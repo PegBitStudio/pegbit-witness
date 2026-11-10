@@ -41,6 +41,13 @@ function stageOutput(targetDir) {
   fs.copyFileSync(path.join(rootDir, "home", "index.html"), path.join(targetDir, "home.html"));
   fs.copyFileSync(path.join(rootDir, "404.html"), path.join(targetDir, "404.html"));
 
+  // 5b. Privacy page, robots.txt, sitemap.xml and the images and video the front page uses
+  fs.copyFileSync(path.join(rootDir, "privacy", "index.html"), path.join(targetDir, "privacy.html"));
+  copyDir(path.join(rootDir, "privacy"), path.join(targetDir, "privacy"));
+  fs.copyFileSync(path.join(rootDir, "robots.txt"), path.join(targetDir, "robots.txt"));
+  fs.copyFileSync(path.join(rootDir, "sitemap.xml"), path.join(targetDir, "sitemap.xml"));
+  copyDir(path.join(rootDir, "assets"), path.join(targetDir, "assets"));
+
   // 6. Witness Console (the new dashboard)
   copyDir(path.join(rootDir, "console"), path.join(targetDir, "console"));
 
@@ -79,6 +86,7 @@ const vercelConfig = {
     { src: "/verifier", dest: "/verifier.html" },
     { src: "/brief", dest: "/brief.html" },
     { src: "/proposal", dest: "/proposal.html" },
+    { src: "/privacy", dest: "/privacy.html" },
     { handle: "filesystem" },
     // Anything else is a mistyped address: say so instead of showing the classic dashboard.
     { src: "/(.*)", status: 404, dest: "/404.html" }

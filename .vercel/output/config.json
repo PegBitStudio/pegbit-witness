@@ -54,6 +54,10 @@
       "dest": "/proposal.html"
     },
     {
+      "src": "/privacy",
+      "dest": "/privacy.html"
+    },
+    {
       "handle": "filesystem"
     },
     {

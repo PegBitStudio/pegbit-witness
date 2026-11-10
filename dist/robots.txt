@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /classic
+Disallow: /demo/
+
+Sitemap: https://witness.pegbitstudio.com/sitemap.xml
