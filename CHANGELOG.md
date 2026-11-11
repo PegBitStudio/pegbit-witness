@@ -8,6 +8,19 @@ All notable changes to PegBit Witness. Versions follow [semantic versioning](htt
 
 Evidence, timestamp receipts, policy history and accounts always carry over between versions.
 
+## [Unreleased]
+
+### Fixed
+- **`witness watchdog --once` never reported an unreachable Witness.** It needed two failed checks in a row, but a single run only makes one, so it always said "All checks passed". One failed check now raises the alert.
+- **`witness serve` found no console** when started without `--dashboard`. It now looks for `dist/console/index.html`.
+- **The evidence report showed invented content:** a default signatory name, a hardware-module claim, a "PASS 100%" badge even for a broken chain, and every framework marked "MAPPED". Fields that are not supplied now say "Not provided", and the verdict follows the real result.
+
+### Changed
+- **Hosted starter policy** (`deploy/hosting/policy.default.json`): enforcing, no agents registered, no shared decoy values. It replaces the demo bank policy in the hosted setup.
+- **Hosted setup:** log rotation for the Witness container, and optional pass-through for the heartbeat and off-server receipt copy settings.
+- **Public site and hosted setup headers:** content security policy and two-year HSTS.
+- **Production runbook rewritten** to match how Witness is really deployed (`docs/PegBit_Witness_Production_Deployment_Runbook.md`).
+
 ## [1.1.0] - 2026-11-03
 
 ### Added

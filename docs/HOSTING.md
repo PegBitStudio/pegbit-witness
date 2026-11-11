@@ -94,5 +94,8 @@ Set `"mode": "watch"` in the policy (or switch it in the console under Policy & 
 - No SOC 2 report yet. Hosted pilots should be described as pilots.
 - One server per deployment. There is no clustering. Large customers should run
   their own instance (one per business unit if needed).
-- No SSO (SAML/OIDC) for the console yet; access is by key. Customers who need
-  SSO today can put Witness behind their identity-aware proxy.
+- Company login (OpenID Connect) and named accounts with authenticator codes are
+  built (see [SIGN_IN.md](SIGN_IN.md)), but have only been tried with a stand-in
+  provider, and SAML is not supported. Try your real provider before relying on it,
+  or put Witness behind your identity-aware proxy.
+- The production steps are in [PegBit_Witness_Production_Deployment_Runbook.md](PegBit_Witness_Production_Deployment_Runbook.md).

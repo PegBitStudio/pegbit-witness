@@ -3,6 +3,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
+import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -82,6 +83,19 @@ describe("Hosted defaults", () => {
     const r = await fetch(`${base}/v1/guard/decide`, { method: "POST", headers: auth, body: JSON.stringify({ agentId: "stranger", sessionId: "s1", tool: "read_file", args: { path: "a.txt" } }) });
     assert.equal(r.status, 403);
     assert.equal(((await r.json()) as { allowed: boolean }).allowed, false);
+  });
+});
+
+describe("The outside alarm", () => {
+  it("watchdog --once reports an unreachable Witness on the first failed check (cron mode)", () => {
+    const alertFile = path.join(root, "watchdog-alerts.jsonl");
+    const r = spawnSync(process.execPath, ["--experimental-strip-types", path.join(repo, "src", "cli.ts"), "watchdog", "--once", "--server", "http://127.0.0.1:1"], {
+      cwd: repo, encoding: "utf-8", timeout: 60_000, env: { ...process.env, WITNESS_ALERT_FILE: alertFile },
+    });
+    const output = `${r.stdout}${r.stderr}`;
+    assert.ok(/unreachable/i.test(output), `expected an unreachable alert, got: ${output}`);
+    assert.notEqual(r.status, 0, "a down Witness must not exit 0");
+    assert.ok(fs.existsSync(alertFile) && fs.readFileSync(alertFile, "utf-8").includes("unreachable"), "the alert must be sent");
   });
 });
 

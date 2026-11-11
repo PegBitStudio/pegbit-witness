@@ -519,6 +519,8 @@ EXAMPLES:
       ...(num("quiet-after") ? { quietAfterMin: num("quiet-after")! } : {}),
       ...(num("agent-quiet-after") ? { agentQuietAfterMin: num("agent-quiet-after")! } : {}),
       ...(num("anchor-late-after") ? { anchorLateAfterMin: num("anchor-late-after")! } : {}),
+      // A single run (cron) has no earlier check to compare with, so one failed check must already raise "unreachable".
+      ...(args.includes("--once") ? { unreachableAfter: 1 } : {}),
       alerts: new AlertDispatcher({ destinations: destinations.map(destinationFromConfig) }),
     });
     console.log(`[Watchdog] Checking ${opt("server") ?? process.env.WITNESS_URL ?? "http://127.0.0.1:3001"} every ${every}s; alerts to ${destinations.length} destination(s).`);
@@ -565,7 +567,7 @@ EXAMPLES:
       process.exit(1);
     }
     const proxyPort = opt("proxy-port");
-    const dashboardDir = opt("dashboard") ?? (fs.existsSync(path.resolve("dist/index.html")) ? path.resolve("dist") : undefined);
+    const dashboardDir = opt("dashboard") ?? (fs.existsSync(path.resolve("dist/console/index.html")) ? path.resolve("dist") : undefined);
     const port = Number(opt("port") ?? 3001);
     const workspaces = configPath ? loadWorkspaces(path.resolve(configPath)) : undefined;
     let secondOpinion: ReturnType<typeof import("./second-opinion.ts").anthropicSecondOpinion> | undefined;
