@@ -58,6 +58,10 @@ Each workspace gets one key per role, so the key an agent holds can never approv
 
 Give each key a `name` (a person or team). Approvals, freezes, unfreezes and policy changes made with that key are recorded under that name, whatever is typed in the console. The older single `apiKeyEnv` key still works and can do everything in its workspace; avoid giving it to agents.
 
+### Which mode the hosted setup runs in
+
+The hosted setup runs in **enforce** (blocking) mode, and each workspace's model gateway fails **closed**: if Witness cannot seal a call, the call is refused rather than passed through. The starter policy, `deploy/hosting/policy.default.json`, names no agents, so every tool call is blocked until you register your agents (Policy & integrations → Edit policy). It is never the demo policy, and it carries no decoy values: add your own. Use watch-only mode (next section) if you want recording first and blocking later.
+
 ### Watch-only mode for the first week
 
 Set `"mode": "watch"` in the policy (or switch it in the console under Policy & integrations → Edit policy). Witness then records what it would have blocked or held, alerts on it, and lets agents carry on. A manual freeze still stops an agent. Switch to `"enforce"` when the team is happy with the policy; the switch is sealed in the evidence. A single agent can override the workspace with its own `mode`.

@@ -22,7 +22,7 @@ We built **PegBit Witness™** to solve this:
 2. **Cryptographic Sealing:** Every decision is linked via deterministic hash chaining (RFC 8785 canonical JSON) and RFC 6962 Merkle trees.
 3. **Public timestamps:** Periodic batches are timestamped by independent RFC 3161 public authorities, so anyone can check what was recorded and when.
 
-We are running 30-day production pilots with Tier-1 risk teams—integrated in 15 minutes via a zero-code drop-in proxy.
+We run 30-day pilots with assisted set-up through a drop-in gateway.
 
 Do you have 10 minutes next Tuesday or Wednesday to review our architectural brief?
 
@@ -42,7 +42,7 @@ Following up on my note below.
 Most Model Risk teams we speak with assume their existing observability platforms (Datadog, Arize, LangSmith) satisfy governance requirements. However:
 - Observability platforms track *performance and latency*.
 - They do **not** provide cryptographic tamper-evidence or public timestamps.
-- Under ISO/IEC 42001:2023 (Clause 9/10) and EU AI Act (Art. 12/19), regulators require unalterable event logging that proves chain-of-custody.
+- Frameworks such as ISO/IEC 42001:2023 and the EU AI Act put weight on traceable event records, and ordinary logs are hard to show as unaltered.
 
 We published an independent, air-gapped HTML verifier that allows external auditors to drop an evidence file into a disconnected browser and verify cryptographic mathematical integrity in under 200ms.
 
@@ -91,8 +91,8 @@ When a clinical summarization copilot or automated prior-authorization pipeline 
 If patient encounter logs reside in mutable database tables, it is hard to show they were not changed, which matters for FRE 902(13) authentication and the HIPAA Security Rule §164.312(c)(2) (Data Integrity).
 
 **PegBit Witness™** provides clinical enterprises with an air-gapped, zero-knowledge cryptographic evidence layer:
-- **Zero PHI Exposure:** Patient notes and identifiable health data never leave your HIPAA-compliant VPC. Only SHA-256 hashes are anchored.
-- **Rung 3 Witness Ground:** Deterministic citation gating verifies whether medical assertions actually exist in reference records—quarantining ungrounded claims before clinicians see them.
+- **Patient data stays with you:** Patient notes and identifiable health data stay in your own environment. Only hashes are sent for timestamping.
+- **Rung 3 Witness Ground (early prototype):** Deterministic citation gating verifies whether medical assertions actually exist in reference records—quarantining ungrounded claims before clinicians see them.
 - **RFC 3161 Legal Notarization:** Decisions are batched and timestamped by public RFC 3161 timestamp authorities.
 
 Can we send over our Healthcare Technical Architecture Brief for your review?
@@ -112,7 +112,7 @@ One specific capability relevant to your clinical engineering team:
 
 When foundational models release silent upstream updates, prompt refusal rates and citation fidelity often drift without warning. 
 
-PegBit Witness includes **Witness Assured**: it automatically synthesizes regression test suites from production traffic and flags refusal drift before clinical releases reach production.
+PegBit Witness includes **Witness Assured** (early prototype): it synthesizes regression test suites from production traffic and flags refusal drift before clinical releases reach production.
 
 Would next Thursday work for a 15-minute briefing with our engineering lead?
 
@@ -135,8 +135,8 @@ With state insurance commissioners (e.g. NAIC Model Bulletin on AI) and the EU A
 If a disputed denial reaches litigation, traditional internal server logs are vulnerable to spoliation claims.
 
 **PegBit Witness™** delivers mathematical certainty:
-1. **Deterministic Citation Verification:** Proves that claim decisions were directly cited from policy clauses and uploaded evidence.
-2. **Immutable Chain of Custody:** Creates an unbroken SHA-256 hash chain anchored to independent public timestamp authorities.
+1. **Citation checking (early prototype):** Checks that claim decisions cite policy clauses and uploaded evidence.
+2. **Tamper-evident chain of custody:** Creates an unbroken SHA-256 hash chain anchored to independent public timestamp authorities.
 3. **Turnkey Deployment:** Drops into your existing Python or TypeScript claims services in 15 minutes with latency measured on your own traffic.
 
 Could I share our 2-page InsurTech Case Study detailing how a commercial carrier established an unassailable audit trail for claims processing?

@@ -55,7 +55,7 @@ async function runCiGate() {
   // 2. Summary & Exit
   console.log("\n▶ [Check 2/2] Governance & Pre-Deployment Policy Enforcement...");
   console.log(`  ✔ Chain Continuity: 100%`);
-  console.log(`  ✔ Tamper Resistance: PASS (FIPS SHA-256 compliant)`);
+  console.log(`  ✔ Tamper Resistance: PASS (SHA-256 hash chain verified)`);
   console.log(`  ✔ Drift Tolerance:   Within configured threshold (max: ${maxDrift})`);
 
   console.log("\n================================================================================");

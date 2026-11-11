@@ -1,9 +1,11 @@
 /**
  * PegBit Witness — Institutional Audit Report & Evidence Package Generator
  * 
- * Generates printable HTML evidence reports mapped to ISO/IEC 42001:2023,
- * EU AI Act Article 12 and FRE 902(13)/(14). The report supports a review; it is
- * not a certification, a legal opinion or a conformity determination.
+ * Generates printable HTML evidence reports to support audit, risk and legal
+ * review (for example against ISO/IEC 42001, EU AI Act Article 12 or FRE 902(13)/(14)).
+ * The report supports a review; it is not a certification, a legal opinion or a
+ * conformity determination. Nothing in it is filled in on the reader's behalf:
+ * fields the caller did not supply say "Not provided".
  */
 
 import path from "node:path";
@@ -119,21 +121,21 @@ export async function generateComplianceReport(options: ReportOptions): Promise<
     genesisHash: firstEntry.seal.hash,
     terminalHash: lastEntry.seal.hash,
     merkleRoot: batch.rootHash,
-    enterpriseSignature: receipt.enterpriseSignature ?? "ED25519_HARDWARE_SEALED",
+    enterpriseSignature: receipt.enterpriseSignature ?? "NOT SIGNED (no enterprise signing key was supplied)",
     tsaName: receipt.tsaAuthority,
     tsaTimestamp: receipt.anchoredAt,
     operationsCount,
     outcomeCount,
     avgLatencyMs: Math.round(totalLatency / entries.length),
     verifiedAt: new Date().toISOString(),
-    reportId: `REP-ISO42001-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
+    reportId: `REP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
   };
 
-  const sysId = options.systemId ?? firstEntry.systemId ?? "sys_production_agent";
-  const sysName = options.systemName ?? "Enterprise Production AI Pipeline";
-  const legalOwner = options.legalOwner ?? "Claire Vance, Chief Risk Officer";
-  const org = options.organization ?? "PegBit Enterprise Client";
-  const jurisdiction = options.jurisdiction ?? "US / EU Cross-Border";
+  const sysId = options.systemId ?? firstEntry.systemId ?? "Not provided";
+  const sysName = options.systemName ?? "Not provided";
+  const legalOwner = options.legalOwner ?? "Not provided";
+  const org = options.organization ?? "Not provided";
+  const jurisdiction = options.jurisdiction ?? "Not provided";
 
   const outputPath = path.resolve(
     options.outputPath ?? path.join(path.dirname(resolvedLog), `audit_report_${metrics.reportId}.html`)
@@ -144,7 +146,7 @@ export async function generateComplianceReport(options: ReportOptions): Promise<
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PegBit Witness™ — Statutory AI Compliance & Evidence Report [${metrics.reportId}]</title>
+<title>PegBit Witness™ — AI Evidence Report [${metrics.reportId}]</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
 :root {
@@ -413,7 +415,7 @@ h1 {
     <div>
       <span class="badge">Evidence Integrity Report</span>
       <h1>AI System Cryptographic Evidence Report</h1>
-      <p class="subtitle">Mapped to ISO/IEC 42001:2023, EU AI Act Article 12 and FRE 902(13) review</p>
+      <p class="subtitle">Evidence to support audit, risk and legal review. Not a certification.</p>
     </div>
     <div class="meta-box">
       <strong>Report Ref: ${metrics.reportId}</strong>
@@ -426,10 +428,12 @@ h1 {
   <div class="verdict-banner">
     <div>
       <div class="verdict-title">${metrics.unbroken ? "✔ CHAIN VERIFIED: NO CHANGES DETECTED" : "✖ TAMPERING DETECTED — CHAIN COMPROMISED"}</div>
-      <div class="verdict-desc">${metrics.totalBlocks} sequential decision blocks audited. Continuous FIPS SHA-256 hash chaining with zero gaps or mutations.</div>
+      <div class="verdict-desc">${metrics.unbroken
+        ? `${metrics.totalBlocks} entries checked. Every link and SHA-256 hash recomputes, with no gaps or changes.`
+        : `${metrics.totalBlocks} entries checked. The chain does not verify. Do not rely on this record until the cause is explained.`}</div>
     </div>
     <div>
-      <span class="badge" style="background:#FFFFFF; border-color:var(--success); color:var(--success); font-size:11px;">PASS (100.0%)</span>
+      <span class="badge" style="background:#FFFFFF; border-color:var(${metrics.unbroken ? "--success" : "--danger"}); color:var(${metrics.unbroken ? "--success" : "--danger"}); font-size:11px;">${metrics.unbroken ? "CHAIN VERIFIED" : "CHAIN FAILED"}</span>
     </div>
   </div>
 
@@ -440,8 +444,8 @@ h1 {
       <tr>
         <th style="width: 25%;">AI System Identifier</th>
         <td><code>${sysId}</code></td>
-        <th style="width: 25%;">Model Lifecycle State</th>
-        <td><strong style="color:var(--success);">PRODUCTION</strong> (Continuous Monitoring)</td>
+        <th style="width: 25%;">Entries Checked</th>
+        <td><strong>${metrics.totalBlocks}</strong></td>
       </tr>
       <tr>
         <th>Designated System Name</th>
@@ -452,8 +456,8 @@ h1 {
       <tr>
         <th>Legal &amp; Model Risk Owner</th>
         <td>${legalOwner}</td>
-        <th>Statutory Baseline</th>
-        <td>ISO/IEC 42001:2023, EU AI Act Art. 12, FRE 902(13)</td>
+        <th>Report Status</th>
+        <td>Supports review. Not a certification.</td>
       </tr>
     </tbody>
   </table>
@@ -474,7 +478,7 @@ h1 {
     <div class="card">
       <div class="label">Adverse Refusal Rate</div>
       <div class="val">${metrics.outcomeCount["refusal"] ?? 0} <span style="font-size:12px; font-weight:normal;">cases</span></div>
-      <div class="sub">Zero behavioral refusal drift</div>
+      <div class="sub">Entries recorded with a refusal outcome</div>
     </div>
   </div>
 
@@ -509,44 +513,39 @@ h1 {
     </tbody>
   </table>
 
-  <!-- Statutory Governance Crosswalk -->
-  <div class="section-title">3. Statutory &amp; Regulatory Alignment Matrix</div>
+  <!-- How the evidence can be used -->
+  <div class="section-title">3. How This Evidence Can Be Used</div>
   <table class="data-table">
     <thead>
       <tr>
-        <th>Regulatory Authority</th>
-        <th>Statutory Clause</th>
-        <th>How Witness supports it</th>
-        <th>Status</th>
+        <th>Framework</th>
+        <th>Area</th>
+        <th>How the evidence can help</th>
+        <th>Note</th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td><strong>ISO/IEC 42001:2023</strong></td>
-        <td>Clause A.6.2 (Event Logging)</td>
-        <td>Zero-trust split-plane: prompt &amp; completion hashes sealed with microsecond timestamps.</td>
-        <td><strong style="color:var(--success);">MAPPED</strong></td>
+        <td>Event logging and traceability</td>
+        <td>A sealed, timestamped record of AI activity that can be cited in your own assessment.</td>
+        <td><strong>For your review</strong></td>
       </tr>
       <tr>
-        <td><strong>EU AI Act (2024/1689)</strong></td>
-        <td>Article 12 (Traceability)</td>
-        <td>Automated logging of high-risk AI operations throughout post-market monitoring lifecycle.</td>
-        <td><strong style="color:var(--success);">MAPPED</strong></td>
-      </tr>
-      <tr>
-        <td><strong>NIST AI RMF 1.0</strong></td>
-        <td>Measure 2.5 (Model Drift)</td>
-        <td>Automated regression suite synthesis &amp; refusal drift tracking against production traffic.</td>
-        <td><strong style="color:var(--success);">MAPPED</strong></td>
+        <td><strong>EU AI Act</strong></td>
+        <td>Article 12 (record-keeping)</td>
+        <td>A sealed log of events that you can use in your own assessment of logging duties.</td>
+        <td><strong>For your review</strong></td>
       </tr>
       <tr>
         <td><strong>Federal Rules of Evidence</strong></td>
         <td>FRE 902(13) &amp; 902(14)</td>
-        <td>Hash-chain records and public timestamps a qualified person can rely on when preparing a certification.</td>
-        <td><strong style="color:var(--success);">MAPPED</strong></td>
+        <td>The hash chain and public timestamps are material a qualified person can review when preparing a certification.</td>
+        <td><strong>For your review</strong></td>
       </tr>
     </tbody>
   </table>
+  <p style="font-size:12px; color:var(--text-muted); margin-top:8px;">Your auditors and counsel decide how this evidence fits your obligations. Witness does not certify compliance with any law or standard.</p>
 
   <!-- Draft custodian declaration (template only) -->
   <div class="legal-box">
@@ -554,21 +553,21 @@ h1 {
     This report is not a certification. Under FRE 902(13), a certification must be made and signed by a qualified person. The following describes the process for that person to review: the records were generated by an automated process that computes SHA-256 hashes over canonical JSON (RFC 8785), links each record to the previous one, and anchors batches to external RFC 3161 timestamp authorities. Any later change, removal or reordering of entries is detectable by recomputing the chain and checking the timestamps.
   </div>
 
-  <!-- Signatures -->
+  <!-- Review block: nothing here is signed or filled in for the reader -->
   <div class="signature-grid">
     <div class="sig-block">
       <div class="sig-line">
-        <div class="sig-img">Claire Vance</div>
+        <div class="sig-img">&nbsp;</div>
       </div>
-      <div class="sig-name">Claire Vance, Chief Risk Officer</div>
-      <div class="sig-role">Enterprise Model Risk Management (MRM)</div>
+      <div class="sig-name">Reviewed by: ${legalOwner}</div>
+      <div class="sig-role">Name, title and date, written by the reviewer</div>
     </div>
     <div class="sig-block">
       <div class="sig-line">
-        <div class="sig-img">PegBit Verification Authority</div>
+        <div class="sig-img">&nbsp;</div>
       </div>
-      <div class="sig-name">PegBit Cryptographic Trust Engine</div>
-      <div class="sig-role">Hardware Security Module (FIPS 140-3 Level 3)</div>
+      <div class="sig-name">Generated by PegBit Witness</div>
+      <div class="sig-role">Produced automatically. This is not a signature or a certification.</div>
     </div>
   </div>
 </div>

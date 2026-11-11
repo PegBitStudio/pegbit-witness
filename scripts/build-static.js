@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { SITE_HEADERS } from "./site-headers.js";
 
 const rootDir = process.cwd();
 
@@ -66,16 +67,11 @@ stageOutput(vercelStaticDir);
 const vercelConfig = {
   version: 3,
   routes: [
-    // Protective headers on every response: no framing (clickjacking), no MIME sniffing, no referrer leaks.
+    // Protective headers on every response (see scripts/site-headers.js): no framing, no outside scripts,
+    // no MIME sniffing, no referrer leaks, and HSTS for two years including subdomains.
     {
       src: "/(.*)",
-      headers: {
-        "X-Frame-Options": "DENY",
-        "Content-Security-Policy": "frame-ancestors 'none'",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "no-referrer",
-        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-      },
+      headers: SITE_HEADERS,
       continue: true,
     },
     { src: "/", dest: "/home.html" },

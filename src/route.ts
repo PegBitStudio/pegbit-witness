@@ -5,7 +5,7 @@
  * 1. Policy-driven model routing (balancing latency, cost, and availability)
  * 2. Automatic multi-provider failover (e.g., Anthropic -> OpenAI -> On-prem on 429/500/timeout)
  * 3. Jurisdictional Data-Residency Gating (enforces GDPR / EU AI Act sovereign routing)
- * 4. Seals all routing decisions and failover traces into the immutable Evidence Chain
+ * 4. Seals all routing decisions and failover traces into the sealed Evidence Chain
  */
 
 import { canonical, record, sha256 } from "./audit.ts";

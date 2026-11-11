@@ -3,8 +3,8 @@
  * 
  * Tamper-evident proof:
  * 1. Asymmetric Ed25519 Digital Signatures (attributes each batch to the enterprise's key)
- * 2. RFC 3161 Hardware Security Module (HSM) Timestamp Notarization
- * 3. Immutable AnchorReceipts binding Merkle roots to an external timestamp authority
+ * 2. RFC 3161 public timestamp notarization
+ * 3. AnchorReceipts binding Merkle roots to an external timestamp authority
  */
 
 import nodeCrypto from "node:crypto";

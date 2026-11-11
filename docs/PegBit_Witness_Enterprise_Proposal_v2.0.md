@@ -13,7 +13,7 @@
 
 As enterprises transition from experimental generative AI to autonomous, agentic workflows (credit adjudication, claims processing, medical summarization, algorithmic trade reconciliation, and automated customer interaction), **the legal and regulatory exposure shifts from model accuracy to provable records and chain of custody.**
 
-Today, enterprises rely on internal logging frameworks (APM, Datadog, Elasticsearch, CloudWatch) to track AI behavior. **In an investigation, regulatory enforcement action, or civil lawsuit, mutable application logs are legally insufficient.** Any system where an internal system administrator or database engineer can alter, drop, or re-order log entries fails the threshold of independent legal evidence.
+Today, enterprises rely on internal logging frameworks (APM, Datadog, Elasticsearch, CloudWatch) to track AI behavior. **In an investigation, regulatory review or dispute, mutable application logs are hard to rely on.** Any system where an internal system administrator or database engineer can alter, drop, or re-order log entries is hard to present as independent evidence.
 
 **PegBit Witness™** provides a zero-friction, cryptographic evidence layer that sits beside any AI deployment—whether running OpenAI, Anthropic, Google, Azure, open-source LLMs, or proprietary in-house agents. 
 
@@ -33,7 +33,7 @@ Enterprises deploying AI without cryptographic evidence face acute statutory and
 
 | Regulatory Framework | Core Legal Requirement | Exposure Under Standard Logs |
 |---|---|---|
-| **EU AI Act (Articles 12 & 19)** | High-risk AI systems must automatically log events over their lifetime to ensure traceability of outputs and post-market compliance. | Mutable database logs fail the requirement for independent technical traceability. |
+| **EU AI Act (Articles 12 & 19)** | High-risk AI systems must automatically log events over their lifetime to ensure traceability of outputs and post-market compliance. | Mutable database logs are hard to show as independent evidence of traceability. |
 | **SEC Rule 17a-4 / FINRA 4511** | Books, records, and algorithmic decision pathways must be stored in Write-Once-Read-Many (WORM) unalterable formats. | Cloud APM / relational databases allow schema modifications and record truncation by root admins. |
 | **HIPAA & HITECH Act** | Strict audit trails recording every access, transmission, or autonomous modification of Protected Health Information (PHI). | Without tamper-evident records it is hard to show an agent was not manipulated. |
 | **Federal Rules of Evidence (FRE 902(13)/(14))** | Self-authentication requires a certification by a qualified person; verifiable hash checks support that person's review. | Unsealed text logs require extensive and disputable digital forensics in litigation. |
@@ -42,7 +42,7 @@ Enterprises deploying AI without cryptographic evidence face acute statutory and
 
 ### 2. Technical Architecture & Evidence Model
 
-PegBit Witness establishes a mathematically unalterable chain-of-custody through four architectural pillars:
+PegBit Witness establishes a tamper-evident chain of custody through four architectural pillars:
 
 ```
 +-----------------------------------------------------------------------------------+
@@ -64,7 +64,7 @@ PegBit Witness establishes a mathematically unalterable chain-of-custody through
 |            v                                                        | 4. Seal     |
 |  +--------------------+                                             v             |
 |  | Customer S3 / GCS  |                                   +--------------------+  |
-|  | (Data Plane Vault) |                                   | Immutable Evidence |  |
+|  | (Data Plane Vault) |                                   | Sealed Evidence    |  |
 |  +--------------------+                                   | Store (SHA-256)    |  |
 |                                                           +---------+----------+  |
 +---------------------------------------------------------------------|-------------+
@@ -82,12 +82,12 @@ PegBit Witness establishes a mathematically unalterable chain-of-custody through
 1. **Data Plane (Remains with Customer):** Raw text, PII, embeddings, and trade secrets are never sent to PegBit Witness in plaintext. Payloads are encrypted using Customer-Managed Keys (CMEK) and stored directly in the enterprise's private Object Store.
 2. **Proof Plane (Sealed by Witness):** Witness ingests the metadata:
    $$\text{Block Hash}_n = \text{SHA-256}\Big(\text{Canonical}(\text{Metadata}_n) \;\|\; \text{PayloadHash}_n \;\|\; \text{PrevHash}_{n-1}\Big)$$
-   Where $\text{Canonical}()$ enforces deterministic RFC 8785 JSON key-ordering. If any party alters a single character in the customer's vault, the payload hash decouples from the immutable chain.
+   Where $\text{Canonical}()$ enforces deterministic RFC 8785 JSON key-ordering. If any party alters a single character in the customer's vault, the payload hash decouples from the sealed chain.
 
 #### B. Anti-Truncation via RFC 3161 Merkle Anchoring
 * While internal hash chaining makes any change or reordering of historical records detectable, it leaves the "tail-truncation" vector open (i.e., a rogue administrator deleting the most recent 100 blocks).
 * PegBit Witness aggregates consecutive blocks into an hourly Merkle Tree.
-* The Merkle Root is submitted to a globally trusted, external **RFC 3161 Timestamp Authority (TSA)** signed by a FIPS 140-2 Level 3 Hardware Security Module.
+* The Merkle Root is submitted to a globally trusted, external **RFC 3161 Timestamp Authority (TSA)**.
 * **Result:** Rolling back, truncating or rebuilding the audit log no longer matches the publicly timestamped Merkle roots, so the change is detected. Receipts are themselves chained, so a deleted receipt is detected too.
 
 #### C. Fail-Safe, High-Throughput Proxy & SDKs
@@ -171,13 +171,13 @@ Our 30-day proof of concept is engineered for zero disruption to your existing e
   * Configure custom regulatory alert rules (e.g., flagging ungrounded answers, prompt leakage attempts, or model refusals).
 * **Week 4: Executive Review & Formal Audit Pack Delivery**
   * Generate the first monthly Cryptographic Evidence Pack.
-  * Deliver the formal compliance report to the CRO / CISO demonstrating full regulatory alignment with EU AI Act Art. 12 and SEC/FINRA evidentiary standards.
+  * Deliver the evidence report to the CRO / CISO for their own review. It supports audits and is not a certification.
 
 ---
 
 ### 6. Commercial Terms & Subscription Tiers
 
-| Feature / Capability | Pilot Tier (30 Days) | Enterprise Production | Sovereign Enterprise |
+| Feature / Capability | Pilot Tier (30 Days) | Annual License | Sovereign Enterprise |
 |---|---|---|---|
 | **Target Audience** | Verification Sandbox | Enterprise Business Units | Bank / Healthcare / Defense |
 | **Monthly Event Volume** | Up to 1,000,000 events | Up to 25,000,000 events | Custom (Unlimited) |
@@ -189,7 +189,7 @@ Our 30-day proof of concept is engineered for zero disruption to your existing e
 | **Support SLA** | Business Hours (Email) | 99.99% Uptime / 24x7 P1 SLA | Dedicated Enterprise Architect |
 | **Commercial Investment** | **\$15,000** (Flat Pilot Fee) | **\$6,500 / month** (Annual) | **Custom Enterprise Agreement** |
 
-*Note: 100% of the Pilot Fee is credited toward an annual Enterprise Production agreement upon successful conversion.*
+*Note: 100% of the Pilot Fee is credited toward an annual license agreement upon successful conversion.*
 
 ---
 

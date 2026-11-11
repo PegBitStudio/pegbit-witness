@@ -11,15 +11,15 @@
 When speaking to a Chief Risk Officer (CRO), Chief Information Security Officer (CISO), or General Counsel, do not pitch features. Lead with evidentiary liability.
 
 ### The Opening Diagnostic Question:
-> *"If a regulator or plaintiff’s attorney subpoenas your autonomous AI decision records tomorrow, can you show them an unalterable account of what the AI was asked, what it answered, and **prove that no administrator or database engineer edited that after the fact?**"*
+> *"If a regulator or plaintiff’s attorney subpoenas your autonomous AI decision records tomorrow, can you show them a tamper-evident account of what the AI was asked, what it answered, and **prove that no administrator or database engineer edited that after the fact?**"*
 
 ### The Qualification Matrix:
 | If the Prospect Says... | What It Means | Your Strategic Response |
 |---|---|---|
 | *"Yes, our IT team logs everything in Datadog / CloudWatch / Elasticsearch."* | They confuse **engineering logs** with **verifiable evidence**. | *"Datadog tells your engineers why code broke. But an internal database admin with root access can edit or truncate those records. Records anyone could have changed are hard to rely on. Witness seals every turn into an append-only SHA-256 chain backed by RFC 3161 public timestamping."* |
 | *"We cannot send customer prompts or PII to third-party vendors."* | Security / compliance blocker. | *"You don't. PegBit Witness operates on a zero-trust split-plane. Your customer PII stays encrypted inside your own cloud vaults under your KMS keys. Witness only seals the canonical mathematical hashes and cryptographic proofs."* |
-| *"Is this on a blockchain?"* | Web3 / crypto skepticism. | *"No. Regulators and banks reject crypto tokens. Witness uses FIPS-standard SHA-256 canonical hashing paired with RFC 3161 public timestamping—the same timestamp standard used by DigiCert and Adobe Sign."* |
-| *"Will this add latency to our live AI agents?"* | Performance sensitivity. | *"We measure it on your traffic during the pilot and put the number in the contract. The proxy passes streaming tokens directly to the client while calculating SHA-256 hashes in parallel and sealing records asynchronously. If an audit queue ever hiccups, it fails open so production traffic is never blocked."* |
+| *"Is this on a blockchain?"* | Web3 / crypto skepticism. | *"No. Regulators and banks reject crypto tokens. Witness uses SHA-256 canonical hashing paired with RFC 3161 public timestamping—the same timestamp standard used by DigiCert and Adobe Sign."* |
+| *"Will this add latency to our live AI agents?"* | Performance sensitivity. | *"We measure it on your traffic during the pilot and put the number in the contract. The proxy passes streaming tokens directly to the client while calculating SHA-256 hashes in parallel and sealing records asynchronously. If sealing ever fails, the gateway either lets the call through and records the gap (recording mode) or refuses the call (enforcement mode). You choose which."* |
 
 ---
 
@@ -38,15 +38,15 @@ node --experimental-strip-types examples/tamper_demo.ts
   `✖ TAMPERING INSTANTLY DETECTED: Content hash mismatch at block #1`.
 
 ### Step 2: The Independent Air-Gapped Verifier (4 Minutes)
-1. Open [`apps/auditor-verifier/index.html`](file:///c:/DriveSync/Creative/PegBit%20Witness/apps/auditor-verifier/index.html) in Chrome or Edge.
+1. Open [`apps/auditor-verifier/index.html`](../apps/auditor-verifier/index.html) in Chrome or Edge.
 2. Disconnect Wi-Fi to prove it is **100% air-gapped**.
 3. Drag-and-drop the generated `evidence_manifest.json` file.
 4. Show the green shield: **`VERIFICATION SUCCESSFUL — Cryptographic Seals Verified Unbroken via Client Web Crypto`**.
 5. Explain to the CRO: *"Your external auditors or examiners can verify this on their own machines without ever needing access to our servers or your internal database."*
 
 ### Step 3: The AI Audit Readiness Dashboard (5 Minutes)
-1. Open [`apps/cro-dashboard/index.html`](file:///c:/DriveSync/Creative/PegBit%20Witness/apps/cro-dashboard/index.html).
-2. Show the registered AI System Inventory mapped to **ISO/IEC 42001:2023** and **NIST AI RMF**.
+1. Open [`apps/cro-dashboard/index.html`](../apps/cro-dashboard/index.html).
+2. Show the registered AI System Inventory built from **ISO/IEC 42001:2023** and **NIST AI RMF** templates.
 3. Show the **Active Evidence Gaps** alert panel (e.g., flagging unassigned owners or missing evaluation test sets).
 4. Demonstrate single-click **Export Evidence Pack** for audit committees.
 
@@ -54,7 +54,7 @@ node --experimental-strip-types examples/tamper_demo.ts
 
 ## 3. The 30-Day Pilot Statement of Work (SOW)
 
-The standard 30-day pilot is priced at a flat **\$15,000** (100% credited toward an annual Enterprise Production agreement upon conversion).
+The standard 30-day pilot is priced at a flat **\$15,000** (100% credited toward an annual license agreement upon conversion).
 
 ### Timeline & Milestones:
 
@@ -63,7 +63,7 @@ The standard 30-day pilot is priced at a flat **\$15,000** (100% credited toward
      │
 [ Week 2 ]  Baseline Ingestion & Intentional Tamper-Injection Drill
      │
-[ Week 3 ]  ISO 42001 Control Mapping & Evidence Gap Remediations
+[ Week 3 ]  Control-template review & evidence gap fixes
      │
 [ Week 4 ]  Executive Board Briefing & Cryptographic Audit Pack Delivery
 ```
@@ -77,7 +77,7 @@ The standard 30-day pilot is priced at a flat **\$15,000** (100% credited toward
   * Conduct an intentional, simulated database tamper drill with the client’s security team to confirm immediate alerting.
 * **Week 3: Governance Mapping**
   * Onboard the client’s compliance team to the Witness Audit Readiness Service.
-  * Map operational event chains to the client’s target framework (ISO/IEC 42001, ISO 23894, or EU AI Act).
+  * Map operational event chains to the client’s target framework (ISO/IEC 42001 or NIST AI RMF templates), with the client's counsel.
   * Automatically resolve detected `Evidence_Gap` items.
 * **Week 4: Final Assurance Delivery & Conversion**
   * Generate the first official monthly **Evidence Package Manifest** and RFC 3161 timestamp notarization receipt.
@@ -92,7 +92,7 @@ The standard 30-day pilot is priced at a flat **\$15,000** (100% credited toward
 * **Response:** *"The most dangerous moment to have no audit trail is during early deployment. If an autonomous agent makes a biased credit decision or prescribes incorrect medical dosage during testing, the legal liability begins on day one. Witness installs in one afternoon and gives your risk committee the confidence to expand your AI rollout."*
 
 ### Objection 2: "Can our database administrators just run a script to recalculate the chain if they edit a record?"
-* **Response:** *"That is why Witness batches Merkle roots on a schedule into an external **RFC 3161 Timestamp Authority** (such as DigiCert). Even if a rogue admin with root privileges alters the internal database and re-hashes all local records, the Merkle root will not match the immutable, cryptographically signed X.509 public timestamp token. Alteration is mathematically impossible to conceal."*
+* **Response:** *"That is why Witness batches Merkle roots on a schedule into an external **RFC 3161 Timestamp Authority** (such as DigiCert). Even if a rogue admin with root privileges alters the internal database and re-hashes all local records, the Merkle root will not match the cryptographically signed public timestamp token. The alteration would be detected."*
 
 ### Objection 3: "Why not just use Amazon S3 Object Lock (WORM storage)?"
-* **Response:** *"S3 Object Lock protects files from deletion, but it has zero understanding of AI semantics. It doesn't know what a prompt, a completion, a tool call, or a citation is. It doesn't map to ISO 42001, it doesn't measure refusal drift, and it doesn't give an auditor a single-click verification report. Witness provides the complete semantic and compliance layer on top of your storage."*
+* **Response:** *"S3 Object Lock protects files from deletion, but it has zero understanding of AI semantics. It doesn't know what a prompt, a completion, a tool call, or a citation is. It doesn't map to ISO 42001, it doesn't measure refusal drift, and it doesn't give an auditor a single-click verification report. Witness adds the AI-specific record on top of your storage."*

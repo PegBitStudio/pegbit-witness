@@ -7,7 +7,7 @@ import { createAudit, memorySink, record } from "./audit.ts";
 import { FileAppendSink } from "./storage.ts";
 
 describe("Evidence Report & Compliance Package Generator", () => {
-  it("generates an official ISO 42001 & FRE 902(13) HTML report from valid evidence", async () => {
+  it("generates an HTML evidence report from valid evidence without inventing claims", async () => {
     const testDir = path.resolve("./data/test_report");
     await fsp.mkdir(testDir, { recursive: true });
     const logFile = path.join(testDir, "test_evidence.jsonl");
@@ -70,6 +70,13 @@ describe("Evidence Report & Compliance Package Generator", () => {
     assert.ok(fileContent.includes("FRE 902(13)"));
     assert.ok(fileContent.includes(result.metrics.merkleRoot));
 
+    // Nothing is claimed that the evidence cannot show.
+    assert.ok(fileContent.includes("CHAIN VERIFIED"));
+    assert.ok(fileContent.includes("Not a certification"));
+    for (const invented of ["PRODUCTION", "MAPPED", "Claire Vance", "FIPS", "HARDWARE", "Hardware Security Module", "PASS (100.0%)", "Zero behavioral refusal drift"]) {
+      assert.ok(!fileContent.includes(invented), `report must not contain ${invented}`);
+    }
+
     // Cleanup
     try {
       await fsp.unlink(logFile);
@@ -112,6 +119,13 @@ describe("Evidence Report & Compliance Package Generator", () => {
     assert.equal(result.metrics.unbroken, false);
     const fileContent = await fsp.readFile(outHtml, "utf-8");
     assert.ok(fileContent.includes("TAMPERING DETECTED"));
+    // A failed chain must never carry a pass badge or the "no changes" wording.
+    assert.ok(fileContent.includes("CHAIN FAILED"));
+    assert.ok(!fileContent.includes("CHAIN VERIFIED"));
+    assert.ok(!fileContent.includes("with no gaps or changes"));
+    // Fields the caller did not supply say so, rather than showing a made-up name.
+    assert.ok(fileContent.includes("Not provided"));
+    assert.ok(!fileContent.includes("Claire Vance"));
 
     // Cleanup
     try {

@@ -222,7 +222,7 @@ async function runLiveShowcase() {
   console.log(`     Domain Separation: RFC 6962 (\\x00 leaf, \\x01 internal branch)`);
   console.log(`  ${GREEN}✔ Enterprise Ed25519 Signature:${RESET}`);
   console.log(`     Digital Signature: ${anchorReceipt.enterpriseSignature?.slice(0, 48)}...`);
-  console.log(`     Signer Algorithm:  Ed25519 (FIPS 186-5 compliant)`);
+  console.log(`     Signer Algorithm:  Ed25519`);
   console.log(`  ${GREEN}✔ RFC 3161 Public TSA Notarization:${RESET}`);
   console.log(`     Timestamp Authority: ${anchorReceipt.tsaAuthority}`);
   console.log(`     Notarized Time:    ${anchorReceipt.anchoredAt}`);
@@ -268,7 +268,7 @@ async function runLiveShowcase() {
     console.log(`  ${RED}══════════════════════════════════════════════════════════════════════════════════${RESET}`);
     console.log(`  ${BOLD}Breach Location:${RESET} Block Index #${tamperReport.brokenAt}`);
     console.log(`  ${BOLD}Failure Reason:${RESET}  ${tamperReport.failureReason}`);
-    console.log(`  ${BOLD}Legal Impact:${RESET}    Chain-of-custody severed. Unauthorized mutation mathematically proven.`);
+    console.log(`  ${BOLD}Legal Impact:${RESET}    Chain of custody broken. The change was detected.`);
     console.log(`  ${RED}══════════════════════════════════════════════════════════════════════════════════${RESET}`);
   }
 
@@ -277,7 +277,7 @@ async function runLiveShowcase() {
   // Clean the untampered chain
   console.log(`\n  ${CYAN}[Integrity Verification] Scanning authentic production log...${RESET}`);
   const authenticReport = await verifyStreamingEvidenceFile(liveEvidenceFile);
-  console.log(`  Authentic Chain: ${GREEN}${BOLD}100% UNBROKEN & MATHEMATICALLY SECURE${RESET}`);
+  console.log(`  Authentic Chain: ${GREEN}${BOLD}UNBROKEN: every hash recomputes${RESET}`);
   console.log(`  Verified Entries: ${authenticReport.totalEntries} continuous block(s) (Sequence ${authenticReport.firstSeq} to ${authenticReport.lastSeq})`);
 
   await sleep(800);
@@ -286,7 +286,7 @@ async function runLiveShowcase() {
   // ACT 5: Auditor Package & Air-Gapped Verification Link
   // ─────────────────────────────────────────────────────────────────────────────
   console.log(`\n${BOLD}${BLUE}▶ [ACT 5/5] AUDITOR HANDOFF & AIR-GAPPED VERIFICATION${RESET}`);
-  console.log(`${DIM}  External regulators or auditors (PwC, EY, OCC) can verify this offline without PegBit servers.${RESET}\n`);
+  console.log(`${DIM}  Auditors and regulators can verify this offline without PegBit servers.${RESET}\n`);
 
   console.log(`  ${GREEN}✔ Evidence Log Exported:${RESET} file:///${liveEvidenceFile.replace(/\\/g, "/")}`);
   console.log(`  ${GREEN}✔ Air-Gapped Verifier:${RESET}  file:///${path.resolve("./apps/auditor-verifier/index.html").replace(/\\/g, "/")}`);
@@ -294,7 +294,7 @@ async function runLiveShowcase() {
 
   console.log(`\n${CYAN}══════════════════════════════════════════════════════════════════════════════════════${RESET}`);
   console.log(`              ${GREEN}${BOLD}✔ LIVE ENTERPRISE DEMONSTRATION COMPLETE${RESET}`);
-  console.log(`  ${DIM}Every decision mathematically provable under oath. Zero customer PII exposed.${RESET}`);
+  console.log(`  ${DIM}Every decision is sealed and can be checked independently.${RESET}`);
   console.log(`${CYAN}══════════════════════════════════════════════════════════════════════════════════════${RESET}\n`);
 }
 

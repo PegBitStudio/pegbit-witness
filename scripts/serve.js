@@ -1,6 +1,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { SITE_HEADERS } from "./site-headers.js";
 
 const PORT = process.env.PORT || 3000;
 const rootDir = process.cwd();
@@ -69,6 +70,7 @@ const server = http.createServer((req, res) => {
   const contentType = MIME_TYPES[ext] || "application/octet-stream";
 
   res.writeHead(200, {
+    ...SITE_HEADERS,
     "Content-Type": contentType,
     "Access-Control-Allow-Origin": "*",
     "Cache-Control": "no-cache"

@@ -1,5 +1,7 @@
 # Updating PegBit Witness
 
+> **Status (November 2026):** no release has been published yet. Until the first release tag (for example `v1.1.0`) is pushed and the package is made public, the image below does not exist for customers, and servers must be built from the repository with `docker compose ... up -d --build`. The publishing steps are under "Making a release (PegBit)" below.
+
 Witness is delivered as **versioned, signed container images**. Every server runs the same image, built once and tested by PegBit. Nobody builds Witness on a production server.
 
 ```
@@ -95,6 +97,8 @@ The **Release** workflow then:
 Pre-release versions (`1.2.0-rc.1`) are never tagged `latest`.
 
 The first time, make the `witness` package on GitHub's registry visible to the customers who need it. Use package settings to make it public, or grant access to their accounts.
+
+The Release workflow publishes only the container image. It does not publish the Python SDK to PyPI or the TypeScript package to npm (neither exists on those registries yet). Publish them separately when you are ready, or give pilot customers the repository.
 
 ## Global Prayer Altar: moving to this
 

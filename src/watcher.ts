@@ -4,7 +4,7 @@
  * Monitors a local codebase or directory in real-time, tracking every file
  * created, modified, or deleted by AI coding assistants (Gemini, Claude, Cursor, OpenAI).
  * Computes deterministic SHA-256 state hashes and seals the before/after state
- * into an unalterable append-only cryptographic evidence chain.
+ * into a tamper-evident append-only cryptographic evidence chain.
  */
 
 import fs from "node:fs";

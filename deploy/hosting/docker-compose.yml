@@ -34,7 +34,9 @@ services:
     volumes:
       - witness-evidence:/data/witness
       - ./workspaces.json:/etc/witness/workspaces.json:ro
-      - ../../examples/demo/policy.json:/etc/witness/policies/default.json:ro
+      # Starter policy: enforcing, no agents registered (so every call is blocked until you add yours).
+      # Never mount the demo policy here: it names a fictional bank and shared decoy values.
+      - ./policy.default.json:/etc/witness/policies/default.json:ro
     expose: ["3001", "8081", "8082"]
     security_opt: ["no-new-privileges:true"]
     read_only: true

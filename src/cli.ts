@@ -304,11 +304,11 @@ COMMANDS:
   anchor <file>         Merkle-batch and anchor an evidence log to a Timestamp Authority
     --batch <id>        Identifier for the batch (default: batch_<timestamp>)
 
-  export-report <file>  Generate a printable evidence report mapped to ISO 42001 and FRE 902(13)
+  export-report <file>  Generate a printable evidence report to support audit and legal review
     --out <path>        Output HTML path (default: ./data/demo/audit_report_<id>.html)
     --systemId <id>     AI System Identifier (default: extracted from log)
     --systemName <name> AI System Name (e.g. "Commercial Lending Agent")
-    --owner <name>      Legal / Model Risk Owner (e.g. "Claire Vance, CRO")
+    --owner <name>      Legal / Model Risk Owner (e.g. "Name, Role")
 
   watch [dir]           Monitor a local folder for AI file changes and record into an evidence chain
     --store <path>      Storage path for evidence log (default: <dir>/.witness/evidence.jsonl)

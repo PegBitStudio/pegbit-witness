@@ -2,19 +2,19 @@
 
 **The tamper-evident evidence and control layer for enterprise AI.**
 
-> *"Can you show me what your AI has been doing, and mathematically prove under oath that nobody edited that?"*
+> *"Can you show me what your AI has been doing, and prove that nobody edited that?"*
 
-PegBit Witness sits beside any enterprise AI deployment—whether built on OpenAI, Anthropic, Google, open-source models, or custom autonomous agents—to maintain an unalterable, cryptographically sealed record of every prompt, completion, tool call, and decision.
+PegBit Witness sits beside any enterprise AI deployment—whether built on OpenAI, Anthropic, Google, open-source models, or custom autonomous agents—to maintain a tamper-evident, cryptographically sealed record of every prompt, completion, tool call, and decision.
 
 ---
 
 ## 1. Why PegBit Witness Exists
 
 1. **AI Accountability is Legal, Not Just Technical:** Regulated industries (financial services, healthcare, defense, insurance, legal) cannot rely on mutable database logs. If an admin or database engineer can modify a log entry, it is hard to rely on as evidence.
-2. **Zero-Trust Split-Plane Privacy:** Sensitive customer PII, banking records, and trade secrets remain inside the client's private VPC. Witness seals only canonical SHA-256 hashes, sequence numbers, and cryptographic proofs.
+2. **Split-Plane Privacy:** Witness runs inside the client's environment, so the evidence stays with the client. Only hashes (Merkle roots) go to a public timestamp authority.
 3. **Anti-Truncation via RFC 3161 Merkle Anchoring:** Continuous SHA-256 chains are batched into Merkle trees and notarized by a public RFC 3161 Timestamp Authority (tested against DigiCert's public TSA; a local mock is used for offline development).
-4. **Independent Offline Verifiability:** Auditors from PwC, EY, Deloitte, or regulators can verify evidence bundles offline in an air-gapped browser without relying on PegBit servers.
-5. **AI Audit Readiness (ISO 42001 & NIST AI RMF):** Directly connects operational evidence to formal GRC control objectives, automatically flagging evidence gaps.
+4. **Independent Offline Verifiability:** Auditors and regulators can verify evidence bundles offline in a browser, without relying on PegBit servers.
+5. **AI Audit Readiness:** Keeps an inventory of AI systems and owners and flags evidence gaps against control-objective templates (ISO/IEC 42001, NIST AI RMF). It supports your own assessment; it does not certify compliance.
 
 ---
 
@@ -198,7 +198,7 @@ node --experimental-strip-types src/cli.ts verify ./data/evidence.jsonl
 # Anchor batch to external RFC 3161 Timestamp Authority
 node --experimental-strip-types src/cli.ts anchor ./data/evidence.jsonl --batch q4_fintech_01
 
-# Generate a printable evidence report mapped to ISO 42001 and FRE 902(13)
+# Generate a printable evidence report to support audit and legal review
 node --experimental-strip-types src/cli.ts export-report ./data/evidence.jsonl --out ./reports/compliance.html
 ```
 
@@ -220,8 +220,8 @@ npm run test:all
 
 ## 5. Visual Auditor Tools
 
-* **Offline Air-Gapped Verifier:** Open [`apps/auditor-verifier/index.html`](file:///c:/DriveSync/Creative/PegBit%20Witness/apps/auditor-verifier/index.html) in any browser to drag-and-drop evidence bundles and verify SHA-256 hashes completely offline.
-* **Executive CRO Dashboard:** Open [`apps/cro-dashboard/index.html`](file:///c:/DriveSync/Creative/PegBit%20Witness/apps/cro-dashboard/index.html) to view live system inventories, ISO 42001 readiness scores, and active evidence gaps.
+* **Offline Air-Gapped Verifier:** Open [`apps/auditor-verifier/index.html`](apps/auditor-verifier/index.html) in any browser to drag-and-drop evidence bundles and verify SHA-256 hashes completely offline.
+* **Executive CRO Dashboard:** Open [`apps/cro-dashboard/index.html`](apps/cro-dashboard/index.html) to view live system inventories, ISO 42001 readiness scores, and active evidence gaps.
 
 ---
 

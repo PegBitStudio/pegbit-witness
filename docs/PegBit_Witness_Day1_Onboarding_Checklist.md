@@ -32,7 +32,7 @@ docker run -d \
   ghcr.io/pegbit/witness:latest
 ```
 
-Or deploy using the official [docker-compose.yml](file:///C:/DriveSync/Creative/PegBit%20Witness/deploy/docker-compose.yml):
+Or deploy using the official [docker-compose.yml](../deploy/docker-compose.yml):
 ```bash
 docker compose -f deploy/docker-compose.yml up -d
 ```
@@ -134,7 +134,7 @@ node --experimental-strip-types src/cli.ts verify ./data/demo/commercial_credit_
 ```
 
 ### Step 5.3: Air-Gapped Browser Verification
-1. Open [apps/auditor-verifier/index.html](file:///C:/DriveSync/Creative/PegBit%20Witness/apps/auditor-verifier/index.html) in Chrome or Firefox.
+1. Open [apps/auditor-verifier/index.html](../apps/auditor-verifier/index.html) in Chrome or Firefox.
 2. Disconnect your machine from the internet (air-gap simulation).
 3. Drag and drop `./data/demo/commercial_credit_evidence.jsonl`.
 4. Observe the green **CHAIN VALID & UNTAMPERED** banner.
