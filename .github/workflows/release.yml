@@ -13,8 +13,9 @@ permissions:
   id-token: write      # keyless signing (Sigstore)
   attestations: write
 
+# Docker and cosign require lowercase registry repository names
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/witness
+  IMAGE: ghcr.io/pegbitstudio/witness
 
 jobs:
   release:
