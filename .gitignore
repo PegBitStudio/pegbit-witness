@@ -48,3 +48,8 @@ examples/demo/workspace/outbox/
 # Named accounts: password hashes and authenticator secrets
 data/users.json
 *.users.json
+
+# Media walkthroughs and audio
+docs/*.mp4
+docs/*.mp3
+build_video_frames/
