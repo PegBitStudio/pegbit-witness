@@ -42,9 +42,11 @@ function stageOutput(targetDir) {
   fs.copyFileSync(path.join(rootDir, "home", "index.html"), path.join(targetDir, "home.html"));
   fs.copyFileSync(path.join(rootDir, "404.html"), path.join(targetDir, "404.html"));
 
-  // 5b. Privacy page, robots.txt, sitemap.xml and the images and video the front page uses
+  // 5b. Privacy & Terms pages, robots.txt, sitemap.xml and assets
   fs.copyFileSync(path.join(rootDir, "privacy", "index.html"), path.join(targetDir, "privacy.html"));
   copyDir(path.join(rootDir, "privacy"), path.join(targetDir, "privacy"));
+  fs.copyFileSync(path.join(rootDir, "terms", "index.html"), path.join(targetDir, "terms.html"));
+  copyDir(path.join(rootDir, "terms"), path.join(targetDir, "terms"));
   fs.copyFileSync(path.join(rootDir, "robots.txt"), path.join(targetDir, "robots.txt"));
   fs.copyFileSync(path.join(rootDir, "sitemap.xml"), path.join(targetDir, "sitemap.xml"));
   copyDir(path.join(rootDir, "assets"), path.join(targetDir, "assets"));
