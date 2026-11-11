@@ -31,6 +31,17 @@ services:
       - WITNESS_DASHBOARD_URL=https://${WITNESS_DOMAIN}/console/
       - WITNESS_SECOND_OPINION=${WITNESS_SECOND_OPINION:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # Recommended for production (see docs/PegBit_Witness_Production_Deployment_Runbook.md).
+      # Leave empty to switch off.
+      - WITNESS_HEARTBEAT_URL=${WITNESS_HEARTBEAT_URL:-}
+      - WITNESS_RECEIPT_COPY_S3=${WITNESS_RECEIPT_COPY_S3:-}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
     volumes:
       - witness-evidence:/data/witness
       - ./workspaces.json:/etc/witness/workspaces.json:ro
