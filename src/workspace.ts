@@ -488,6 +488,23 @@ export class Workspace {
     this.onSealed(sealed);
   }
 
+  /** Someone was invited, removed or given a different role. Sealed so access changes are on the record. */
+  async recordAccessChange(who: string, summary: string, from: string): Promise<void> {
+    const sealed = await record(this.store, {
+      traceId: `access_${Date.now()}`,
+      at: new Date().toISOString(),
+      subjectId: who,
+      tenantId: this.policyNow.tenantId,
+      ...(this.policyNow.systemId ? { systemId: this.policyNow.systemId } : {}),
+      operation: "access_changed",
+      summary,
+      outcome: "ok",
+      provider: "witness_console",
+      metadata: { from },
+    });
+    this.onSealed(sealed);
+  }
+
   // ── Personal data ─────────────────────────────────────────────────────────
 
   /**

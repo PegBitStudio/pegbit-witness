@@ -19,6 +19,7 @@ import { generateComplianceReport } from "./report.ts";
 import { WitnessWatcher } from "./watcher.ts";
 import { WitnessServer, type WitnessPolicyFile, type WorkspaceConfig, type WorkspaceKey } from "./server.ts";
 import { destinationsFromEnv } from "./alerts.ts";
+import { mailConfigProblem, mailFromEnv } from "./mail.ts";
 import type { SealedEntry } from "./contract.ts";
 import { versionLabel } from "./version.ts";
 import { readReceiptCopies, type ReceiptCopyConfig } from "./receipt-copies.ts";
@@ -276,6 +277,8 @@ COMMANDS:
 
     WITNESS_UPSTREAM_KEY  The AI provider key, held by the gateway so agents never have it
     WITNESS_HEARTBEAT_URL Ping an outside uptime service every minute (WITNESS_HEARTBEAT_SEC to change)
+    WITNESS_SMTP_URL      Send invitation and reset links by email: smtps://user:pass@host:465 or smtp://user:pass@host:587
+    WITNESS_MAIL_FROM     Who that email is from, e.g. "PegBit Witness <witness@example.com>"
 
   watchdog              The outside alarm: run on ANOTHER machine; alerts when Witness or an agent goes quiet
     --server <url>      Witness to watch (default WITNESS_URL); WITNESS_API_KEY should be an auditor key
@@ -592,7 +595,15 @@ To try Witness with a demo policy (a fictional bank), set WITNESS_TRIAL_POLICY=1
       }
       secondOpinion = (await import("./second-opinion.ts")).anthropicSecondOpinion();
     }
-    const usersFile = opt("users") ?? process.env.WITNESS_USERS_FILE;
+    // People sign in as themselves by default wherever access keys are in use: the accounts file lives
+    // beside the evidence, and an administrator invites people from the console (People).
+    const keysInUse = !!process.env.WITNESS_API_KEY || (workspaces ? workspaces.some((w) => w.apiKey || w.keys?.length) : keysFromEnv().length > 0);
+    const usersFile = opt("users") ?? process.env.WITNESS_USERS_FILE ?? (keysInUse ? path.join(path.resolve(opt("data") ?? "./data/witness"), "users.json") : undefined);
+    const mail = mailFromEnv();
+    if (mail) {
+      const problem = mailConfigProblem(mail);
+      if (problem) { console.error(problem); process.exit(1); }
+    }
     const oidc = oidcFromEnv();
     const sharedSignInOff = args.includes("--no-shared-sign-in") || process.env.WITNESS_SHARED_SIGNIN === "off";
     const receiptCopies = receiptCopiesFromEnv(opt("receipt-copies"));
@@ -619,6 +630,7 @@ To try Witness with a demo policy (a fictional bank), set WITNESS_TRIAL_POLICY=1
       ...(dashboardDir ? { dashboardDir } : {}),
       ...(process.env.WITNESS_DASHBOARD_URL ? { dashboardUrl: process.env.WITNESS_DASHBOARD_URL } : {}),
       ...(usersFile ? { usersFile } : {}),
+      ...(mail ? { mail } : {}),
       ...(oidc ? { oidc } : {}),
       ...(sharedSignInOff ? { sharedSignIn: false } : {}),
       ...(receiptCopies.length ? { receiptCopies } : {}),
@@ -635,6 +647,7 @@ To try Witness with a demo policy (a fictional bank), set WITNESS_TRIAL_POLICY=1
     console.log(`  Admin API key:    ${process.env.WITNESS_API_KEY ? (sharedSignInOff ? "emergency use only (every sign-in with it is sealed)" : "required") : "NOT SET (set WITNESS_API_KEY outside local testing)"}`);
     console.log(`  Receipt copies:   ${receiptCopies.length ? receiptCopies.map((c) => (c.type === "s3" ? `s3://${c.bucket}/${c.prefix ?? ""} (locked ${c.retainDays ?? 2555} days)` : c.path)).join(", ") : "none (receipts are kept on this server only)"}`);
     console.log(`  People sign in:   ${[usersFile ? `named accounts (${usersFile})` : "", oidc ? `company login (${oidc.label ?? oidc.issuer})` : "", sharedSignInOff ? "" : "shared keys"].filter(Boolean).join(", ")}`);
+    console.log(`  Invitations:      ${usersFile ? (mail ? `emailed from ${mail.from}` : "an administrator copies the link (set WITNESS_SMTP_URL to send email)") : "off"}`);
     console.log(`  AI second opinion: ${secondOpinion ? "on (untrusted content the local checks pass is sent to Anthropic)" : "off"}`);
     console.log(`  Alerts to:        ${server.alerts.names().join(", ") || "none configured"}
 `);
