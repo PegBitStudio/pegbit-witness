@@ -1,12 +1,12 @@
 # Updating PegBit Witness
 
-> **Status (November 2026):** version 1.1.0 is published as `ghcr.io/pegbitstudio/witness:1.1.0`. The image is **private** until you make it public or give a customer access (see the end of "Making a release"). The Python and TypeScript packages are not on public registries.
+> **Status (November 2026):** version 1.2.0 is published as `ghcr.io/pegbitstudio/witness:1.2.0`. The image is **private** until you make it public or give a customer access (see the end of "Making a release"). The Python and TypeScript packages are not on public registries.
 
 Witness is delivered as **versioned, signed container images**. Every server runs the same image, built once and tested by PegBit. Nobody builds Witness on a production server.
 
 ```
-ghcr.io/pegbitstudio/witness:1.1.0     a specific release (use this)
-ghcr.io/pegbitstudio/witness:1.1       the newest 1.1.x fix
+ghcr.io/pegbitstudio/witness:1.2.0     a specific release (use this)
+ghcr.io/pegbitstudio/witness:1.2       the newest 1.2.x fix
 ghcr.io/pegbitstudio/witness:latest    the newest release (trials only)
 ```
 
@@ -14,7 +14,7 @@ ghcr.io/pegbitstudio/witness:latest    the newest release (trials only)
 
 | Change | Example | Meaning |
 |---|---|---|
-| Patch | 1.1.0 → 1.1.1 | Fixes only. Safe to apply. |
+| Patch | 1.2.0 → 1.2.1 | Fixes only. Safe to apply. |
 | Minor | 1.1 → 1.2 | New features, switched off until you turn them on. Safe to apply. |
 | Major | 1.x → 2.0 | May need changes on your side. Read the release notes first. |
 
@@ -31,7 +31,7 @@ What changed in each version is in [CHANGELOG.md](../CHANGELOG.md) and on the Gi
 3. **Check the image is genuine.** It's signed by PegBit's release workflow:
 
 ```bash
-cosign verify ghcr.io/pegbitstudio/witness:1.1.0 \
+cosign verify ghcr.io/pegbitstudio/witness:1.2.0 \
   --certificate-identity-regexp '^https://github.com/PegBitStudio/pegbit-witness/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -109,26 +109,31 @@ The first time, make the `witness` package on GitHub's registry visible to the c
 
 The Release workflow publishes only the container image. It does not publish the Python SDK to PyPI or the TypeScript package to npm (neither exists on those registries yet). Publish them separately when you are ready, or give pilot customers the repository.
 
-## Global Prayer Altar: moving to this
+## Moving from a copied-code setup to the image
 
-GPA currently builds Witness from a copy of the code on its voice server, and runs live and staging in **one container**. That means staging can't run a new version first. To move to the standard setup:
+Some early setups build Witness from a copy of the code on the server and run live and staging in **one container**. That means staging can't run a new version first, and the copied code has to be updated by hand. To move to the standard setup:
 
-1. Replace `build:` with `image: ghcr.io/pegbitstudio/witness:${WITNESS_VERSION}` and add `WITNESS_VERSION=1.1.0` to the server's `.env`. Remove the copied `src` folder.
-2. Split it into two services, each with its own workspaces file listing one workspace. Both use the same data volume, each writing to its own folder:
+1. Agree a change notice with the customer **before** touching anything. It lists every address, port, key and workspace name that changes, and who updates the apps' settings. Both sides change at the same time, because an app whose settings are not updated can quietly skip Witness.
+2. **Do not change behaviour while moving.** Copy the old workspace names, policy, key names and gateway behaviour exactly. Improvements come afterwards, one change at a time. Starting a new key swap or a new policy in the same move makes problems hard to find.
+3. Replace `build:` with `image: ghcr.io/pegbitstudio/witness@sha256:<digest from the release notes>` (a digest, so the exact checked image runs), and remove the copied `src` folder. Check the seal first (see "Before you update").
+4. Split live and staging into two services, each with its own workspaces file listing one workspace and its own ports:
 
 ```yaml
 services:
   witness-live:
-    image: ghcr.io/pegbitstudio/witness:${WITNESS_LIVE_VERSION}
+    image: ghcr.io/pegbitstudio/witness@sha256:${WITNESS_LIVE_DIGEST}
     command: ["--config", "/etc/witness/workspaces.json", "--port", "3001", "--secure-cookies", "--trust-proxy"]
-    volumes: [witness-evidence:/data/witness, ./workspaces.live.json:/etc/witness/workspaces.json:ro, ./policy.json:/etc/witness/policy.json:ro]
+    volumes: [witness-evidence:/data/witness, ./workspaces.live.json:/etc/witness/workspaces.json:ro, ./policy.live.json:/etc/witness/policy.json:ro]
     ports: ["127.0.0.1:7901:3001", "127.0.0.1:7902:8081"]
   witness-staging:
-    image: ghcr.io/pegbitstudio/witness:${WITNESS_STAGING_VERSION}
+    image: ghcr.io/pegbitstudio/witness@sha256:${WITNESS_STAGING_DIGEST}
     command: ["--config", "/etc/witness/workspaces.json", "--port", "3001", "--secure-cookies", "--trust-proxy"]
-    volumes: [witness-evidence:/data/witness, ./workspaces.staging.json:/etc/witness/workspaces.json:ro, ./policy.json:/etc/witness/policy.json:ro]
-    ports: ["127.0.0.1:7904:3001", "127.0.0.1:7903:8082"]
+    volumes: [witness-staging-evidence:/data/witness, ./workspaces.staging.json:/etc/witness/workspaces.json:ro, ./policy.staging.json:/etc/witness/policy.json:ro]
+    ports: ["127.0.0.1:7904:3001", "127.0.0.1:7905:8082"]
 ```
 
-3. Keep the existing hardening on both services: `read_only`, `tmpfs`, `no-new-privileges`, and the memory and CPU limits.
-4. Point the staging console address in Caddy at the new staging port.
+5. Start **staging first**, beside the old container, with its **own new evidence volume**. Leave the old container and its volume untouched. Keep old staging records: never delete the old volume for at least 30 days, and make a copy of them.
+6. Go live last. Live must use the same evidence folder as the old container (so the chain continues), and the old container must be **stopped first**: two writers to one chain and one set of ports is not safe. Keep the old container (stopped) as the way back.
+7. Keep the existing hardening on both services: `read_only`, `tmpfs`, `no-new-privileges`, and the memory and CPU limits.
+8. Set up an outside alarm before connecting the live app. An app that falls back to calling the AI directly when Witness fails will not tell anyone Witness is broken.
+9. Write every step into a delivery record: version, digest, date, who, backups, the customer's approval.

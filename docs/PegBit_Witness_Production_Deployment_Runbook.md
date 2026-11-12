@@ -1,7 +1,7 @@
 # PegBit Witness™: Production Deployment Runbook
 
-**Version 2.1 · 12 November 2026 · Applies to Witness 1.1.0 (see [CHANGELOG.md](../CHANGELOG.md))**
-**Owner:** PegBit Platform Engineering · **Read with:** [HOSTING.md](HOSTING.md), [SEPARATION.md](SEPARATION.md), [SIGN_IN.md](SIGN_IN.md), [UPDATING.md](UPDATING.md)
+**Version 2.1 · 12 November 2026 · Applies to Witness 1.2.0 (see [CHANGELOG.md](../CHANGELOG.md))**
+**Owner:** PegBit Platform Engineering · **Read with:** [HOSTING.md](HOSTING.md), [SEPARATION.md](SEPARATION.md), [SIGN_IN.md](SIGN_IN.md), [PEOPLE.md](PEOPLE.md), [UPDATING.md](UPDATING.md)
 
 > **Where Witness stands today.** Witness is in pilot. This runbook gets a deployment ready for real traffic. It does not make a customer "in production" until that customer confirms their go-live. It also does not make anyone compliant with a law or standard: Witness produces evidence that supports audits.
 
@@ -92,7 +92,7 @@ Tick every line before Step 1.
 - [ ] **Open ports in:** 80 and 443 (certificates and the console), and 8443 (the model gateway; one more port for each extra workspace). SSH only from your admin addresses. **Never open port 3001 or 8081.**
 - [ ] **Open ports out:** HTTPS to your AI provider, and HTTP to the timestamp authority (`timestamp.digicert.com`, port 80).
 - [ ] **A correct clock** on the server (use NTP). Timestamps and logs depend on it.
-- [ ] **Access to the Witness software.** The container image `ghcr.io/pegbitstudio/witness:1.1.0` is published but **private**. Ask PegBit for pull access (a read token for `ghcr.io`), then sign in with `docker login ghcr.io`. Or ask for access to the code and build on the server with `--build` (Step 7). The Python and TypeScript packages are not on public registries.
+- [ ] **Access to the Witness software.** The container image `ghcr.io/pegbitstudio/witness:1.2.0` is published but **private**. Ask PegBit for pull access (a read token for `ghcr.io`), then sign in with `docker login ghcr.io`. Or ask for access to the code and build on the server with `--build` (Step 7). The Python and TypeScript packages are not on public registries.
 - [ ] **A secrets store** (a password manager or secret manager) for the keys in Step 2.
 - [ ] **A list of people** and the role each needs (see the table in Part 11).
 - [ ] **An alert destination** (Slack, Teams, Splunk, a syslog server, or a webhook).
@@ -543,7 +543,7 @@ docker run --rm -v pegbit-witness-hosted-evidence:/data:ro -v "$PWD":/backup alp
 Be plain with customers about these.
 
 - **Pilot software.** There is no SOC 2 report yet.
-- **No public packages.** Release 1.1.0 is published, but its container image is private (pull access on request). The Python and TypeScript packages are not on public registries.
+- **No public packages.** Release 1.2.0 is published, but its container image is private (pull access on request). The Python and TypeScript packages are not on public registries.
 - **One server per deployment, one writer per workspace.** There is no automatic failover. Plan backups and a restore.
 - **Sessions are in memory.** A restart signs everyone out.
 - **No metrics endpoint.** Use `/api/status`, the watchdog and the heartbeat.

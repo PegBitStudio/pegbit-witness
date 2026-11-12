@@ -13,7 +13,7 @@
 # is never published to the network; only Caddy is.
 services:
   witness:
-    image: ghcr.io/pegbitstudio/witness:${WITNESS_VERSION:?set WITNESS_VERSION in .env, e.g. 1.1.0}
+    image: ghcr.io/pegbitstudio/witness:${WITNESS_VERSION:?set WITNESS_VERSION in .env, e.g. 1.2.0}
     # Developers only: `up -d --build` builds from this checkout instead.
     build:
       context: ../..
