@@ -354,3 +354,35 @@ describe("automatic emails and the test email", () => {
     assert.equal(last, 429);
   });
 });
+
+describe("two Witness servers on one address (staging beside live)", () => {
+  it("signing in to one does not sign you out of the other", async () => {
+    const mk = (id: string, tenant: string, dashboard: string) => new WitnessServer({
+      workspaces: [{ id, dataDir: path.join(root, `two-${id}`), policy: { ...starter, tenantId: tenant }, keys: [{ role: "auditor", key: `${id}-auditor-key-0123456789` }] }],
+      port: 0, anchorIntervalSec: 0, offlineTsa: true, apiKey: `${id}-admin-key-0123456789`, log: () => {}, dashboardUrl: dashboard,
+    });
+    const live = mk("live", "acme", "https://witness.example:8445/console/");
+    const staging = mk("staging", "acme", "https://witness.example:8448/console/");
+    const a = `http://127.0.0.1:${(await live.start()).port}`;
+    const b = `http://127.0.0.1:${(await staging.start()).port}`;
+    try {
+      // One browser: its cookies are shared between the two (same address, different ports).
+      const jar = new Map<string, string>();
+      const signIn = async (url: string, key: string) => {
+        const r = await fetch(`${url}/api/session`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") }, body: JSON.stringify({ apiKey: key }) });
+        const m = /(witness_session[A-Za-z0-9_]*)=([^;]+)/.exec(r.headers.get("set-cookie") ?? "");
+        assert.ok(m, "a session cookie is set");
+        jar.set(m![1]!, m![2]!);
+      };
+      const status = async (url: string) => (await fetch(`${url}/api/workspaces`, { headers: { Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") } })).status;
+      await signIn(a, "live-admin-key-0123456789");
+      await signIn(b, "staging-admin-key-0123456789");
+      assert.equal(await status(a), 200, "live is still signed in after signing in to staging");
+      assert.equal(await status(b), 200);
+      assert.equal(jar.size, 2, "each deployment has its own cookie name");
+    } finally {
+      await live.stop();
+      await staging.stop();
+    }
+  });
+});

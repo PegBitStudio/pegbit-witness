@@ -219,6 +219,7 @@ export class WitnessServer {
       this.server!.on("error", reject);
       this.server!.listen(this.options.port ?? 3001, this.options.host ?? "127.0.0.1", () => resolve((this.server!.address() as { port: number }).port));
     });
+    this.boundPort = port;
     if (this.options.heartbeat) {
       // Says only that Witness is alive and how much it has recorded: no keys, no content.
       this.heartbeatTimer = startHeartbeat(this.options.heartbeat.url, this.options.heartbeat.intervalSec ?? 60, async () => ({
@@ -280,8 +281,26 @@ export class WitnessServer {
     return grants.size ? { all: false, grants } : null;
   }
 
+  /**
+   * The sign-in cookie's name is different for each Witness deployment. Browsers share cookies between
+   * ports on the same address, so with one fixed name, signing in to staging (for example :8448) silently
+   * signed you out of live (:8445) and the other way round. The name comes from what tells deployments
+   * apart: their workspaces, their console address and the port they listen on.
+   */
+  private cookieNameCache?: string;
+  private get sessionCookie(): string {
+    if (!this.cookieNameCache) {
+      let origin = "";
+      try { origin = this.options.dashboardUrl ? new URL(this.options.dashboardUrl).host : ""; } catch { /* not a URL */ }
+      const parts = [[...this.workspaces.keys()].sort().join(","), origin, String(this.boundPort || this.options.port || "")].join("|");
+      this.cookieNameCache = `witness_session_${nodeCrypto.createHash("sha256").update(parts).digest("hex").slice(0, 8)}`;
+    }
+    return this.cookieNameCache;
+  }
+  private boundPort = 0;
+
   private sessionToken(req: http.IncomingMessage): string | undefined {
-    return /(?:^|;\s*)witness_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "")?.[1];
+    return new RegExp(String.raw`(?:^|;\s*)${this.sessionCookie}=([A-Za-z0-9_-]+)`).exec(req.headers.cookie ?? "")?.[1];
   }
 
   private scopeOf(req: http.IncomingMessage): Scope | null {
@@ -311,7 +330,7 @@ export class WitnessServer {
     this.sessions.set(token, { expires: Date.now() + maxAge * 1000, scope, ...extra });
     // Behind a TLS proxy the cookie must also be marked Secure.
     const secure = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
-    res.setHeader("Set-Cookie", `witness_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
+    res.setHeader("Set-Cookie", `${this.sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
   }
 
   /** Seal a sign-in into every workspace it opens, so access itself is auditable. */
@@ -386,7 +405,7 @@ export class WitnessServer {
     if (req.method === "DELETE") {
       const token = this.sessionToken(req);
       if (token) this.sessions.delete(token);
-      res.setHeader("Set-Cookie", "witness_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+      res.setHeader("Set-Cookie", `${this.sessionCookie}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
       this.json(res, 200, { ok: true });
       return;
     }

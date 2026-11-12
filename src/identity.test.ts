@@ -10,7 +10,9 @@ import { WitnessServer, type WitnessPolicyFile } from "./server.ts";
 
 const policy: WitnessPolicyFile = { tenantId: "altar", tools: { fetch_doc: { capabilities: ["read"] } }, agents: { a: { allowedTools: ["fetch_doc"] } } };
 const json = { "Content-Type": "application/json" };
-const cookieOf = (res: Response) => /witness_session=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
+const cookieOf = (res: Response) => /witness_session[A-Za-z0-9_]*=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
+/** The whole "name=value" a browser sends back (the name is different for each deployment). */
+const cookiePair = (res: Response) => /(witness_session[A-Za-z0-9_]*=[^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
 
 describe("Authenticator codes and passwords", () => {
   it("matches the RFC 6238 test vector", () => {
@@ -116,7 +118,7 @@ describe("Named accounts: password and authenticator app", () => {
   it("seals what a person does with their own email, and their sign-in", async () => {
     const first = await signIn("olu@altar.example", "another long password");
     const res = await fetch(`${base}/api/session`, { method: "POST", headers: json, body: JSON.stringify({ pending: first.pending, code: code(first.secret!) }) });
-    const cookie = { Cookie: `witness_session=${cookieOf(res)}`, ...json };
+    const cookie = { Cookie: cookiePair(res)!, ...json };
     const put = await fetch(`${base}/api/policy`, { method: "PUT", headers: cookie, body: JSON.stringify({ policy, actor: "someone else", reason: "test" }) });
     assert.equal(put.status, 200);
     const chain = (await (await fetch(`${base}/api/chain`, { headers: cookie })).json()).chain;
@@ -130,7 +132,7 @@ describe("Named accounts: password and authenticator app", () => {
     const res = await fetch(`${base}/api/session`, { method: "POST", headers: json, body: JSON.stringify({ pending: first.pending, code: code(u.totpSecret!, 1) }) });
     // The previous test used this step; the next one is still within the drift window.
     assert.equal(res.status, 200);
-    const cookie = { Cookie: `witness_session=${cookieOf(res)}` };
+    const cookie = { Cookie: cookiePair(res)! };
     assert.equal((await fetch(`${base}/api/status`, { headers: cookie })).status, 200);
     store.put({ ...store.get("olu@altar.example")!, disabled: true });
     // Force the periodic check to run now.
@@ -240,7 +242,7 @@ describe("Company login (OpenID Connect)", () => {
     const back = await login({ email: "Ama@Altar.example", name: "Ama", groups: ["Witness Approvers", "Choir"] });
     assert.equal(back.status, 302);
     assert.equal(back.headers.get("location"), "/console/");
-    const cookie = { Cookie: `witness_session=${cookieOf(back)}` };
+    const cookie = { Cookie: cookiePair(back)! };
     const ws = await (await fetch(`${base}/api/workspaces`, { headers: cookie })).json();
     assert.equal(ws.workspaces[0].role, "approver");
     assert.equal(ws.workspaces[0].keyName, "ama@altar.example");
@@ -264,7 +266,7 @@ describe("Company login (OpenID Connect)", () => {
 
   it("gives admins every workspace", async () => {
     const back = await login({ email: "it@altar.example", groups: ["IT Admins"] });
-    const ws = await (await fetch(`${base}/api/workspaces`, { headers: { Cookie: `witness_session=${cookieOf(back)}` } })).json();
+    const ws = await (await fetch(`${base}/api/workspaces`, { headers: { Cookie: cookiePair(back)! } })).json();
     assert.equal(ws.admin, true);
   });
 });
