@@ -1,6 +1,6 @@
 # PegBit Witness™: Production Deployment Runbook
 
-**Version 2.0 · 11 November 2026 · Applies to Witness 1.1 plus the fixes listed under "Unreleased" in [CHANGELOG.md](../CHANGELOG.md)**
+**Version 2.1 · 12 November 2026 · Applies to Witness 1.1.0 (see [CHANGELOG.md](../CHANGELOG.md))**
 **Owner:** PegBit Platform Engineering · **Read with:** [HOSTING.md](HOSTING.md), [SEPARATION.md](SEPARATION.md), [SIGN_IN.md](SIGN_IN.md), [UPDATING.md](UPDATING.md)
 
 > **Where Witness stands today.** Witness is in pilot. This runbook gets a deployment ready for real traffic. It does not make a customer "in production" until that customer confirms their go-live. It also does not make anyone compliant with a law or standard: Witness produces evidence that supports audits.
@@ -92,7 +92,7 @@ Tick every line before Step 1.
 - [ ] **Open ports in:** 80 and 443 (certificates and the console), and 8443 (the model gateway; one more port for each extra workspace). SSH only from your admin addresses. **Never open port 3001 or 8081.**
 - [ ] **Open ports out:** HTTPS to your AI provider, and HTTP to the timestamp authority (`timestamp.digicert.com`, port 80).
 - [ ] **A correct clock** on the server (use NTP). Timestamps and logs depend on it.
-- [ ] **Access to the Witness software.** The container image and the Python and TypeScript packages are **not public yet**. Ask PegBit for access to the code, then build on the server with `--build` (Step 7). Once a release is published you can pull the image instead.
+- [ ] **Access to the Witness software.** The container image `ghcr.io/pegbitstudio/witness:1.1.0` is published but **private**. Ask PegBit for pull access (a read token for `ghcr.io`), then sign in with `docker login ghcr.io`. Or ask for access to the code and build on the server with `--build` (Step 7). The Python and TypeScript packages are not on public registries.
 - [ ] **A secrets store** (a password manager or secret manager) for the keys in Step 2.
 - [ ] **A list of people** and the role each needs (see the table in Part 11).
 - [ ] **An alert destination** (Slack, Teams, Splunk, a syslog server, or a webhook).
@@ -289,13 +289,13 @@ Use a bucket with Object Lock in compliance mode, and keys that can only write t
 
 ### Step 7. Start it
 
-If you were given a published image:
+If you have pull access to the published image (see Part 4), first check its signature. The command is in [UPDATING.md](UPDATING.md) under "Before you update". Then:
 
 ```bash
 docker compose -f deploy/hosting/docker-compose.yml --env-file deploy/hosting/.env up -d
 ```
 
-If you are building from the code (today's usual case), add `--build`:
+If you are building from the code, add `--build`:
 
 ```bash
 docker compose -f deploy/hosting/docker-compose.yml --env-file deploy/hosting/.env up -d --build
@@ -389,7 +389,6 @@ witness watchdog --every 60 --quiet-after 60 --agent-quiet-after 360
 On a machine without the `witness` shortcut, run the same command through the Witness image, or run `node --experimental-strip-types src/cli.ts watchdog …` from a copy of the code. To run it from cron instead, use `--once` (it exits with 1 when anything is wrong).
 
 > **Check:** stop Witness for two minutes (`docker compose … stop witness`), confirm the alert arrives, then start it again and confirm the "resolved" alert.
-> **Note:** `--once` could not report an unreachable Witness before the fix listed in CHANGELOG.md. Use a version that includes that fix, or run the watchdog without `--once`.
 
 ### Notes for setups B and C
 
@@ -544,7 +543,7 @@ docker run --rm -v pegbit-witness-hosted-evidence:/data:ro -v "$PWD":/backup alp
 Be plain with customers about these.
 
 - **Pilot software.** There is no SOC 2 report yet.
-- **No public release yet.** The container image and the Python and TypeScript packages are not published on public registries.
+- **No public packages.** Release 1.1.0 is published, but its container image is private (pull access on request). The Python and TypeScript packages are not on public registries.
 - **One server per deployment, one writer per workspace.** There is no automatic failover. Plan backups and a restore.
 - **Sessions are in memory.** A restart signs everyone out.
 - **No metrics endpoint.** Use `/api/status`, the watchdog and the heartbeat.

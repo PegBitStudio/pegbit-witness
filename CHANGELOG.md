@@ -10,18 +10,9 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
-### Fixed
-- **`witness watchdog --once` never reported an unreachable Witness.** It needed two failed checks in a row, but a single run only makes one, so it always said "All checks passed". One failed check now raises the alert.
-- **`witness serve` found no console** when started without `--dashboard`. It now looks for `dist/console/index.html`.
-- **The evidence report showed invented content:** a default signatory name, a hardware-module claim, a "PASS 100%" badge even for a broken chain, and every framework marked "MAPPED". Fields that are not supplied now say "Not provided", and the verdict follows the real result.
+Nothing yet.
 
-### Changed
-- **Hosted starter policy** (`deploy/hosting/policy.default.json`): enforcing, no agents registered, no shared decoy values. It replaces the demo bank policy in the hosted setup.
-- **Hosted setup:** log rotation for the Witness container, and optional pass-through for the heartbeat and off-server receipt copy settings.
-- **Public site and hosted setup headers:** content security policy and two-year HSTS.
-- **Production runbook rewritten** to match how Witness is really deployed (`docs/PegBit_Witness_Production_Deployment_Runbook.md`).
-
-## [1.1.0] - 2026-11-03
+## [1.1.0] - 2026-11-11
 
 ### Added
 - **Review & tune:** mark each flagged or blocked action as a real problem or a false alarm. The answers are sealed, Witness suggests rule changes from them, and a person applies the chosen ones as a new policy version.
@@ -46,11 +37,27 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
   - Versioned, signed container images on GitHub's registry, with a software bill of materials.
   - `witness version`. The version is shown in the console and in `/api/status`.
 - Docs: `SIGN_IN.md`, `SEPARATION.md`, `UPDATING.md` and the study guide.
+- **Console:** one console with a merged activity timeline and a column picker. On the built-in sample evidence it also has a "Simulate Rogue Breakout" button.
+- **Offline verifier:** opens the console's evidence export (`.jsonl`) directly, and `apps/auditor-verifier` is now one self-contained file that works with no network.
+- **Hosted starter policy** (`deploy/hosting/policy.default.json`): enforcing, no agents registered, no shared decoy values. It replaces the demo bank policy in the hosted setup.
+- **Production runbook** rewritten in plain English to match how Witness is really deployed: `docs/PegBit_Witness_Production_Deployment_Runbook.md`.
+- **Licence:** `LICENSE.md` (Enterprise Evaluation and Commercial License) and a terms page on the website.
 
 ### Changed
 - `/api/status` adds `version`, `receiptCopies`, `lastEntryAt` and `agentsLastSeen`.
 - Approval requests carry `needed` and `approvedBy`. `POST /api/approvals/:id` returns `done`, and 409 when the same person approves twice.
 - `verifyAnchorReceipt` refuses DER timestamp tokens that aren't genuinely signed.
+- **Hosted setup:** log rotation for the Witness container, and optional settings for the outside heartbeat and write-once receipt copies in the compose file and `.env.example`.
+- **Headers:** a content security policy and two-year HSTS on the public site and in the hosted `Caddyfile`.
+- **Docs and website:** removed claims the product cannot prove (compliance mappings, test counts, "immutable", invented sample names), and said plainly that Witness is in pilot.
+
+### Fixed
+- **`witness watchdog --once` never reported an unreachable Witness.** It needed two failed checks in a row, but a single run only makes one, so it always said "All checks passed". One failed check now raises the alert.
+- **`witness serve` found no console** when started without `--dashboard`. It now looks for `dist/console/index.html`.
+- **The evidence report showed invented content:** a default signatory name, a hardware-module claim, a "PASS 100%" badge even for a broken chain, and every framework marked "MAPPED". Fields that are not supplied now say "Not provided", and the verdict follows the real result.
+- **The server's verify check** now reads the evidence from disk.
+- **`workspaces.json`** honours `forcePolicyFromConfig`.
+- **Release workflow:** signing failed because the image name had capital letters. The name is now lowercase.
 
 ### Security
 - Hardening from a full security check:

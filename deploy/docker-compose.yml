@@ -27,7 +27,7 @@ services:
       - WITNESS_DASHBOARD_URL=http://localhost:3001
     volumes:
       - witness-evidence:/data/witness
-      # Use your own policy:
+      # The image ships a demo policy (a fictional bank) so a first trial works. For anything real, mount your own:
       # - ./policy.json:/etc/witness/policy.json:ro
     security_opt:
       - no-new-privileges:true

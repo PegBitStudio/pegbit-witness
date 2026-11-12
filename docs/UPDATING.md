@@ -1,6 +1,6 @@
 # Updating PegBit Witness
 
-> **Status (November 2026):** no release has been published yet. Until the first release tag (for example `v1.1.0`) is pushed and the package is made public, the image below does not exist for customers, and servers must be built from the repository with `docker compose ... up -d --build`. The publishing steps are under "Making a release (PegBit)" below.
+> **Status (November 2026):** version 1.1.0 is published as `ghcr.io/pegbitstudio/witness:1.1.0`. The image is **private** until you make it public or give a customer access (see the end of "Making a release"). The Python and TypeScript packages are not on public registries.
 
 Witness is delivered as **versioned, signed container images**. Every server runs the same image, built once and tested by PegBit. Nobody builds Witness on a production server.
 
@@ -95,6 +95,13 @@ The **Release** workflow then:
 - Creates the GitHub release from the change log.
 
 Pre-release versions (`1.2.0-rc.1`) are never tagged `latest`.
+
+**Never move or re-use a release tag.** If the Release workflow fails after it has pushed the image (for example at the signing step), do not move the tag to a fixed commit. Fix the problem, then release the next patch version (`v1.1.1`). Then, in the package settings on GitHub, delete the version of the image the failed run left behind, because it was never signed.
+
+**After a release, check three things:**
+1. The run is green: `gh run list --workflow=release.yml --limit 1`.
+2. The signature verifies, with the `cosign verify` command under "Before you update".
+3. Who can pull the image is what you intend: GitHub, then your profile or organisation, then Packages, then `witness`, then Package settings. A new package is private by default.
 
 The first time, make the `witness` package on GitHub's registry visible to the customers who need it. Use package settings to make it public, or grant access to their accounts.
 
