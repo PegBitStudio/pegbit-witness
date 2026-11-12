@@ -25,9 +25,11 @@ services:
       - WITNESS_ALERT_WEBHOOK=${WITNESS_ALERT_WEBHOOK:-}
       - WITNESS_ALERT_FILE=/data/witness/alerts.jsonl
       - WITNESS_DASHBOARD_URL=http://localhost:3001
+      # TRIAL ONLY: lets the server start with the demo policy (a fictional bank). Delete this line and mount your own policy for real use.
+      - WITNESS_TRIAL_POLICY=1
     volumes:
       - witness-evidence:/data/witness
-      # The image ships a demo policy (a fictional bank) so a first trial works. For anything real, mount your own:
+      # For anything real, mount your own policy and remove WITNESS_TRIAL_POLICY above:
       # - ./policy.json:/etc/witness/policy.json:ro
     security_opt:
       - no-new-privileges:true

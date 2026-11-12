@@ -22,6 +22,8 @@ What changed in each version is in [CHANGELOG.md](../CHANGELOG.md) and on the Gi
 
 **Always carried over:** evidence, timestamp receipts, policy history, frozen agents and named accounts. They live on the data volume, not in the image.
 
+> **The policy file is read only on the first start.** After that, Witness keeps its own policy history and ignores the file. To change a running policy, use `PUT /api/policy` (or the console), which also records who changed it and why. The server warns at start-up if the file and the active policy differ.
+
 ## Before you update
 
 1. **Read the release notes** for every version between yours and the new one.

@@ -210,6 +210,7 @@ export class Workspace {
   readonly proxyConfig?: { readonly port: number; readonly upstream: string };
   private policyNow: WitnessPolicyFile;
   private policyVersionNow = 0;
+  private policyFileDiffersNow = false;
   private readonly config: WorkspaceConfig;
   private readonly rt: WorkspaceRuntime;
   private readonly clients = new Set<http.ServerResponse>();
@@ -260,6 +261,8 @@ export class Workspace {
 
   get policy(): WitnessPolicyFile { return this.policyNow; }
   get policyVersion(): number { return this.policyVersionNow; }
+  /** True when the policy file given at start-up differs from the active policy, so the file is being ignored. */
+  get policyFileIgnored(): boolean { return this.policyFileDiffersNow; }
   get proxyPort(): number | undefined { return this.proxyPortNow; }
 
   /** Load evidence, restore containment state, resume the policy, start the gateway and anchoring. */
@@ -344,6 +347,15 @@ export class Workspace {
       this.policyNow = latest.policy;
       this.policyVersionNow = latest.version;
       this.guard.updatePolicy(this.guardPolicy(latest.policy));
+      // Once a workspace has a policy history, the policy file is not read again. Say so when they differ,
+      // so nobody edits the file and wonders why nothing changed.
+      if (latest.policyHash !== (await sha256(canonical(this.config.policy)))) {
+        this.policyFileDiffersNow = true;
+        console.warn(
+          `[Witness] Workspace "${this.config.id}": the policy file differs from the active policy (version ${latest.version}, set by ${latest.actor} on ${latest.at.slice(0, 10)}). ` +
+          `The file is NOT used after the first start. To change the policy, use PUT /api/policy (or the console). To load the file anyway, set forcePolicyFromConfig for this workspace.`,
+        );
+      }
       return;
     }
     const sameAsLatest = latest && latest.policyHash === (await sha256(canonical(this.config.policy)));

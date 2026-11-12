@@ -10,7 +10,11 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+- **No demo policy by default.** The image no longer puts the demo policy (a fictional bank) at `/etc/witness/policy.json`. Without a mounted policy the server stops with a plain message. To try Witness with the demo policy, set `WITNESS_TRIAL_POLICY=1` (the one-command `deploy/docker-compose.yml` does this for trials; remove it for real use). **If you relied on the baked-in demo policy, mount your own.**
+
+### Added
+- The server now warns at start-up when the policy file differs from the active policy (the file is not read again after the first start), and `/api/status` reports `policyFileIgnored`. Change the policy through `PUT /api/policy` or the console.
 
 ## [1.1.0] - 2026-11-11
 

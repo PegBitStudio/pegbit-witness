@@ -28,8 +28,9 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 COPY src/ ./src/
 COPY dist/ ./dist/
-# Demo policy (a fictional bank) so a first trial works. Real deployments must mount their own at /etc/witness/policy.json
-COPY examples/demo/policy.json /etc/witness/policy.json
+# The demo policy (a fictional bank) is kept OUT of the default path. It is used only when WITNESS_TRIAL_POLICY=1.
+# Real deployments mount their own policy at /etc/witness/policy.json; without one the server stops and says so.
+COPY examples/demo/policy.json /app/examples/demo/policy.json
 
 USER witness
 ENV NODE_ENV=production \
