@@ -72,6 +72,8 @@
     external: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3",
     eye: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
     policy: "M9 12h6m-6 4h6M7 4h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 2h6v4H9z",
+    users: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+    userPlus: "M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M8.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM20 8v6M23 11h-6",
   };
   function icon(name, extraClass) {
     const svg = document.createElementNS(SVG, "svg");
@@ -132,6 +134,10 @@
     approver: load("witness.approver") || "",
     workspace: load("witness.workspace") || "",
     workspaces: [],
+    session: null,
+    people: null,
+    peopleLoading: false,
+    peopleError: null,
     total: 0,
     policyHistory: null,
     review: null,
@@ -400,12 +406,19 @@
   let source = null;
   let retry = 0;
 
+  /** The one-time token in an invitation or reset link (…/console/#invite=TOKEN). */
+  function inviteToken() { return /^#invite=([A-Za-z0-9_-]{20,})$/.exec(location.hash)?.[1] ?? null; }
+
   async function boot() {
     try {
       const health = await fetch(`${API}/api/health`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (!health) return loadSample();
       const session = await fetch(`${API}/api/session`, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({ signedIn: true }));
       state.authRequired = !!session.required;
+      state.session = session;
+      // An invitation or reset link wins over everything else, even an open session.
+      const invite = inviteToken();
+      if (invite) return renderInvite(invite);
       if (session.required && !session.signedIn) return renderSignIn(session);
       await loadWorkspaces();
       await Promise.all([refreshStatus(), refreshPolicy()]);
@@ -909,8 +922,11 @@
     { id: "privacy", label: "Personal data", icon: "lock" },
     { id: "agents", label: "Agents", icon: "agents" },
     { id: "integrity", label: "Evidence & integrity", icon: "integrity" },
+    { id: "people", label: "People", icon: "users", needs: "people" },
     { id: "settings", label: "Policy & integrations", icon: "settings" },
   ];
+  /** People is shown only to those who may manage accounts. */
+  function visibleRoutes() { return ROUTES.filter((r) => r.needs !== "people" || (state.session?.managesPeople && !state.sample)); }
 
   function go(route, params) {
     if (params) Object.assign(state.filters, params);
@@ -919,7 +935,7 @@
 
   function readRoute() {
     const id = location.hash.replace(/^#\/?/, "") || "overview";
-    state.route = ROUTES.some((r) => r.id === id) ? id : "overview";
+    state.route = visibleRoutes().some((r) => r.id === id) ? id : "overview";
   }
 
   let shellBuilt = false;
@@ -964,9 +980,9 @@
         h("div", { class: "tenant-label" }, state.sample ? "Sample evidence" : "Tenant"),
         h("div", { class: "tenant-name" }, state.policy?.tenantId ?? state.chain[0]?.tenantId ?? "—"),
         h("div", { class: "tenant-sys" }, state.policy?.systemId ?? state.chain[0]?.systemId ?? ""),
-        state.authRequired && !state.sample ? h("div", { class: "tenant-sys" }, `Signed in as ${ROLE_NAME[myRole()] ?? myRole()}${keyName() ? ` · ${keyName()}` : ""}`) : ""),
+        state.authRequired && !state.sample ? h("div", { class: "tenant-sys", title: state.session?.person?.email ?? "" }, state.session?.person ? `${state.session.person.email} · ${ROLE_NAME[myRole()] ?? myRole()}` : `Signed in as ${ROLE_NAME[myRole()] ?? myRole()}${keyName() ? ` · ${keyName()}` : ""}`) : ""),
       h("nav", { class: "nav" },
-        ROUTES.map((r) => {
+        visibleRoutes().map((r) => {
           let badge = null;
           if (r.id === "approvals" && pending) badge = h("span", { class: "count warn" }, pending);
           if (r.id === "agents" && frozen) badge = h("span", { class: "count crit" }, frozen);
@@ -1010,6 +1026,8 @@
   async function signOut() {
     await fetch(`${API}/api/session`, { method: "DELETE", credentials: "same-origin" }).catch(() => {});
     if (source) source.close();
+    state.session = null;
+    state.people = null;
     renderSignIn();
   }
 
@@ -1020,7 +1038,7 @@
     const scroll = window.scrollY;
     const focusId = document.activeElement?.id;
     clear(page);
-    const view = { overview: viewOverview, activity: viewActivity, approvals: viewApprovals, review: viewReview, privacy: viewPrivacy, agents: viewAgents, integrity: viewIntegrity, settings: viewSettings }[state.route];
+    const view = { overview: viewOverview, activity: viewActivity, approvals: viewApprovals, review: viewReview, privacy: viewPrivacy, agents: viewAgents, integrity: viewIntegrity, people: viewPeople, settings: viewSettings }[state.route];
     if (state.sample) {
       page.append(h("div", { class: "banner", style: "border-color:var(--accent-strong);background:var(--accent-soft);align-items:center;flex-wrap:wrap;gap:12px" },
         icon("shieldCheck"),
@@ -1999,105 +2017,419 @@
   function destName(d) { return { slack: "Slack", teams: "Microsoft Teams", splunk: "Splunk (HEC)", "syslog-cef": "SIEM via syslog (CEF)", webhook: "Webhook", file: "Alert log file" }[d] ?? d; }
   function destHint(d) { return { slack: "Incoming webhook", teams: "Workflows webhook", splunk: "HTTP Event Collector", "syslog-cef": "Microsoft Sentinel, QRadar, ArcSight", webhook: "JSON POST", file: "JSON lines for a log forwarder" }[d] ?? ""; }
 
+  // ── People ────────────────────────────────────────────────────────────────
+
+  const ROLE_SHORT = { auditor: "Auditor", approver: "Approver", operator: "Operator", admin: "Administrator" };
+  const ROLE_HELP = {
+    auditor: "Can look at everything. Cannot change anything.",
+    approver: "Can also approve or deny held actions, and freeze an agent.",
+    operator: "Can also change the policy and manage people in this workspace.",
+    admin: "Can do everything, in every workspace.",
+  };
+  const STATUS_CHIP = { active: ["ok", "Active"], invited: ["info", "Invited"], "invitation expired": ["warn", "Invitation expired"], disabled: ["outline", "Switched off"] };
+
+  async function loadPeople() {
+    state.peopleLoading = true;
+    try { state.people = await api("/api/people"); state.peopleError = null; }
+    catch (err) { state.peopleError = err.message; }
+    finally { state.peopleLoading = false; render(); }
+  }
+  function reloadPeople() { state.people = null; state.peopleError = null; return loadPeople(); }
+
+  function roleLabels(roles) {
+    const many = (state.people?.workspaces?.length ?? 1) > 1;
+    return Object.entries(roles).map(([ws, r]) => (ws === "*" ? (r === "admin" ? "Administrator" : `${ROLE_SHORT[r] ?? r} · every workspace`) : many ? `${ROLE_SHORT[r] ?? r} · ${ws}` : ROLE_SHORT[r] ?? r));
+  }
+
+  /** A dialog with a few fields. `submit` does the work and may throw to show a message. Resolves to its result, or null. */
+  function formDialog({ title, text, fields, confirmLabel, danger, submit }) {
+    return new Promise((resolve) => {
+      const scrim = h("div", { class: "scrim top" });
+      const err = h("div", { class: "error-text", role: "alert" });
+      const controls = {};
+      const rows = (fields ?? []).map((f) => {
+        const id = `dlg-${f.name}`;
+        const control = f.options
+          ? h("select", { class: "input", id }, f.options.map((o) => h("option", { value: o.value, selected: o.value === f.value ? "selected" : null }, o.label)))
+          : h("input", { class: "input", id, type: f.type || "text", value: f.value || null, placeholder: f.placeholder || null, autocomplete: "off" });
+        controls[f.name] = control;
+        const hint = h("span", { class: "muted", style: "font-size:12px" }, typeof f.hint === "function" ? f.hint(control.value) : f.hint || "");
+        if (typeof f.hint === "function") control.addEventListener("change", () => { hint.textContent = f.hint(control.value); });
+        return h("label", { for: id }, f.label, control, f.hint ? hint : null);
+      });
+      const close = (val) => { scrim.remove(); box.remove(); document.removeEventListener("keydown", onKey); resolve(val); };
+      const ok = h("button", { class: `btn ${danger ? "danger-solid" : "primary"}`, type: "submit" }, confirmLabel);
+      const box = h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "dlg-title", novalidate: true },
+        h("div", { class: "modal-body" }, h("h2", { id: "dlg-title" }, title), text ? h("p", null, text) : null, rows, err),
+        h("div", { class: "modal-foot" }, h("button", { class: "btn ghost", type: "button", onclick: () => close(null) }, "Cancel"), ok));
+      const onKey = (e) => { if (e.key === "Escape") close(null); };
+      box.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const values = Object.fromEntries(Object.entries(controls).map(([k, c]) => [k, c.value.trim()]));
+        err.textContent = "";
+        ok.disabled = true;
+        try { close((await submit(values)) ?? true); }
+        catch (e) { err.textContent = e.message; ok.disabled = false; }
+      });
+      scrim.addEventListener("click", () => close(null));
+      document.addEventListener("keydown", onKey);
+      document.body.append(scrim, box);
+      (box.querySelector("input, select") || ok).focus();
+    });
+  }
+
+  /** Shows a one-time link once, with a copy button. It cannot be shown again: only a new one can be made. */
+  function linkDialog({ title, email, link, expires, emailed, kind }) {
+    const scrim = h("div", { class: "scrim top" });
+    const close = () => { scrim.remove(); box.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    const days = Math.max(1, Math.round((Date.parse(expires) - Date.now()) / 86_400_000));
+    const lasts = kind === "reset" ? "24 hours" : `${days} day${days === 1 ? "" : "s"}`;
+    const copy = h("button", { class: "btn primary", type: "button", onclick: async () => {
+      try { await navigator.clipboard.writeText(link); copy.textContent = "Copied"; }
+      catch { toast("Copy failed", "Select the link and copy it yourself.", "warn"); }
+    } }, icon("copy"), "Copy link");
+    const box = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "link-title" },
+      h("div", { class: "modal-body" },
+        h("h2", { id: "link-title" }, title),
+        h("p", null, emailed
+          ? `We emailed this link to ${email}. You can also copy it and send it yourself.`
+          : `Send this link to ${email} in a private message. Witness is not set up to send email here.`),
+        h("div", { class: "codebox mono linkbox", tabindex: "0" }, link),
+        h("p", { class: "muted", style: "font-size:12.5px" }, `It works once and expires in ${lasts}. This is the only time it is shown. If it is lost, make a new one.`)),
+      h("div", { class: "modal-foot" }, h("button", { class: "btn ghost", type: "button", onclick: close }, "Done"), copy));
+    scrim.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    document.body.append(scrim, box);
+    copy.focus();
+  }
+
+  /** The role and workspace fields, and how they turn into the roles the server stores. */
+  function roleFields(current) {
+    const d = state.people;
+    const [ws0, role0] = Object.entries(current ?? {})[0] ?? [];
+    const roles = ["auditor", "approver", "operator", ...(d.canGrantAdmin ? ["admin"] : [])];
+    const fields = [{ name: "role", label: "Role", value: role0 ?? "auditor", options: roles.map((r) => ({ value: r, label: ROLE_SHORT[r] })), hint: (v) => ROLE_HELP[v] }];
+    if (d.workspaces.length > 1) {
+      fields.push({ name: "workspace", label: "Workspace", value: ws0 && ws0 !== "*" ? ws0 : state.workspace || d.workspaces[0],
+        options: [...d.workspaces.map((w) => ({ value: w, label: w })), ...(d.canGrantAdmin ? [{ value: "*", label: "Every workspace" }] : [])],
+        hint: "Administrators always have every workspace." });
+    }
+    const toRoles = (v) => (v.role === "admin" ? { "*": "admin" } : { [v.workspace || d.workspaces[0]]: v.role });
+    return { fields, toRoles };
+  }
+
+  async function invitePerson() {
+    const { fields, toRoles } = roleFields();
+    const r = await formDialog({
+      title: "Invite a person",
+      text: "They get a one-time link, choose their own password, and set up an authenticator app. Any email address works.",
+      fields: [
+        { name: "email", label: "Email", type: "email", placeholder: "name@organisation.org" },
+        { name: "name", label: "Name (optional)", placeholder: "Full name" },
+        ...fields],
+      confirmLabel: "Create invitation",
+      submit: (v) => post("/api/people/invite", { email: v.email, ...(v.name ? { name: v.name } : {}), roles: toRoles(v) }),
+    });
+    if (!r) return;
+    await reloadPeople();
+    if (r.link) linkDialog({ title: "Invitation ready", email: r.person.email, link: r.link, expires: r.expires, emailed: r.emailed, kind: "invite" });
+    else toast("Role added", `${r.person.email} already has an account, so no new link was needed.`, "ok");
+  }
+
+  async function changeRole(p) {
+    const { fields, toRoles } = roleFields(p.roles);
+    const r = await formDialog({
+      title: `Change role: ${p.name || p.email}`,
+      text: "They will be signed out and the new role applies when they sign in again.",
+      fields, confirmLabel: "Save role",
+      submit: (v) => {
+        const next = toRoles(v);
+        // Changing one workspace keeps their roles in the others; an administrator role replaces them all.
+        const keep = next["*"] === "admin" ? {} : Object.fromEntries(Object.entries(p.roles).filter(([ws, role]) => !(ws in next) && role !== "admin"));
+        return post("/api/people/roles", { email: p.email, roles: { ...keep, ...next } });
+      },
+    });
+    if (r) { toast("Role changed", p.email, "ok"); await reloadPeople(); }
+  }
+
+  async function newLink(p) {
+    const reset = p.status === "active";
+    const ok = await modal({
+      title: reset ? `Reset password for ${p.name || p.email}?` : `Make a new invitation for ${p.name || p.email}?`,
+      text: reset ? "You get a one-time link to send them. Their current password keeps working until they use it. Their authenticator app will be set up again." : "Any earlier invitation link stops working.",
+      confirmLabel: reset ? "Make reset link" : "Make new link",
+    });
+    if (!ok) return;
+    try {
+      const r = await post("/api/people/reset", { email: p.email });
+      await reloadPeople();
+      linkDialog({ title: reset ? "Reset link ready" : "Invitation ready", email: p.email, link: r.link, expires: r.expires, emailed: r.emailed, kind: r.kind });
+    } catch (err) { toast("Could not make the link", err.message, "crit"); }
+  }
+
+  async function switchPerson(p) {
+    const off = p.status !== "disabled";
+    if (off && !(await modal({ title: `Switch off ${p.name || p.email}?`, text: "They are signed out within a minute and cannot sign in until you switch them on again. Nothing is deleted.", confirmLabel: "Switch off", danger: true }))) return;
+    try { await post(off ? "/api/people/disable" : "/api/people/enable", { email: p.email }); toast(off ? "Account switched off" : "Account switched on", p.email, "ok"); await reloadPeople(); }
+    catch (err) { toast("Could not change the account", err.message, "crit"); }
+  }
+
+  async function removePerson(p) {
+    const partly = !p.canManage;
+    if (!(await modal({ title: `Remove ${p.name || p.email}?`, text: partly ? "They lose access to your workspace. They keep their account because they also have roles elsewhere." : "They lose all access and their account is deleted. What they did stays in the evidence under their name.", confirmLabel: "Remove", danger: true }))) return;
+    try { await post("/api/people/remove", { email: p.email }); toast("Removed", p.email, "ok"); await reloadPeople(); }
+    catch (err) { toast("Could not remove them", err.message, "crit"); }
+  }
+
+  function viewPeople() {
+    if (!state.people && !state.peopleLoading && !state.peopleError) loadPeople();
+    const d = state.people;
+    const inviteBtn = h("button", { class: "btn primary", onclick: invitePerson, disabled: !d }, icon("userPlus"), "Invite a person");
+    const head = pageHead("People", "Who can open this console, and what each person can do.", [inviteBtn]);
+    if (state.peopleError) return h("div", null, head, h("section", { class: "card" }, empty("alert", "Could not load people", state.peopleError, h("button", { class: "btn", onclick: reloadPeople }, "Try again"))));
+    if (!d) return h("div", null, head, h("section", { class: "card" }, h("div", { class: "card-body muted" }, "Loading…")));
+    const row = (p) => {
+      const you = p.email === d.you;
+      const [chipClass, chipText] = STATUS_CHIP[p.status] ?? ["outline", p.status];
+      return h("tr", { style: "cursor:default" },
+        h("td", null, h("div", { class: "person" }, h("span", { class: "avatar" }, initials((p.name || p.email).replace(/@.*/, ""))),
+          h("div", { style: "min-width:0" }, h("div", { class: "person-name" }, p.name || p.email, you ? h("span", { class: "chip accent" }, "You") : null), p.name ? h("div", { class: "muted", style: "font-size:12px" }, p.email) : null))),
+        h("td", null, h("div", { class: "tags" }, roleLabels(p.roles).map((t) => h("span", { class: "chip outline" }, t)))),
+        h("td", null, h("span", { class: `chip ${chipClass}` }, h("span", { class: "dot" }), chipText),
+          p.link ? h("div", { class: "muted", style: "font-size:12px;margin-top:4px" }, `${p.link.kind === "reset" ? "Reset link" : "Link"} expires ${new Date(p.link.expires).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`) : null),
+        h("td", null, p.status === "active" ? (p.twoStep ? "On" : h("span", { class: "muted" }, "At next sign-in")) : h("span", { class: "muted" }, "—")),
+        h("td", null, p.lastSignInAt ? h("span", { title: fullTime(p.lastSignInAt) }, ago(p.lastSignInAt)) : h("span", { class: "muted" }, "Never")),
+        h("td", null, you ? h("span", { class: "muted", style: "font-size:12.5px" }, "Ask another administrator to change your own access") : h("div", { class: "row-actions" },
+          h("button", { class: "btn sm", onclick: () => changeRole(p) }, "Change role"),
+          p.canManage && p.status !== "disabled" ? h("button", { class: "btn sm", onclick: () => newLink(p) }, p.status === "active" ? "Reset password" : "New invite link") : null,
+          p.canManage ? h("button", { class: "btn sm", onclick: () => switchPerson(p) }, p.status === "disabled" ? "Switch on" : "Switch off") : null,
+          h("button", { class: "btn sm danger", onclick: () => removePerson(p) }, "Remove"))));
+    };
+    return h("div", null, head,
+      d.sharedSignIn ? h("div", { class: "banner" }, icon("lock"),
+        h("span", null, h("b", null, "Shared access keys can still open this console. "), "When everyone has their own sign-in, switch shared keys off on the server (WITNESS_SHARED_SIGNIN=off). Then every action carries a person's name, and the admin key is for emergencies only.")) : null,
+      h("section", { class: "card" },
+        h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, `${d.people.length} ${d.people.length === 1 ? "person" : "people"}`),
+          h("div", { class: "card-sub" }, d.emailSending ? "Invitations and reset links are emailed, and you can copy them too." : "Witness is not set up to send email here, so you copy each link and send it yourself."))),
+        d.people.length ? h("div", { class: "table-wrap" }, h("table", null,
+          h("thead", null, h("tr", null, h("th", null, "Person"), h("th", null, "Role"), h("th", null, "Status"), h("th", null, "Two-step"), h("th", null, "Last sign-in"), h("th", null, ""))),
+          h("tbody", null, d.people.map(row))))
+          : empty("users", "No one has their own sign-in yet", "Invite the first person. They choose their own password and set up an authenticator app.", h("button", { class: "btn primary", onclick: invitePerson }, icon("userPlus"), "Invite a person"))),
+      h("section", { class: "card", style: "margin-top:16px" },
+        h("div", { class: "card-head" }, h("h2", { class: "card-title" }, "What each role can do")),
+        h("div", { class: "card-body" }, h("dl", { class: "kv" },
+          ["auditor", "approver", "operator", ...(d.canGrantAdmin ? ["admin"] : [])].flatMap((r) => [h("dt", null, ROLE_SHORT[r]), h("dd", null, ROLE_HELP[r])]),
+          h("dt", null, "Records"), h("dd", null, "Invitations, role changes, removals and every sign-in are sealed in the evidence with the person's name.")))));
+  }
+
   // ── Sign-in ───────────────────────────────────────────────────────────────
 
-  async function renderSignIn(session) {
+  async function fetchSession() {
+    return fetch(`${API}/api/session`, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
+  }
+
+  /** POST without the console's 401 handling: these run before anyone is signed in. */
+  async function authPost(path, body) {
+    const res = await fetch(`${API}${path}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    if (!res) return { error: "Cannot reach the Witness server." };
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? data : { error: data.error || "That did not work. Try again." };
+  }
+
+  async function enterConsole() {
+    state.authRequired = true;
+    state.session = await fetchSession();
+    state.people = null;
+    await loadWorkspaces();
+    await Promise.all([refreshStatus(), refreshPolicy()]);
+    connectStream();
+  }
+
+  /** The sign-in page: what Witness is on one side, the form on the other. */
+  function authPage(...formChildren) {
     shellBuilt = false;
     closeDetail();
-    const s = session ?? await fetch(`${API}/api/session`, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
-    const methods = s.methods ?? { key: true, password: false, sso: null };
     const app = document.getElementById("app");
+    clear(app);
+    const point = (iconName, title, text) => h("li", null, h("span", { class: "auth-point-icon" }, icon(iconName)), h("div", null, h("b", null, title), h("span", null, text)));
+    const form = h("form", { class: "auth-form", novalidate: true }, ...formChildren);
+    app.append(h("div", { class: "auth" },
+      h("section", { class: "auth-brand", "aria-label": "About PegBit Witness" },
+        h("div", { class: "brand", style: "padding:0" }, h("div", { class: "brand-mark" }, icon("shieldCheck")),
+          h("div", null, h("div", { class: "brand-name" }, "PegBit Witness"), h("div", { class: "brand-sub" }, "AI action assurance"))),
+        h("div", { class: "auth-pitch" },
+          h("h1", null, "Every AI action, on the record."),
+          h("p", null, "Witness records what your AI agents do, checks each action against your rules, and seals it in a record that shows if anything was changed."),
+          h("ul", { class: "auth-points" },
+            point("integrity", "Sealed evidence", "Each action is chained to the one before it and timestamped."),
+            point("shield", "Rules you set", "Watch first. Block when you are ready."),
+            point("file", "Ready for review", "Export the evidence when an auditor or a customer asks."))),
+        h("div", { class: "auth-foot" }, "© 2026 PegBit Technologies LTD")),
+      h("section", { class: "auth-side" }, form)));
+    return form;
+  }
+  const authHead = (title, sub) => h("div", { class: "auth-head" }, h("h2", null, title), sub ? h("p", null, sub) : null);
+  const authField = (label, id, control, hint) => h("div", { class: "auth-field" }, h("label", { for: id }, label), control, hint ? h("div", { class: "auth-hint" }, hint) : null);
+  function passwordInput(id, autocomplete, placeholder) {
+    const input = h("input", { class: "input", type: "password", id, autocomplete, placeholder: placeholder || null });
+    const toggle = h("button", { class: "auth-eye", type: "button", "aria-label": "Show password", "aria-pressed": "false", onclick: () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      toggle.setAttribute("aria-pressed", String(show));
+      toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    } }, icon("eye"));
+    return { input, box: h("div", { class: "auth-pass" }, input, toggle) };
+  }
+
+  /** Step 2: the six-digit code, or setting up the authenticator app first. */
+  function codeStep(step, restart) {
+    const err = h("div", { class: "error-text", role: "alert" });
+    const code = h("input", { class: "input auth-code", id: "mfa-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "7", placeholder: "123 456" });
+    const setup = step.mfa === "setup";
+    const form = authPage(
+      authHead(setup ? "Set up your authenticator app" : "Enter your code", setup ? "This is the second step that keeps your account safe, even if someone learns your password." : "Open your authenticator app and enter the six-digit code for PegBit Witness."),
+      setup ? h("div", { class: "auth-note" },
+        h("ol", { class: "auth-ol" },
+          h("li", null, "Open Google Authenticator, Microsoft Authenticator or a similar app on your phone."),
+          h("li", null, "Choose ", h("b", null, "Add account"), ", then ", h("b", null, "Enter a setup key"), "."),
+          h("li", null, "Type this key. The account name is your email, and the type is time-based.")),
+        h("div", { class: "codebox mono auth-key" }, step.secret.replace(/(.{4})/g, "$1 ").trim()),
+        step.otpauth ? h("a", { class: "auth-link", href: step.otpauth }, "On your phone? Open it in your authenticator app") : null) : null,
+      authField(setup ? "Six-digit code from the app" : "Six-digit code", "mfa-code", code),
+      err,
+      h("button", { class: "btn primary", type: "submit" }, setup ? "Finish and sign in" : "Sign in"),
+      h("button", { class: "auth-link", type: "button", onclick: restart }, "Start again"));
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      err.textContent = "";
+      const r = await authPost("/api/session", { pending: step.pending, code: code.value.replace(/\s/g, "") });
+      if (r.error) { err.textContent = r.error; code.select(); return; }
+      await enterConsole();
+    });
+    code.focus();
+  }
+
+  async function renderSignIn(session) {
+    const s = session ?? await fetchSession();
+    const methods = s.methods ?? { key: true, password: false, sso: null };
     const err = h("div", { class: "error-text", role: "alert" });
     // A failed company login comes back as ?signin_error=…; show it once, then tidy the address.
     const back = new URLSearchParams(location.search).get("signin_error");
     if (back) { err.textContent = back; history.replaceState(null, "", location.pathname + location.hash); }
-
-    const finish = async () => {
-      state.authRequired = true;
-      await loadWorkspaces();
-      await Promise.all([refreshStatus(), refreshPolicy()]);
-      connectStream();
-    };
-    const send = async (body) => {
-      const res = await fetch(`${API}/api/session`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-      if (!res) return { error: "Cannot reach the Witness server." };
-      const data = await res.json().catch(() => ({}));
-      return res.ok ? data : { error: data.error || "Sign-in failed." };
-    };
-    const brand = (sub) => h("div", { class: "brand", style: "padding:0" }, h("div", { class: "brand-mark" }, icon("lock")),
-      h("div", null, h("div", { class: "brand-name" }, "PegBit Witness"), h("div", { class: "brand-sub" }, sub)));
-    const card = (...children) => { clear(app); app.append(h("div", { class: "signin" }, h("form", { class: "card signin-card" }, ...children))); return app.querySelector("form"); };
-
-    // Step 2: the six-digit code, or setting up the authenticator app first.
-    const codeStep = (step) => {
-      const code = h("input", { class: "input", id: "mfa-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "7", placeholder: "123 456", style: "width:100%;font-size:20px;letter-spacing:4px;text-align:center" });
-      const setup = step.mfa === "setup";
-      const form = card(
-        brand(setup ? "Set up your authenticator app" : "Enter your code"),
-        setup ? h("div", null,
-          h("p", null, "Open Google Authenticator or Microsoft Authenticator on your phone, choose ", h("b", null, "Add account → Enter a setup key"), ", and type this key:"),
-          h("div", { class: "codebox mono", style: "font-size:15px;letter-spacing:2px;text-align:center;user-select:all;word-break:break-all" }, step.secret.replace(/(.{4})/g, "$1 ").trim()),
-          h("p", { class: "muted", style: "font-size:12.5px" }, "Account name: your email. Type: time-based. Then enter the six-digit code it shows."))
-          : h("p", null, "Open your authenticator app and enter the six-digit code for PegBit Witness."),
-        h("label", { for: "mfa-code", class: "sr-only" }, "Six-digit code"),
-        code, err,
-        h("button", { class: "btn primary", type: "submit" }, setup ? "Finish setting up" : "Sign in"),
-        h("button", { class: "btn ghost", type: "button", onclick: () => renderSignIn(s) }, "Start again"));
-      form.addEventListener("submit", async (ev) => {
-        ev.preventDefault();
-        err.textContent = "";
-        const r = await send({ pending: step.pending, code: code.value.replace(/\s/g, "") });
-        if (r.error) { err.textContent = r.error; code.select(); return; }
-        await finish();
-      });
-      code.focus();
-    };
+    const again = () => renderSignIn(s);
 
     const keyForm = () => {
-      const input = h("input", { class: "input", type: "password", id: "access-key", autocomplete: "current-password", placeholder: methods.keyEmergencyOnly ? "Emergency admin key" : "Access key", style: "width:100%" });
-      const form = card(
-        brand(methods.keyEmergencyOnly ? "Emergency access" : "Sign in to the console"),
-        h("p", null, methods.keyEmergencyOnly
+      const key = passwordInput("access-key", "current-password", methods.keyEmergencyOnly ? "Emergency admin key" : "Access key");
+      const form = authPage(
+        authHead(methods.keyEmergencyOnly ? "Emergency access" : "Sign in with an access key", methods.keyEmergencyOnly
           ? "Only for when the normal sign-in is unavailable. Every use of the emergency key is sealed in the evidence."
-          : "Enter this deployment's access key. Your session lasts 12 hours and is kept in a secure cookie."),
-        h("label", { for: "access-key", class: "sr-only" }, "Access key"),
-        input, err,
+          : "Enter this deployment's access key. Your session lasts 12 hours."),
+        authField("Access key", "access-key", key.box),
+        err,
         h("button", { class: "btn primary", type: "submit" }, "Sign in"),
-        methods.password || methods.sso ? h("button", { class: "btn ghost", type: "button", onclick: () => renderSignIn(s) }, "Back") : null);
+        methods.password || methods.sso ? h("button", { class: "auth-link", type: "button", onclick: again }, "Back to sign in with your email") : null);
       form.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         err.textContent = "";
-        const r = await send({ apiKey: input.value });
-        if (r.error) { err.textContent = r.error; input.select(); return; }
-        await finish();
+        const r = await authPost("/api/session", { apiKey: key.input.value });
+        if (r.error) { err.textContent = r.error; key.input.select(); return; }
+        await enterConsole();
       });
-      input.focus();
+      key.input.focus();
+    };
+
+    const forgotForm = () => {
+      if (!methods.forgot) {
+        authPage(
+          authHead("Forgot your password?", "Your Witness administrator can send you a new link."),
+          h("div", { class: "auth-note" }, "Ask an administrator to open ", h("b", null, "People"), " in the console and choose ", h("b", null, "Reset password"), " beside your name. You will get a one-time link to choose a new password."),
+          h("button", { class: "btn", type: "button", onclick: again }, "Back to sign in"));
+        return;
+      }
+      const email = h("input", { class: "input", type: "email", id: "forgot-email", autocomplete: "username", placeholder: "you@organisation.org" });
+      const form = authPage(
+        authHead("Forgot your password?", "Enter your email and we will send you a link to choose a new one."),
+        authField("Email", "forgot-email", email),
+        err,
+        h("button", { class: "btn primary", type: "submit" }, "Send me a link"),
+        h("button", { class: "auth-link", type: "button", onclick: again }, "Back to sign in"));
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        err.textContent = "";
+        const r = await authPost("/api/password/forgot", { email: email.value });
+        if (r.error) { err.textContent = r.error; return; }
+        authPage(
+          authHead("Check your email", "If that address has an account, a link is on its way. It works once and expires in an hour."),
+          h("button", { class: "btn", type: "button", onclick: again }, "Back to sign in"));
+      });
+      email.focus();
     };
 
     if (!methods.password && !methods.sso) { keyForm(); return; }
 
-    const email = h("input", { class: "input", type: "email", id: "signin-email", autocomplete: "username", placeholder: "you@organisation.org", style: "width:100%" });
-    const password = h("input", { class: "input", type: "password", id: "signin-password", autocomplete: "current-password", placeholder: "Password", style: "width:100%" });
-    const form = card(
-      brand("Sign in as yourself"),
-      methods.sso ? h("a", { class: "btn primary", href: `${API}/api/sso/start`, style: "justify-content:center" }, icon("shieldCheck"), `Sign in with ${methods.sso.label}`) : null,
-      methods.sso && methods.password ? h("div", { class: "muted", style: "text-align:center;font-size:12.5px" }, "or") : null,
-      methods.password ? h("div", { style: "display:flex;flex-direction:column;gap:8px" },
-        h("label", { for: "signin-email", class: "sr-only" }, "Email"), email,
-        h("label", { for: "signin-password", class: "sr-only" }, "Password"), password) : null,
+    const email = h("input", { class: "input", type: "email", id: "signin-email", autocomplete: "username", placeholder: "you@organisation.org" });
+    const password = passwordInput("signin-password", "current-password");
+    const form = authPage(
+      authHead("Sign in", "Welcome back. Sign in to see what your AI agents are doing."),
+      methods.sso ? h("a", { class: "btn primary", href: `${API}/api/sso/start` }, icon("shieldCheck"), `Continue with ${methods.sso.label}`) : null,
+      methods.sso && methods.password ? h("div", { class: "auth-divider" }, "or") : null,
+      methods.password ? authField("Email", "signin-email", email) : null,
+      methods.password ? authField("Password", "signin-password", password.box) : null,
       err,
       methods.password ? h("button", { class: methods.sso ? "btn" : "btn primary", type: "submit" }, "Continue") : null,
-      h("p", { class: "muted", style: "font-size:12.5px;margin:0" }, methods.password ? "You'll be asked for a code from your authenticator app next." : "Your organisation's own login and security checks apply."),
-      methods.key ? h("button", { class: "btn ghost sm", type: "button", onclick: keyForm }, methods.keyEmergencyOnly ? "Emergency access" : "Use an access key instead") : null);
+      h("div", { class: "auth-row" },
+        methods.password ? h("button", { class: "auth-link", type: "button", onclick: forgotForm }, "Forgot your password?") : h("span", null),
+        methods.key ? h("button", { class: "auth-link", type: "button", onclick: keyForm }, methods.keyEmergencyOnly ? "Emergency access" : "Use an access key") : null),
+      h("p", { class: "auth-hint" }, methods.password ? "Next you will be asked for a code from your authenticator app. New here? Ask your Witness administrator for an invitation." : "Your organisation's own login and security checks apply."));
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (!methods.password) return;
       err.textContent = "";
-      const r = await send({ email: email.value, password: password.value });
-      if (r.error) { err.textContent = r.error; password.select(); return; }
-      codeStep(r);
+      const r = await authPost("/api/session", { email: email.value, password: password.input.value });
+      if (r.error) { err.textContent = r.error; password.input.select(); return; }
+      codeStep(r, again);
     });
     (methods.password ? email : form.querySelector("a"))?.focus();
+  }
+
+  /** Opening an invitation or reset link: choose a password, then set up the authenticator app. */
+  async function renderInvite(token) {
+    // The token leaves the address bar at once, so it is not kept in history or shown on screen shares.
+    history.replaceState(null, "", location.pathname + location.search);
+    if (source) source.close();
+    const info = await authPost("/api/invite/check", { token });
+    const toSignIn = () => renderSignIn();
+    if (info.error) {
+      authPage(
+        authHead("This link cannot be used", info.error),
+        h("button", { class: "btn", type: "button", onclick: toSignIn }, "Go to sign in"));
+      return;
+    }
+    const invite = info.kind === "invite";
+    const err = h("div", { class: "error-text", role: "alert" });
+    const email = h("input", { class: "input", type: "email", id: "invite-email", autocomplete: "username", value: info.email, readonly: true });
+    const first = passwordInput("new-password", "new-password");
+    const second = passwordInput("new-password-again", "new-password");
+    const form = authPage(
+      h("div", { class: "auth-steps" }, h("span", { "aria-current": "step" }, "1 Password"), h("span", null, "2 Authenticator app")),
+      authHead(invite ? "Welcome to PegBit Witness" : "Choose a new password",
+        invite ? `${info.by.includes("@") ? info.by : "Your administrator"} invited you. Choose a password to finish creating your account.` : "Choose a new password for your account. Your authenticator app will be set up again in the next step."),
+      authField("Your email", "invite-email", email),
+      authField(invite ? "Choose a password" : "New password", "new-password", first.box, "At least 12 characters. A few unrelated words work well."),
+      authField("Type it again", "new-password-again", second.box),
+      err,
+      h("button", { class: "btn primary", type: "submit" }, "Save and continue"));
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      err.textContent = "";
+      if (first.input.value.length < 12) { err.textContent = "Use at least 12 characters."; first.input.focus(); return; }
+      if (first.input.value !== second.input.value) { err.textContent = "The two passwords are not the same."; second.input.select(); return; }
+      const r = await authPost("/api/invite/accept", { token, password: first.input.value });
+      if (r.error) { err.textContent = r.error; return; }
+      codeStep(r, toSignIn);
+    });
+    first.input.focus();
   }
 
   // ── Command palette ───────────────────────────────────────────────────────
@@ -2109,7 +2441,7 @@
     let items = [];
     let sel = 0;
     const commands = () => [
-      ...ROUTES.map((r) => ({ label: `Go to ${r.label}`, icon: r.icon, run: () => go(r.id) })),
+      ...visibleRoutes().map((r) => ({ label: `Go to ${r.label}`, icon: r.icon, run: () => go(r.id) })),
       ...agentList().map((a) => a.frozen
         ? { label: `Unfreeze ${a.name}`, icon: "play", hint: "Agent", run: () => unfreeze(a.name) }
         : { label: `Freeze ${a.name}`, icon: "snow", hint: "Agent", run: () => freeze(a.name) }),
@@ -2159,7 +2491,7 @@
     if (e.key === "Escape" && state.selectedSeq != null && !document.querySelector(".modal, .palette")) closeDetail();
     if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement?.tagName ?? "") && shellBuilt) { e.preventDefault(); openPalette(); }
   });
-  window.addEventListener("hashchange", () => { closeDetail(); readRoute(); state.page = 0; render(); document.getElementById("page")?.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", () => { const invite = inviteToken(); if (invite) { renderInvite(invite); return; } closeDetail(); readRoute(); state.page = 0; render(); document.getElementById("page")?.focus({ preventScroll: true }); window.scrollTo(0, 0); });
   // Countdowns and relative times update in place. A full re-render here would
   // replace buttons under the pointer and swallow clicks.
   setInterval(() => {

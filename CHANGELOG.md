@@ -14,6 +14,12 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 - **No demo policy by default.** The image no longer puts the demo policy (a fictional bank) at `/etc/witness/policy.json`. Without a mounted policy the server stops with a plain message. To try Witness with the demo policy, set `WITNESS_TRIAL_POLICY=1` (the one-command `deploy/docker-compose.yml` does this for trials; remove it for real use). **If you relied on the baked-in demo policy, mount your own.**
 
 ### Added
+- **People: each person gets their own sign-in.** An administrator invites someone by email from the new People screen; they open a one-time link, choose their own password and set up an authenticator app. Works with any email address, with or without email sending. See `docs/PEOPLE.md`.
+- Password reset links, switching an account off, changing roles and removing people, all from the console. Workspace operators manage people in their own workspace only.
+- Every invitation, role change, reset and removal is sealed in the evidence.
+- Optional email sending for invitation and reset links (`WITNESS_SMTP_URL`, `WITNESS_MAIL_FROM`), and "Forgot your password?" when it is set.
+- A new sign-in page.
+- Named accounts are now on by default wherever access keys are in use; the accounts file is kept beside the evidence.
 - The server now warns at start-up when the policy file differs from the active policy (the file is not read again after the first start), and `/api/status` reports `policyFileIgnored`. Change the policy through `PUT /api/policy` or the console.
 
 ## [1.1.0] - 2026-11-11

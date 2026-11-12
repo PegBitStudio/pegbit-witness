@@ -27,7 +27,8 @@ import { WitnessBlockedError, type ContentSource } from "./guard.ts";
 import { receiptCopyTarget, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { startHeartbeat } from "./watchdog.ts";
 import { versionLabel } from "./version.ts";
-import { OidcClient, UserStore, checkPassword, newTotpSecret, normaliseEmail, otpauthUrl, verifyTotp, type OidcConfig, type RoleGrants } from "./identity.ts";
+import { OidcClient, UserStore, checkPassword, emailProblem, hashPassword, newLinkToken, newTotpSecret, normaliseEmail, otpauthUrl, passwordProblem, validRoles, verifyTotp, type OidcConfig, type RoleGrants, type UserRecord } from "./identity.ts";
+import { sendMail, type MailConfig, type MailMessage } from "./mail.ts";
 import { buildAuditorReport } from "./report-pdf.ts";
 import { Workspace, type AnchorRecord, type PendingApproval, type WitnessPolicyFile, type KeyRole, type WorkspaceConfig, type WorkspaceKey, type WorkspaceRuntime } from "./workspace.ts";
 
@@ -92,6 +93,10 @@ export interface WitnessServerOptions {
   readonly sharedSignIn?: boolean;
   /** Hours a person's console session lasts. Default 8. */
   readonly personSessionHours?: number;
+  /** Email sending for invitation and reset links. Without it, an administrator copies the link. */
+  readonly mail?: MailConfig;
+  /** Replaces the real mail sender (tests). */
+  readonly mailSender?: (msg: MailMessage) => Promise<void>;
   /** Copy every timestamp receipt, as it is made, to write-once storage off this server. */
   readonly receiptCopies?: readonly ReceiptCopyConfig[];
   /** Ping this outside uptime service every `intervalSec` (default 60); it alerts when the pings stop. */
@@ -107,6 +112,11 @@ type Scope = { readonly all: true; readonly name?: string } | { readonly all: fa
 type Person = { readonly email: string; readonly via: "password" | "sso"; checked: number };
 const RANK: Record<string, number> = { auditor: 1, approver: 2, operator: 3, full: 3 };
 const ROLE_LABEL: Record<string, string> = { agent: "an agent key", auditor: "an auditor key", approver: "an approver key", operator: "an operator key" };
+
+/** "admin of every workspace" / "auditor in acme, operator in globex": for the evidence record. */
+function describeRoles(roles: RoleGrants): string {
+  return Object.entries(roles).map(([ws, r]) => (ws === "*" ? `${r} of every workspace` : `${r} in ${ws}`)).join(", ");
+}
 
 class HttpError extends Error {
   readonly status: number;
@@ -131,6 +141,9 @@ export class WitnessServer {
   private readonly pendingMfa = new Map<string, { email: string; enrolSecret?: string; expires: number; tries: number }>();
   private heartbeatTimer?: NodeJS.Timeout;
   private readonly users?: UserStore;
+  private readonly mailer?: (msg: MailMessage) => Promise<void>;
+  /** "Forgot my password" requests per account, so nobody can be flooded with email. */
+  private readonly forgotRequests = new Map<string, number[]>();
   private readonly oidc?: OidcClient;
   private readonly log: (line: string) => void;
 
@@ -138,6 +151,7 @@ export class WitnessServer {
     this.options = options;
     this.log = options.log ?? ((l) => console.log(l));
     if (options.usersFile) this.users = new UserStore(options.usersFile);
+    this.mailer = options.mailSender ?? (options.mail ? (msg) => sendMail(options.mail!, msg) : undefined);
     if (options.oidc) {
       if (!options.oidc.roleMap?.length) throw new Error("Company login needs a roleMap: which groups get which role");
       this.oidc = new OidcClient(options.oidc);
@@ -362,8 +376,9 @@ export class WitnessServer {
       this.json(res, 200, {
         required: this.authRequired,
         signedIn: !!s && this.consoleVisible(s).length > 0,
-        methods: { key: this.sharedSignIn || !!this.options.apiKey, keyEmergencyOnly: !this.sharedSignIn, password: !!this.users, sso: this.oidc ? { label: this.options.oidc!.label ?? "your company login" } : null },
+        methods: { key: this.sharedSignIn || !!this.options.apiKey, keyEmergencyOnly: !this.sharedSignIn, password: !!this.users, forgot: !!this.users && !!this.mailer && !!this.consoleOrigin(), sso: this.oidc ? { label: this.options.oidc!.label ?? "your company login" } : null },
         ...(person ? { person: { email: person.email, via: person.via } } : {}),
+        managesPeople: !!s && !!this.users && (s.all || [...s.grants.values()].some((g) => g.role === "operator" || g.role === "full")),
       });
       return;
     }
@@ -403,7 +418,7 @@ export class WitnessServer {
         return;
       }
       this.pendingMfa.delete(b.pending);
-      this.users.put({ ...user, totpSecret: secret, totpLastStep: step });
+      this.users.put({ ...user, totpSecret: secret, totpLastStep: step, lastSignInAt: new Date().toISOString() });
       const scope = this.scopeForPerson(user.email, user.roles);
       if (!scope || !this.consoleVisible(scope).length) { this.json(res, 403, { error: "Your account has no role in any workspace here. Ask an administrator." }); return; }
       this.failedAccounts.delete(user.email);
@@ -420,7 +435,7 @@ export class WitnessServer {
       if (this.throttled(ip, email)) { tooMany(); return; }
       const user = this.users?.get(email);
       // Same answer whether the account exists or not.
-      if (!user || user.disabled || !checkPassword(String(b.password ?? ""), user.passwordHash)) {
+      if (!user || user.disabled || !user.passwordHash || !checkPassword(String(b.password ?? ""), user.passwordHash)) {
         this.signInFailed(ip, email);
         this.log(`[Auth] Failed password sign-in for ${email} from ${ip}`);
         this.json(res, 401, { error: "That email and password do not match an account" });
@@ -506,6 +521,267 @@ export class WitnessServer {
     res.end();
   }
 
+  // ── People: invitations, password resets, roles and removal ───────────────
+
+  /** Who may manage accounts: an administrator (everything) or a workspace operator (their workspaces only). */
+  private peopleManager(scope: Scope): { all: boolean; manages: Set<string>; who: string } {
+    if (!this.users) throw new HttpError(404, "Named accounts are not set up on this server");
+    if (scope.all) return { all: true, manages: new Set(this.workspaces.keys()), who: scope.name ?? "the admin key" };
+    const manages = new Set<string>();
+    let who = "";
+    for (const [id, g] of scope.grants) {
+      if (g.role === "operator" || g.role === "full") { manages.add(id); who ||= g.name ?? ""; }
+    }
+    if (!manages.size) throw new HttpError(403, "Only an administrator or a workspace operator can manage people");
+    return { all: false, manages, who: who || "an operator key" };
+  }
+
+  /** True when every role this account holds is inside what the manager controls. */
+  private fullyManaged(u: UserRecord, m: { all: boolean; manages: Set<string> }): boolean {
+    return m.all || Object.keys(u.roles).every((ws) => m.manages.has(ws));
+  }
+
+  private personView(u: UserRecord, m: { all: boolean; manages: Set<string> }) {
+    const linkLive = !!u.invite && Date.parse(u.invite.expires) > Date.now();
+    return {
+      email: u.email,
+      ...(u.name ? { name: u.name } : {}),
+      roles: m.all ? u.roles : Object.fromEntries(Object.entries(u.roles).filter(([ws]) => m.manages.has(ws))),
+      status: u.disabled ? "disabled" : !u.passwordHash ? (linkLive ? "invited" : "invitation expired") : "active",
+      twoStep: !!u.totpSecret,
+      ...(linkLive ? { link: { kind: u.invite!.kind, expires: u.invite!.expires } } : {}),
+      canManage: this.fullyManaged(u, m),
+      createdAt: u.createdAt,
+      ...(u.invitedBy ? { invitedBy: u.invitedBy } : {}),
+      ...(u.lastSignInAt ? { lastSignInAt: u.lastSignInAt } : {}),
+    };
+  }
+
+  /** The address people open. Prefers the configured dashboard address over anything a request says. */
+  private consoleOrigin(req?: http.IncomingMessage): string {
+    try { if (this.options.dashboardUrl) return new URL(this.options.dashboardUrl).origin; } catch { /* fall through */ }
+    if (!req) return "";
+    const https = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https";
+    return `${https ? "https" : "http"}://${req.headers.host ?? "localhost"}`;
+  }
+
+  /** The token rides after the #, so it is never sent to a server log or a proxy. */
+  private linkFor(origin: string, token: string): string {
+    return `${origin}/console/#invite=${token}`;
+  }
+
+  private endSessionsOf(email: string): void {
+    for (const [t, s] of this.sessions) if (s.person?.email === email) this.sessions.delete(t);
+  }
+
+  /** Seal an access change into every workspace it touches. Never includes a link or a password. */
+  private async sealPeople(workspaces: Iterable<string>, who: string, summary: string, ip: string): Promise<void> {
+    const ids = new Set<string>();
+    for (const ws of workspaces) {
+      if (ws === "*") for (const id of this.workspaces.keys()) ids.add(id);
+      else if (this.workspaces.has(ws)) ids.add(ws);
+    }
+    for (const id of ids) await this.workspaces.get(id)!.recordAccessChange(who, summary, ip).catch((e) => this.log(`[People] Could not seal a change in ${id}: ${e.message}`));
+  }
+
+  private async mailLink(to: string, kind: "invite" | "reset", link: string, by: string, expires: string): Promise<boolean> {
+    if (!this.mailer) return false;
+    const hours = Math.max(1, Math.round((Date.parse(expires) - Date.now()) / 3_600_000));
+    const lasts = hours >= 48 ? `${Math.round(hours / 24)} days` : hours === 1 ? "1 hour" : `${hours} hours`;
+    const text = kind === "invite"
+      ? `${by} has invited you to PegBit Witness.\n\nOpen this link to choose your password:\n\n${link}\n\nThe link works once and expires in ${lasts}. You will also be asked to add Witness to an authenticator app.\n\nIf you were not expecting this, you can ignore this email.`
+      : `A password reset was requested for your PegBit Witness account.\n\nOpen this link to choose a new password:\n\n${link}\n\nThe link works once and expires in ${lasts}. Your authenticator app will be set up again.\n\nIf you did not ask for this, ignore this email and tell your administrator.`;
+    try {
+      await this.mailer({ to, subject: kind === "invite" ? "You have been invited to PegBit Witness" : "Reset your PegBit Witness password", text });
+      return true;
+    } catch (err) {
+      this.log(`[People] Could not email ${to}: ${(err as Error).message}`);
+      return false;
+    }
+  }
+
+  private async handlePeople(p: string, req: http.IncomingMessage, res: http.ServerResponse, scope: Scope): Promise<void> {
+    const m = this.peopleManager(scope);
+    const users = this.users!;
+    const ip = this.clientAddress(req);
+
+    if (req.method === "GET" && p === "/api/people") {
+      const people = users.all().filter((u) => m.all || Object.keys(u.roles).some((ws) => m.manages.has(ws))).map((u) => this.personView(u, m));
+      this.json(res, 200, { people, workspaces: [...m.manages], canGrantAdmin: m.all, emailSending: !!this.mailer, sharedSignIn: this.sharedSignIn, you: m.who });
+      return;
+    }
+    if (req.method !== "POST") throw new HttpError(405, "Use GET to list people or POST to change them");
+    const b = await this.body(req);
+    const email = normaliseEmail(b.email);
+    const bad = emailProblem(email);
+    if (bad) throw new HttpError(400, bad);
+    const existing = users.get(email);
+    const self = email === normaliseEmail(m.who);
+
+    /** Roles a manager asked for, checked against what they may give. */
+    const askedRoles = (): RoleGrants => {
+      const problem = validRoles(b.roles);
+      if (problem) throw new HttpError(400, problem);
+      for (const [ws, role] of Object.entries(b.roles as RoleGrants)) {
+        if (ws !== "*" && !this.workspaces.has(ws)) throw new HttpError(400, `There is no workspace ${ws}`);
+        if (!m.all && (!m.manages.has(ws) || role === "admin")) throw new HttpError(403, `You can only give roles in ${[...m.manages].join(", ")}`);
+      }
+      return b.roles as RoleGrants;
+    };
+    const name = typeof b.name === "string" && b.name.trim() ? b.name.trim().slice(0, 120) : undefined;
+
+    if (p === "/api/people/invite") {
+      const roles = askedRoles();
+      const merged: RoleGrants = { ...(existing?.roles ?? {}), ...roles };
+      // Someone who already has a password just gains the roles. So does a pending account this
+      // manager does not fully control: a fresh link for it would hand over roles elsewhere.
+      if (existing && (existing.passwordHash || !this.fullyManaged(existing, m))) {
+        users.put({ ...existing, ...(name && !existing.name ? { name } : {}), roles: merged });
+        this.endSessionsOf(email);
+        await this.sealPeople(Object.keys(roles), m.who, `${m.who} gave ${email} ${describeRoles(roles)}`, ip);
+        this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m), alreadyHasAccount: true });
+        return;
+      }
+      const { token, tokenHash } = newLinkToken();
+      const expires = new Date(Date.now() + 7 * 24 * 3_600_000).toISOString();
+      const display = name ?? existing?.name;
+      users.put({
+        email, ...(display ? { name: display } : {}), passwordHash: "", roles: merged,
+        createdAt: existing?.createdAt ?? new Date().toISOString(), invitedBy: m.who,
+        invite: { tokenHash, expires, kind: "invite", by: m.who },
+      });
+      const link = this.linkFor(this.consoleOrigin(req), token);
+      const emailed = await this.mailLink(email, "invite", link, m.who, expires);
+      await this.sealPeople(Object.keys(merged), m.who, `${m.who} invited ${email} as ${describeRoles(merged)}`, ip);
+      this.log(`[People] ${m.who} invited ${email}`);
+      this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m), link, expires, emailed });
+      return;
+    }
+
+    if (!existing) throw new HttpError(404, `There is no account for ${email}`);
+
+    if (p === "/api/people/roles") {
+      if (self) throw new HttpError(400, "You cannot change your own roles. Ask another administrator.");
+      const roles = askedRoles();
+      const kept = m.all ? {} : Object.fromEntries(Object.entries(existing.roles).filter(([ws]) => !m.manages.has(ws)));
+      const next: RoleGrants = { ...kept, ...roles };
+      users.put({ ...existing, ...(name ? { name } : {}), roles: next });
+      this.endSessionsOf(email);
+      await this.sealPeople(new Set([...Object.keys(existing.roles), ...Object.keys(next)]), m.who, `${m.who} changed ${email} to ${describeRoles(next)}`, ip);
+      this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m) });
+      return;
+    }
+
+    if (p === "/api/people/remove") {
+      if (self) throw new HttpError(400, "You cannot remove yourself. Ask another administrator.");
+      const left = m.all ? {} : Object.fromEntries(Object.entries(existing.roles).filter(([ws]) => !m.manages.has(ws)));
+      const partly = Object.keys(left).length > 0;
+      if (partly) users.put({ ...existing, roles: left });
+      else users.remove(email);
+      this.endSessionsOf(email);
+      await this.sealPeople(Object.keys(existing.roles), m.who, `${m.who} removed ${email}${partly ? " from this workspace" : ""}`, ip);
+      this.log(`[People] ${m.who} removed ${email}`);
+      this.json(res, 200, { ok: true, removed: !partly });
+      return;
+    }
+
+    // The rest act on the whole account, so the manager must control all of it.
+    if (!this.fullyManaged(existing, m)) throw new HttpError(403, `${email} also has roles outside your workspaces. Ask an administrator.`);
+
+    if (p === "/api/people/disable" || p === "/api/people/enable") {
+      const off = p.endsWith("/disable");
+      if (self && off) throw new HttpError(400, "You cannot switch off your own account.");
+      const { disabled: _d, ...rest } = existing;
+      users.put(off ? { ...rest, disabled: true } : rest);
+      if (off) this.endSessionsOf(email);
+      await this.sealPeople(Object.keys(existing.roles), m.who, `${m.who} switched ${off ? "off" : "on"} the account of ${email}`, ip);
+      this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m) });
+      return;
+    }
+
+    if (p === "/api/people/reset") {
+      if (existing.disabled) throw new HttpError(400, "This account is switched off. Switch it on first.");
+      const kind = existing.passwordHash ? "reset" as const : "invite" as const;
+      const { token, tokenHash } = newLinkToken();
+      const expires = new Date(Date.now() + (kind === "reset" ? 24 : 7 * 24) * 3_600_000).toISOString();
+      users.put({ ...existing, invite: { tokenHash, expires, kind, by: m.who } });
+      const link = this.linkFor(this.consoleOrigin(req), token);
+      const emailed = await this.mailLink(email, kind, link, m.who, expires);
+      await this.sealPeople(Object.keys(existing.roles), m.who, `${m.who} made a ${kind === "reset" ? "password reset" : "new invitation"} link for ${email}`, ip);
+      this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m), link, expires, emailed, kind });
+      return;
+    }
+    throw new HttpError(404, "Not found");
+  }
+
+  /**
+   * Using a one-time link, with no sign-in: look it up, then set a password.
+   * Also "forgot my password", which only works when Witness can send email.
+   */
+  private async handleLink(p: string, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (req.method !== "POST") throw new HttpError(405, "Use POST");
+    const ip = this.clientAddress(req);
+    if (this.throttled(ip)) {
+      res.setHeader("Retry-After", "600");
+      this.json(res, 429, { error: "Too many attempts. Try again in 10 minutes." });
+      return;
+    }
+    const b = await this.body(req, 16 * 1024);
+    if (!this.users) throw new HttpError(404, "Named accounts are not set up on this server");
+
+    if (p === "/api/password/forgot") {
+      // Same answer whatever happens, so this cannot be used to find out who has an account.
+      const email = normaliseEmail(b.email);
+      const origin = this.consoleOrigin();
+      const user = this.users.get(email);
+      const recent = (this.forgotRequests.get(email) ?? []).filter((t) => t > Date.now() - 3_600_000);
+      if (this.mailer && origin && user && !user.disabled && user.passwordHash && recent.length < 3) {
+        if (this.forgotRequests.size > 10_000) this.forgotRequests.clear();
+        this.forgotRequests.set(email, [...recent, Date.now()]);
+        const { token, tokenHash } = newLinkToken();
+        const expires = new Date(Date.now() + 3_600_000).toISOString();
+        this.users.put({ ...user, invite: { tokenHash, expires, kind: "reset", by: email } });
+        await this.mailLink(email, "reset", this.linkFor(origin, token), email, expires);
+        await this.sealPeople(Object.keys(user.roles), email, `${email} asked for a password reset link by email`, ip);
+      }
+      this.json(res, 200, { ok: true });
+      return;
+    }
+
+    const user = this.users.byLinkToken(typeof b.token === "string" ? b.token : "");
+    if (!user) {
+      this.signInFailed(ip);
+      this.json(res, 404, { error: "This link is not valid any more. It may have been used already or expired. Ask your administrator for a new one." });
+      return;
+    }
+    if (p === "/api/invite/check") {
+      this.json(res, 200, { ok: true, email: user.email, ...(user.name ? { name: user.name } : {}), kind: user.invite!.kind, expires: user.invite!.expires, by: user.invite!.by });
+      return;
+    }
+    if (p === "/api/invite/accept") {
+      const password = String(b.password ?? "");
+      const local = user.email.split("@")[0]!;
+      const problem = passwordProblem(password) ?? (local.length >= 4 && password.toLowerCase().includes(local) ? "Choose a password that does not contain your email name" : null);
+      if (problem) throw new HttpError(400, problem);
+      const kind = user.invite!.kind;
+      // The link is spent, and the authenticator app is set up afresh: a reset also covers a lost phone.
+      const { invite: _i, totpSecret: _s, totpLastStep: _l, ...rest } = user;
+      this.users.put({ ...rest, passwordHash: hashPassword(password) });
+      this.endSessionsOf(user.email);
+      this.failedAccounts.delete(user.email);
+      await this.sealPeople(Object.keys(user.roles), user.email, `${user.email} ${kind === "invite" ? "accepted their invitation and chose a password" : "chose a new password with a reset link"}`, ip);
+      this.log(`[People] ${user.email} ${kind === "invite" ? "accepted their invitation" : "reset their password"} from ${ip}`);
+      // Carry straight on to the authenticator step, as after a password sign-in.
+      const pending = nodeCrypto.randomBytes(24).toString("base64url");
+      const secret = newTotpSecret();
+      if (this.pendingMfa.size > 10_000) this.pendingMfa.clear();
+      this.pendingMfa.set(pending, { email: user.email, enrolSecret: secret, expires: Date.now() + 10 * 60_000, tries: 0 });
+      this.json(res, 200, { ok: true, email: user.email, mfa: "setup", pending, secret, otpauth: otpauthUrl(secret, user.email) });
+      return;
+    }
+    throw new HttpError(404, "Not found");
+  }
+
   // ── Routing ───────────────────────────────────────────────────────────────
 
   private json(res: http.ServerResponse, status: number, body: unknown): void {
@@ -553,6 +829,10 @@ export class WitnessServer {
       await this.handleSso(p, url, req, res);
       return;
     }
+    if (p === "/api/invite/check" || p === "/api/invite/accept" || p === "/api/password/forgot") {
+      await this.handleLink(p, req, res);
+      return;
+    }
 
     const isApi = p.startsWith("/api/") || p.startsWith("/v1/");
     if (!isApi) {
@@ -591,6 +871,11 @@ export class WitnessServer {
           return { ...(await w.summary()), role: scope.all ? "admin" : g.role === "full" ? "operator" : g.role, ...(g.name ? { keyName: g.name } : {}) };
         })),
       });
+      return;
+    }
+
+    if (p === "/api/people" || p.startsWith("/api/people/")) {
+      await this.handlePeople(p, req, res, scope);
       return;
     }
 

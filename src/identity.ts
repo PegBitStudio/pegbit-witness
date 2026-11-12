@@ -113,6 +113,30 @@ export interface UserRecord {
   readonly roles: RoleGrants;
   readonly disabled?: boolean;
   readonly createdAt: string;
+  /** Who invited this person (an email, or "the admin key"). */
+  readonly invitedBy?: string;
+  /** When they last finished signing in. */
+  readonly lastSignInAt?: string;
+  /**
+   * A one-time link waiting to be used: an invitation (set a first password) or a reset.
+   * Only the hash of the token is kept, so the file never holds a usable link.
+   */
+  readonly invite?: { readonly tokenHash: string; readonly expires: string; readonly kind: "invite" | "reset"; readonly by: string };
+}
+
+/** A one-time token for an invitation or reset link, and the hash that is stored. */
+export function newLinkToken(): { token: string; tokenHash: string } {
+  const token = nodeCrypto.randomBytes(32).toString("base64url");
+  return { token, tokenHash: hashLinkToken(token) };
+}
+
+export function hashLinkToken(token: string): string {
+  return nodeCrypto.createHash("sha256").update(String(token ?? "")).digest("hex");
+}
+
+export function emailProblem(email: string): string | null {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return "That does not look like an email address";
+  return null;
 }
 
 /**
@@ -146,6 +170,17 @@ export class UserStore {
     const tmp = `${this.file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify({ users }, null, 2) + "\n", { mode: 0o600 });
     fs.renameSync(tmp, this.file);
+  }
+
+  /** The account a one-time link belongs to, if the link is still valid. */
+  byLinkToken(token: string, now = Date.now()): UserRecord | undefined {
+    if (!token) return undefined;
+    const want = Buffer.from(hashLinkToken(token));
+    return this.all().find((u) => {
+      if (!u.invite || u.disabled || Date.parse(u.invite.expires) < now) return false;
+      const have = Buffer.from(u.invite.tokenHash);
+      return have.length === want.length && nodeCrypto.timingSafeEqual(have, want);
+    });
   }
 
   remove(email: string): boolean {

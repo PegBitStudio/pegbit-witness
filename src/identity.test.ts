@@ -82,7 +82,7 @@ describe("Named accounts: password and authenticator app", () => {
 
   it("tells the console which ways to sign in exist", async () => {
     const s = await (await fetch(`${base}/api/session`)).json();
-    assert.deepEqual(s.methods, { key: true, keyEmergencyOnly: true, password: true, sso: null });
+    assert.deepEqual(s.methods, { key: true, keyEmergencyOnly: true, password: true, forgot: false, sso: null });
   });
 
   it("sets up the authenticator at first sign-in, then needs a fresh code every time", async () => {
