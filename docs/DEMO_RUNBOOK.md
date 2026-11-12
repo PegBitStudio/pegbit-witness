@@ -21,7 +21,7 @@ npm run demo:server -- --scripted --fresh
 
 Use `--claude` instead of `--scripted` for real Claude. Add `--offline-tsa` if there is no internet (receipts are then marked as local mock).
 
-Browser: open **http://localhost:3001**. Sign in with the `WITNESS_API_KEY` in `.env.local`. The Witness Console is served by the Witness server itself and connects live. Press **Ctrl K** anywhere to search or jump to any page, agent or action. The sidebar shows the version (1.1.0).
+Browser: open **http://localhost:3001**. Sign in with the `WITNESS_API_KEY` in `.env.local`. The Witness Console is served by the Witness server itself and connects live. Press **Ctrl K** anywhere to search or jump to any page, agent or action. The sidebar shows the version (1.2.0).
 
 **Start clean, once.** Run `--fresh` once, right before the meeting, never during it. Before starting, make sure no earlier demo server is still running. If port 3001, 8080 or 8090 is "already in use", end the old `node` process first.
 

@@ -1,5 +1,7 @@
 # Signing in as yourself
 
+> **Easiest way to add people:** open **People** in the console and invite them by email. They choose their own password and set up an authenticator app. See [PEOPLE.md](PEOPLE.md). The `witness users` commands below still work.
+
 People can sign in to the Witness console in three ways. Turn on one or both of the first two, move everyone across, then switch off shared keys.
 
 | Way | For | MFA |
