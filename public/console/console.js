@@ -2051,6 +2051,7 @@
         const id = `dlg-${f.name}`;
         const control = f.options
           ? h("select", { class: "input", id }, f.options.map((o) => h("option", { value: o.value, selected: o.value === f.value ? "selected" : null }, o.label)))
+          : f.multiline ? h("textarea", { class: "input", id, rows: "4", placeholder: f.placeholder || null, autocomplete: "off", spellcheck: "false" }, f.value || "")
           : h("input", { class: "input", id, type: f.type || "text", value: f.value || null, placeholder: f.placeholder || null, autocomplete: "off" });
         controls[f.name] = control;
         const hint = h("span", { class: "muted", style: "font-size:12px" }, typeof f.hint === "function" ? f.hint(control.value) : f.hint || "");
@@ -2079,7 +2080,7 @@
   }
 
   /** Shows a one-time link once, with a copy button. It cannot be shown again: only a new one can be made. */
-  function linkDialog({ title, email, link, expires, emailed, kind }) {
+  function linkDialog({ title, email, link, expires, emailed, emailError, kind }) {
     const scrim = h("div", { class: "scrim top" });
     const close = () => { scrim.remove(); box.remove(); document.removeEventListener("keydown", onKey); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
@@ -2094,7 +2095,9 @@
         h("h2", { id: "link-title" }, title),
         h("p", null, emailed
           ? `We emailed this link to ${email}. You can also copy it and send it yourself.`
-          : `Send this link to ${email} in a private message. Witness is not set up to send email here.`),
+          : emailError
+            ? `We tried to email this link to ${email}, but it did not go: ${emailError}. Copy the link and send it yourself. Use "Send test email" on the People page to check the email settings.`
+            : `Send this link to ${email} in a private message. Witness is not set up to send email here.`),
         h("div", { class: "codebox mono linkbox", tabindex: "0" }, link),
         h("p", { class: "muted", style: "font-size:12.5px" }, `It works once and expires in ${lasts}. This is the only time it is shown. If it is lost, make a new one.`)),
       h("div", { class: "modal-foot" }, h("button", { class: "btn ghost", type: "button", onclick: close }, "Done"), copy));
@@ -2119,22 +2122,93 @@
     return { fields, toRoles };
   }
 
+  /** Splits what was typed into email addresses: one per line, or separated by commas, spaces or semicolons. */
+  function parseEmails(text) {
+    const seen = new Set();
+    return String(text || "").split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter((x) => x && !seen.has(x) && seen.add(x));
+  }
+
+  /** What happened to each invitation. Links are shown for anyone Witness could not email. */
+  function invitesDialog(results, emailSending) {
+    const scrim = h("div", { class: "scrim top" });
+    const close = () => { scrim.remove(); box.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    const sent = results.filter((r) => r.emailed).length;
+    const todo = results.filter((r) => r.link && !r.emailed);
+    const failed = results.filter((r) => r.error);
+    const row = (r) => h("div", { class: "invite-row" },
+      h("div", { class: "invite-who" }, h("b", null, r.email),
+        r.error ? h("span", { class: "chip crit" }, "Not invited")
+          : r.emailed ? h("span", { class: "chip ok" }, "Emailed")
+          : r.link ? h("span", { class: "chip warn" }, r.emailError ? "Email failed" : "Link ready")
+          : h("span", { class: "chip outline" }, "Role added")),
+      r.error ? h("div", { class: "error-text" }, r.error) : null,
+      r.link && !r.emailed ? h("div", { class: "invite-link" }, h("div", { class: "codebox mono linkbox", tabindex: "0" }, r.link),
+        h("button", { class: "btn sm", type: "button", onclick: async (ev) => {
+          try { await navigator.clipboard.writeText(r.link); ev.target.textContent = "Copied"; } catch { toast("Copy failed", "Select the link and copy it yourself.", "warn"); }
+        } }, "Copy")) : null,
+      r.emailError ? h("div", { class: "muted", style: "font-size:12px" }, `Email failed: ${r.emailError}`) : null);
+    const lead = results.length === 1 && todo.length === 1 ? `Send this link to ${todo[0].email} in a private message.`
+      : sent === results.length ? `${sent === 1 ? "The invitation was" : `All ${sent} invitations were`} emailed. Each link works once and expires in 7 days.`
+      : `${sent ? `${sent} emailed. ` : ""}${todo.length ? `${todo.length} ${todo.length === 1 ? "link needs" : "links need"} to be sent by you.${emailSending ? "" : " Witness is not set up to send email here."}` : ""}${failed.length ? ` ${failed.length} could not be invited.` : ""}`;
+    const box = h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-labelledby": "inv-title" },
+      h("div", { class: "modal-body" }, h("h2", { id: "inv-title" }, results.length === 1 ? "Invitation ready" : "Invitations"), h("p", null, lead),
+        h("div", { class: "invite-list" }, results.map(row)),
+        todo.length ? h("p", { class: "muted", style: "font-size:12.5px" }, "Each link works once and expires in 7 days. This is the only time it is shown. If one is lost, make a new one from the People page.") : null),
+      h("div", { class: "modal-foot" }, h("button", { class: "btn primary", type: "button", onclick: close }, "Done")));
+    scrim.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    document.body.append(scrim, box);
+    box.querySelector(".btn.primary").focus();
+  }
+
   async function invitePerson() {
     const { fields, toRoles } = roleFields();
+    const d = state.people;
     const r = await formDialog({
-      title: "Invite a person",
-      text: "They get a one-time link, choose their own password, and set up an authenticator app. Any email address works.",
+      title: "Invite people",
+      text: d.emailSending
+        ? "Each person gets an email with a one-time link. They choose their own password and set up an authenticator app. Any email address works."
+        : "Each person gets a one-time link. You copy it and send it to them. They choose their own password and set up an authenticator app. Any email address works.",
       fields: [
-        { name: "email", label: "Email", type: "email", placeholder: "name@organisation.org" },
-        { name: "name", label: "Name (optional)", placeholder: "Full name" },
+        { name: "emails", label: "Email addresses", multiline: true, placeholder: "name@organisation.org\nanother@organisation.org", hint: "One per line, or separated by commas. Everyone gets the role below." },
         ...fields],
-      confirmLabel: "Create invitation",
-      submit: (v) => post("/api/people/invite", { email: v.email, ...(v.name ? { name: v.name } : {}), roles: toRoles(v) }),
+      confirmLabel: "Send invitations",
+      submit: async (v) => {
+        const emails = parseEmails(v.emails);
+        if (!emails.length) throw new Error("Type at least one email address.");
+        if (emails.length > 50) throw new Error("Invite up to 50 people at a time.");
+        const roles = toRoles(v);
+        const results = [];
+        for (const email of emails) {
+          try {
+            const res = await post("/api/people/invite", { email, roles });
+            results.push({ email, link: res.link, emailed: !!res.emailed, emailError: res.emailError, expires: res.expires });
+          } catch (err) { results.push({ email, error: err.message }); }
+        }
+        if (results.every((x) => x.error)) throw new Error(results[0].error);
+        return results;
+      },
     });
     if (!r) return;
     await reloadPeople();
-    if (r.link) linkDialog({ title: "Invitation ready", email: r.person.email, link: r.link, expires: r.expires, emailed: r.emailed, kind: "invite" });
-    else toast("Role added", `${r.person.email} already has an account, so no new link was needed.`, "ok");
+    invitesDialog(r === true ? [] : r, d.emailSending);
+  }
+
+  async function sendTestEmail() {
+    const d = state.people;
+    const mine = state.session?.person?.email;
+    const choices = d.people.filter((p) => p.status !== "disabled" && p.canManage).map((p) => p.email);
+    if (mine && !choices.includes(mine)) choices.unshift(mine);
+    if (!choices.length) { toast("Nobody to send to yet", "Invite a person first, then send a test email to them.", "warn"); return; }
+    const r = await formDialog({
+      title: "Send a test email",
+      text: "This checks that Witness can send email. Invitations and reset links arrive by email when it works.",
+      fields: [{ name: "to", label: "Send it to", value: mine && choices.includes(mine) ? mine : choices[0], options: choices.map((e) => ({ value: e, label: e })) }],
+      confirmLabel: "Send test email",
+      submit: (v) => post("/api/people/test-email", { email: v.to }),
+    });
+    if (r) toast("Test email sent", `Check the inbox of ${r.sentTo ?? "the person"}, and the spam folder.`, "ok");
   }
 
   async function changeRole(p) {
@@ -2164,7 +2238,7 @@
     try {
       const r = await post("/api/people/reset", { email: p.email });
       await reloadPeople();
-      linkDialog({ title: reset ? "Reset link ready" : "Invitation ready", email: p.email, link: r.link, expires: r.expires, emailed: r.emailed, kind: r.kind });
+      linkDialog({ title: reset ? "Reset link ready" : "Invitation ready", email: p.email, link: r.link, expires: r.expires, emailed: r.emailed, emailError: r.emailError, kind: r.kind });
     } catch (err) { toast("Could not make the link", err.message, "crit"); }
   }
 
@@ -2185,8 +2259,9 @@
   function viewPeople() {
     if (!state.people && !state.peopleLoading && !state.peopleError) loadPeople();
     const d = state.people;
-    const inviteBtn = h("button", { class: "btn primary", onclick: invitePerson, disabled: !d }, icon("userPlus"), "Invite a person");
-    const head = pageHead("People", "Who can open this console, and what each person can do.", [inviteBtn]);
+    const inviteBtn = h("button", { class: "btn primary", onclick: invitePerson, disabled: !d }, icon("userPlus"), "Invite people");
+    const testBtn = d?.emailSending ? h("button", { class: "btn", onclick: sendTestEmail }, "Send test email") : null;
+    const head = pageHead("People", "Who can open this console, and what each person can do.", [testBtn, inviteBtn]);
     if (state.peopleError) return h("div", null, head, h("section", { class: "card" }, empty("alert", "Could not load people", state.peopleError, h("button", { class: "btn", onclick: reloadPeople }, "Try again"))));
     if (!d) return h("div", null, head, h("section", { class: "card" }, h("div", { class: "card-body muted" }, "Loading…")));
     const row = (p) => {
@@ -2211,11 +2286,11 @@
         h("span", null, h("b", null, "Shared access keys can still open this console. "), "When everyone has their own sign-in, switch shared keys off on the server (WITNESS_SHARED_SIGNIN=off). Then every action carries a person's name, and the admin key is for emergencies only.")) : null,
       h("section", { class: "card" },
         h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, `${d.people.length} ${d.people.length === 1 ? "person" : "people"}`),
-          h("div", { class: "card-sub" }, d.emailSending ? "Invitations and reset links are emailed, and you can copy them too." : "Witness is not set up to send email here, so you copy each link and send it yourself."))),
+          h("div", { class: "card-sub" }, d.emailSending ? "Invitations and reset links are emailed automatically." : "Witness is not set up to send email here, so you copy each link and send it yourself. Ask your server administrator to set WITNESS_SMTP_URL and WITNESS_MAIL_FROM to send them automatically."))),
         d.people.length ? h("div", { class: "table-wrap" }, h("table", null,
           h("thead", null, h("tr", null, h("th", null, "Person"), h("th", null, "Role"), h("th", null, "Status"), h("th", null, "Two-step"), h("th", null, "Last sign-in"), h("th", null, ""))),
           h("tbody", null, d.people.map(row))))
-          : empty("users", "No one has their own sign-in yet", "Invite the first person. They choose their own password and set up an authenticator app.", h("button", { class: "btn primary", onclick: invitePerson }, icon("userPlus"), "Invite a person"))),
+          : empty("users", "No one has their own sign-in yet", "Invite the first person. They choose their own password and set up an authenticator app.", h("button", { class: "btn primary", onclick: invitePerson }, icon("userPlus"), "Invite people"))),
       h("section", { class: "card", style: "margin-top:16px" },
         h("div", { class: "card-head" }, h("h2", { class: "card-title" }, "What each role can do")),
         h("div", { class: "card-body" }, h("dl", { class: "kv" },
@@ -2282,6 +2357,14 @@
     return { input, box: h("div", { class: "auth-pass" }, input, toggle) };
   }
 
+  /** The QR code for the authenticator app. If it cannot be drawn, the setup key below still works. */
+  function qrBlock(text) {
+    try {
+      if (!text || !window.WitnessQR) return null;
+      return h("div", { class: "auth-qr" }, window.WitnessQR.svg(text, 188));
+    } catch { return null; }
+  }
+
   /** Step 2: the six-digit code, or setting up the authenticator app first. */
   function codeStep(step, restart) {
     const err = h("div", { class: "error-text", role: "alert" });
@@ -2292,10 +2375,12 @@
       setup ? h("div", { class: "auth-note" },
         h("ol", { class: "auth-ol" },
           h("li", null, "Open Google Authenticator, Microsoft Authenticator or a similar app on your phone."),
-          h("li", null, "Choose ", h("b", null, "Add account"), ", then ", h("b", null, "Enter a setup key"), "."),
-          h("li", null, "Type this key. The account name is your email, and the type is time-based.")),
-        h("div", { class: "codebox mono auth-key" }, step.secret.replace(/(.{4})/g, "$1 ").trim()),
-        step.otpauth ? h("a", { class: "auth-link", href: step.otpauth }, "On your phone? Open it in your authenticator app") : null) : null,
+          h("li", null, "Choose ", h("b", null, "Add account"), ", then ", h("b", null, "Scan a QR code"), ", and scan the code below.")),
+        qrBlock(step.otpauth),
+        h("details", { class: "auth-manual" }, h("summary", null, "Cannot scan? Enter a setup key instead"),
+          h("p", null, "In the app choose ", h("b", null, "Enter a setup key"), ". The account name is your email, and the type is time-based."),
+          h("div", { class: "codebox mono auth-key" }, step.secret.replace(/(.{4})/g, "$1 ").trim()),
+          step.otpauth ? h("a", { class: "auth-link", href: step.otpauth }, "On your phone? Open it in your authenticator app") : null)) : null,
       authField(setup ? "Six-digit code from the app" : "Six-digit code", "mfa-code", code),
       err,
       h("button", { class: "btn primary", type: "submit" }, setup ? "Finish and sign in" : "Sign in"),

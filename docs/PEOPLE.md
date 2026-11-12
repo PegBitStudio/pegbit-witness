@@ -4,9 +4,9 @@ Each person signs in to the console with their own email, their own password, an
 
 ## How it works
 
-1. **An administrator invites.** Open **People** in the console, choose **Invite a person**, type their email and pick a role.
-2. **Witness makes a one-time link.** Copy it and send it privately. If email sending is set up, Witness also emails it.
-3. **The person chooses a password.** They open the link, choose a password (12 characters or more), and add Witness to an authenticator app.
+1. **An administrator invites.** Open **People** in the console, choose **Invite people**, type one or more emails (one per line, or separated by commas) and pick a role. Everyone in the list gets that role.
+2. **Witness makes a one-time link for each person.** If email sending is set up, Witness emails it automatically. If not, or if an email fails, the link is shown so you can copy it and send it privately.
+3. **The person chooses a password.** They open the link, choose a password (12 characters or more), and add Witness to an authenticator app by **scanning a QR code** (or typing a setup key if they cannot scan).
 4. **They are in.** Their name is sealed in the evidence with everything they do.
 
 Nobody else ever sees their password. The link works once and expires after 7 days.
@@ -40,7 +40,9 @@ With email sending set up, people can also use **Forgot your password?** on the 
 
 When everyone has their own sign-in, set `WITNESS_SHARED_SIGNIN=off` on the server and restart. Role keys stop opening the console, and the admin key becomes emergency-only (every use is sealed). Agent keys keep working for agents.
 
-## Email sending (optional)
+## Email sending (recommended)
+
+With email sending on, invitations and reset links go out automatically, and people can use **Forgot your password?** on the sign-in page.
 
 ```
 WITNESS_SMTP_URL=smtps://user:password@smtp.example.com:465
@@ -48,7 +50,21 @@ WITNESS_MAIL_FROM=PegBit Witness <witness@example.com>
 WITNESS_DASHBOARD_URL=https://witness.example.com/console/
 ```
 
-Use `smtps://` (port 465) or `smtp://` (port 587, upgraded with STARTTLS). Witness refuses to send a link over an unencrypted connection. Set `WITNESS_DASHBOARD_URL` so links point at your real address.
+- Use `smtps://` (port 465) or `smtp://` (port 587, upgraded with STARTTLS). Witness refuses to send a link over an unencrypted connection.
+- If the user name or password contains `@`, `:`, `/` or `#`, write it percent-encoded (`@` is `%40`).
+- `WITNESS_DASHBOARD_URL` is the address links point at. Set it to the address people really use.
+
+Usual settings for common mail services (check your provider's current guidance):
+
+| Service | `WITNESS_SMTP_URL` | Notes |
+|---|---|---|
+| Zoho Mail | `smtps://you%40yourdomain.com:APP-PASSWORD@smtp.zoho.com:465` | Use `smtp.zoho.eu` or the address for your region. With two-factor on, make an app password. |
+| Google Workspace or Gmail | `smtps://you%40yourdomain.com:APP-PASSWORD@smtp.gmail.com:465` | Needs an app password. |
+| Microsoft 365 | `smtp://you%40yourdomain.com:PASSWORD@smtp.office365.com:587` | SMTP sign-in must be allowed for that mailbox. |
+| Amazon SES | `smtps://SMTP-USER:SMTP-PASSWORD@email-smtp.REGION.amazonaws.com:465` | The sender address must be verified in SES. |
+| Your own mail server | `smtp://user:password@mail.example.com:587` | Needs TLS. |
+
+After setting it, open **People** and choose **Send test email**. Witness sends a test message to someone already on the list and shows the mail server's reason if it fails. If an invitation email does not go, the link is still shown, with the reason, so nobody is stuck.
 
 ## Where accounts are kept
 

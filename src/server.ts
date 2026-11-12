@@ -144,6 +144,7 @@ export class WitnessServer {
   private readonly mailer?: (msg: MailMessage) => Promise<void>;
   /** "Forgot my password" requests per account, so nobody can be flooded with email. */
   private readonly forgotRequests = new Map<string, number[]>();
+  private readonly testMails: number[] = [];
   private readonly oidc?: OidcClient;
   private readonly log: (line: string) => void;
 
@@ -218,6 +219,7 @@ export class WitnessServer {
       this.server!.on("error", reject);
       this.server!.listen(this.options.port ?? 3001, this.options.host ?? "127.0.0.1", () => resolve((this.server!.address() as { port: number }).port));
     });
+    this.boundPort = port;
     if (this.options.heartbeat) {
       // Says only that Witness is alive and how much it has recorded: no keys, no content.
       this.heartbeatTimer = startHeartbeat(this.options.heartbeat.url, this.options.heartbeat.intervalSec ?? 60, async () => ({
@@ -279,8 +281,26 @@ export class WitnessServer {
     return grants.size ? { all: false, grants } : null;
   }
 
+  /**
+   * The sign-in cookie's name is different for each Witness deployment. Browsers share cookies between
+   * ports on the same address, so with one fixed name, signing in to staging (for example :8448) silently
+   * signed you out of live (:8445) and the other way round. The name comes from what tells deployments
+   * apart: their workspaces, their console address and the port they listen on.
+   */
+  private cookieNameCache?: string;
+  private get sessionCookie(): string {
+    if (!this.cookieNameCache) {
+      let origin = "";
+      try { origin = this.options.dashboardUrl ? new URL(this.options.dashboardUrl).host : ""; } catch { /* not a URL */ }
+      const parts = [[...this.workspaces.keys()].sort().join(","), origin, String(this.boundPort || this.options.port || "")].join("|");
+      this.cookieNameCache = `witness_session_${nodeCrypto.createHash("sha256").update(parts).digest("hex").slice(0, 8)}`;
+    }
+    return this.cookieNameCache;
+  }
+  private boundPort = 0;
+
   private sessionToken(req: http.IncomingMessage): string | undefined {
-    return /(?:^|;\s*)witness_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "")?.[1];
+    return new RegExp(String.raw`(?:^|;\s*)${this.sessionCookie}=([A-Za-z0-9_-]+)`).exec(req.headers.cookie ?? "")?.[1];
   }
 
   private scopeOf(req: http.IncomingMessage): Scope | null {
@@ -310,7 +330,7 @@ export class WitnessServer {
     this.sessions.set(token, { expires: Date.now() + maxAge * 1000, scope, ...extra });
     // Behind a TLS proxy the cookie must also be marked Secure.
     const secure = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
-    res.setHeader("Set-Cookie", `witness_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
+    res.setHeader("Set-Cookie", `${this.sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
   }
 
   /** Seal a sign-in into every workspace it opens, so access itself is auditable. */
@@ -385,7 +405,7 @@ export class WitnessServer {
     if (req.method === "DELETE") {
       const token = this.sessionToken(req);
       if (token) this.sessions.delete(token);
-      res.setHeader("Set-Cookie", "witness_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+      res.setHeader("Set-Cookie", `${this.sessionCookie}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
       this.json(res, 200, { ok: true });
       return;
     }
@@ -584,8 +604,8 @@ export class WitnessServer {
     for (const id of ids) await this.workspaces.get(id)!.recordAccessChange(who, summary, ip).catch((e) => this.log(`[People] Could not seal a change in ${id}: ${e.message}`));
   }
 
-  private async mailLink(to: string, kind: "invite" | "reset", link: string, by: string, expires: string): Promise<boolean> {
-    if (!this.mailer) return false;
+  private async mailLink(to: string, kind: "invite" | "reset", link: string, by: string, expires: string): Promise<{ emailed: boolean; emailError?: string }> {
+    if (!this.mailer) return { emailed: false };
     const hours = Math.max(1, Math.round((Date.parse(expires) - Date.now()) / 3_600_000));
     const lasts = hours >= 48 ? `${Math.round(hours / 24)} days` : hours === 1 ? "1 hour" : `${hours} hours`;
     const text = kind === "invite"
@@ -593,10 +613,11 @@ export class WitnessServer {
       : `A password reset was requested for your PegBit Witness account.\n\nOpen this link to choose a new password:\n\n${link}\n\nThe link works once and expires in ${lasts}. Your authenticator app will be set up again.\n\nIf you did not ask for this, ignore this email and tell your administrator.`;
     try {
       await this.mailer({ to, subject: kind === "invite" ? "You have been invited to PegBit Witness" : "Reset your PegBit Witness password", text });
-      return true;
+      return { emailed: true };
     } catch (err) {
       this.log(`[People] Could not email ${to}: ${(err as Error).message}`);
-      return false;
+      // The reason never includes the mail password; it helps the administrator fix the settings.
+      return { emailed: false, emailError: (err as Error).message };
     }
   }
 
@@ -651,14 +672,29 @@ export class WitnessServer {
         invite: { tokenHash, expires, kind: "invite", by: m.who },
       });
       const link = this.linkFor(this.consoleOrigin(req), token);
-      const emailed = await this.mailLink(email, "invite", link, m.who, expires);
-      await this.sealPeople(Object.keys(merged), m.who, `${m.who} invited ${email} as ${describeRoles(merged)}`, ip);
+      const mailed = await this.mailLink(email, "invite", link, m.who, expires);
+      await this.sealPeople(Object.keys(merged), m.who, `${m.who} invited ${email} as ${describeRoles(merged)}${mailed.emailed ? " (link emailed)" : ""}`, ip);
       this.log(`[People] ${m.who} invited ${email}`);
-      this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m), link, expires, emailed });
+      this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m), link, expires, ...mailed });
       return;
     }
 
     if (!existing) throw new HttpError(404, `There is no account for ${email}`);
+
+    if (p === "/api/people/test-email") {
+      // Only to someone already on the list, so this cannot be used to send mail to strangers.
+      if (!this.mailer) throw new HttpError(400, "Email sending is not set up. Set WITNESS_SMTP_URL and WITNESS_MAIL_FROM on the server.");
+      if (!this.fullyManaged(existing, m) && !self) throw new HttpError(403, `${email} also has roles outside your workspaces.`);
+      if (this.testMails.filter((t) => t > Date.now() - 600_000).length >= 5) throw new HttpError(429, "Wait a few minutes before sending more test emails.");
+      this.testMails.push(Date.now());
+      try {
+        await this.mailer({ to: email, subject: "Test email from PegBit Witness", text: `This is a test email from PegBit Witness, sent by ${m.who}.\n\nIf you can read it, invitation and password reset links will arrive by email.` });
+      } catch (err) {
+        throw new HttpError(422, `The mail server did not accept it: ${(err as Error).message}`);
+      }
+      this.json(res, 200, { ok: true, sentTo: email });
+      return;
+    }
 
     if (p === "/api/people/roles") {
       if (self) throw new HttpError(400, "You cannot change your own roles. Ask another administrator.");
@@ -706,9 +742,9 @@ export class WitnessServer {
       const expires = new Date(Date.now() + (kind === "reset" ? 24 : 7 * 24) * 3_600_000).toISOString();
       users.put({ ...existing, invite: { tokenHash, expires, kind, by: m.who } });
       const link = this.linkFor(this.consoleOrigin(req), token);
-      const emailed = await this.mailLink(email, kind, link, m.who, expires);
-      await this.sealPeople(Object.keys(existing.roles), m.who, `${m.who} made a ${kind === "reset" ? "password reset" : "new invitation"} link for ${email}`, ip);
-      this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m), link, expires, emailed, kind });
+      const mailed = await this.mailLink(email, kind, link, m.who, expires);
+      await this.sealPeople(Object.keys(existing.roles), m.who, `${m.who} made a ${kind === "reset" ? "password reset" : "new invitation"} link for ${email}${mailed.emailed ? " (link emailed)" : ""}`, ip);
+      this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m), link, expires, kind, ...mailed });
       return;
     }
     throw new HttpError(404, "Not found");
