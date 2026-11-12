@@ -28,7 +28,7 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 COPY src/ ./src/
 COPY dist/ ./dist/
-# Default policy; mount your own at /etc/witness/policy.json
+# Demo policy (a fictional bank) so a first trial works. Real deployments must mount their own at /etc/witness/policy.json
 COPY examples/demo/policy.json /etc/witness/policy.json
 
 USER witness

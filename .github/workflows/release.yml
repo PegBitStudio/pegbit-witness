@@ -80,6 +80,12 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}},enable=${{ env.PRERELEASE == 'false' }}
             type=raw,value=latest,enable=${{ env.PRERELEASE == 'false' }}
+          # Without these, the image shows the repository name, no description and no licence.
+          labels: |
+            org.opencontainers.image.title=PegBit Witness
+            org.opencontainers.image.description=Records, guards and proves AI agent actions
+            org.opencontainers.image.vendor=PegBit Technologies LTD
+            org.opencontainers.image.licenses=LicenseRef-PegBit-Enterprise-Evaluation
 
       - name: Build and publish (with software bill of materials and provenance)
         id: build
