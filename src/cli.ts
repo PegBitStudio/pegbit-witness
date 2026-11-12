@@ -566,6 +566,20 @@ EXAMPLES:
       console.error("witness serve needs --policy <policy JSON> or --config <workspaces JSON>. See examples/demo/policy.json and deploy/workspaces.example.json.");
       process.exit(1);
     }
+    // No demo policy by default. A missing policy file is an error, unless a trial is asked for in words.
+    let policyFile = policyPath ? path.resolve(policyPath) : undefined;
+    if (policyFile && !configPath && !fs.existsSync(policyFile)) {
+      const trial = path.resolve("examples/demo/policy.json");
+      if (process.env.WITNESS_TRIAL_POLICY === "1" && fs.existsSync(trial)) {
+        console.warn("\n[Witness] TRIAL MODE: using the demo policy (a fictional bank). Do not use this for real work. Its tenant is locked into the evidence folder, so use a throwaway data folder.\n");
+        policyFile = trial;
+      } else {
+        console.error(`No policy file at ${policyFile}.
+Mount your own policy there (see deploy/hosting/policy.default.json for a starting point).
+To try Witness with a demo policy (a fictional bank), set WITNESS_TRIAL_POLICY=1. Do not use that for real work.`);
+        process.exit(1);
+      }
+    }
     const proxyPort = opt("proxy-port");
     const dashboardDir = opt("dashboard") ?? (fs.existsSync(path.resolve("dist/console/index.html")) ? path.resolve("dist") : undefined);
     const port = Number(opt("port") ?? 3001);
@@ -588,7 +602,7 @@ EXAMPLES:
         ? { workspaces }
         : {
           dataDir: path.resolve(opt("data") ?? "./data/witness"),
-          policy: JSON.parse(fs.readFileSync(path.resolve(policyPath!), "utf-8")) as WitnessPolicyFile,
+          policy: JSON.parse(fs.readFileSync(policyFile!, "utf-8")) as WitnessPolicyFile,
           ...(proxyPort ? { proxy: { port: Number(proxyPort), upstream: opt("upstream") ?? "https://api.anthropic.com", ...(process.env.WITNESS_UPSTREAM_KEY ? { upstreamKey: process.env.WITNESS_UPSTREAM_KEY } : {}) } } : {}),
           alerts: destinationsFromEnv(),
           keys: keysFromEnv(),

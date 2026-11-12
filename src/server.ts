@@ -638,6 +638,7 @@ export class WitnessServer {
         pendingApprovals: w.pendingApprovals().length,
         alertDestinations: w.alerts.names(),
         policyVersion: w.policyVersion,
+        policyFileIgnored: w.policyFileIgnored,
         subscribers: w.subscriberCount(),
       });
       return;
