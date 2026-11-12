@@ -1,0 +1,16 @@
+{
+  "tenantId": "gpaltar",
+  "systemId": "gpaltar-staging",
+  "mode": "watch",
+  "untrustedSensitiveAction": "review",
+  "tools": {
+    "search_knowledge_base": { "capabilities": ["read"], "outputTrusted": true },
+    "fetch_vendor_document": { "capabilities": ["read"] },
+    "read_file":             { "capabilities": ["read"], "pathArg": "path", "outputTrusted": true },
+    "send_email":            { "capabilities": ["external_send"], "destinationArg": "to", "outputTrusted": true },
+    "write_file":            { "capabilities": ["write"], "pathArg": "path" },
+    "run_command":           { "capabilities": ["execute"], "commandArg": "command" }
+  },
+  "agents": {},
+  "decoys": []
+}

@@ -1,0 +1,48 @@
+# Add this to the server's existing Caddyfile, then replace the two addresses.
+# Caddy gets and renews the HTTPS certificates by itself. Ports 80 and 443 must stay open.
+# Ports 7901 to 7904 are bound to 127.0.0.1 by docker-compose.yml, so only Caddy can reach them.
+
+(witness_security) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Frame-Options DENY
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cross-Origin-Opener-Policy same-origin
+		-Server
+	}
+}
+
+# LIVE: console, tool checks and API
+witness.example.org {
+	import witness_security
+	reverse_proxy 127.0.0.1:7901 {
+		flush_interval -1
+	}
+}
+
+# LIVE: model gateway. Apps use https://witness.example.org:8443 as their model base address.
+witness.example.org:8443 {
+	import witness_security
+	reverse_proxy 127.0.0.1:7902 {
+		flush_interval -1
+	}
+}
+
+# STAGING: console, tool checks and API
+witness-staging.example.org {
+	import witness_security
+	reverse_proxy 127.0.0.1:7904 {
+		flush_interval -1
+	}
+}
+
+# STAGING: model gateway on its own port
+witness-staging.example.org:8444 {
+	import witness_security
+	reverse_proxy 127.0.0.1:7903 {
+		flush_interval -1
+	}
+}

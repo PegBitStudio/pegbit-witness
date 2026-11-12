@@ -1,0 +1,73 @@
+# PegBit Witness for Global Prayer Altar: a live service and a staging service on one server.
+# Read README.md in this folder first.
+#
+# Why two services: staging can run a new Witness version first, and live moves only after staging
+# looks good. Both write to the same evidence volume, each in its own folder
+# (/data/witness/live and /data/witness/staging).
+#
+# Ports are bound to this machine only (127.0.0.1). The server's own Caddy puts HTTPS in front
+# (see Caddyfile.snippet). Never publish 3001, 8081 or 8082 to the internet.
+
+x-witness: &witness
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp"]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 512m
+  cpus: 1.0
+  logging:
+    driver: json-file
+    options:
+      max-size: "50m"
+      max-file: "5"
+  command: ["--config", "/etc/witness/workspaces.json", "--port", "3001", "--secure-cookies", "--trust-proxy"]
+
+services:
+  witness-live:
+    <<: *witness
+    image: ghcr.io/pegbitstudio/witness:${WITNESS_LIVE_VERSION:?set WITNESS_LIVE_VERSION in .env, e.g. 1.1.0}
+    container_name: gpaltar-witness
+    environment:
+      - WITNESS_API_KEY=${GPALTAR_LIVE_ADMIN_KEY:?set GPALTAR_LIVE_ADMIN_KEY in .env}
+      - GPALTAR_LIVE_AGENT_KEY=${GPALTAR_LIVE_AGENT_KEY:?set GPALTAR_LIVE_AGENT_KEY in .env}
+      - GPALTAR_LIVE_APPROVER_KEY=${GPALTAR_LIVE_APPROVER_KEY:?set GPALTAR_LIVE_APPROVER_KEY in .env}
+      - GPALTAR_LIVE_OPERATOR_KEY=${GPALTAR_LIVE_OPERATOR_KEY:?set GPALTAR_LIVE_OPERATOR_KEY in .env}
+      - GPALTAR_LIVE_AUDITOR_KEY=${GPALTAR_LIVE_AUDITOR_KEY:?set GPALTAR_LIVE_AUDITOR_KEY in .env}
+      - GPALTAR_ANTHROPIC_KEY=${GPALTAR_ANTHROPIC_KEY:?set GPALTAR_ANTHROPIC_KEY in .env}
+      - WITNESS_DASHBOARD_URL=https://${GPALTAR_LIVE_DOMAIN:?set GPALTAR_LIVE_DOMAIN in .env}/console/
+      # Recommended. Leave empty to switch off.
+      - WITNESS_HEARTBEAT_URL=${GPALTAR_LIVE_HEARTBEAT_URL:-}
+      - WITNESS_RECEIPT_COPY_S3=${GPALTAR_RECEIPT_COPY_S3:-}
+      - AWS_ACCESS_KEY_ID=${GPALTAR_AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${GPALTAR_AWS_SECRET_ACCESS_KEY:-}
+    volumes:
+      - witness-evidence:/data/witness
+      - ./workspaces.live.json:/etc/witness/workspaces.json:ro
+      - ./policy.live.json:/etc/witness/policies/live.json:ro
+    ports:
+      - "127.0.0.1:7901:3001"   # console and tool checks (Caddy sends HTTPS here)
+      - "127.0.0.1:7902:8081"   # live model gateway (Caddy sends HTTPS here)
+
+  witness-staging:
+    <<: *witness
+    image: ghcr.io/pegbitstudio/witness:${WITNESS_STAGING_VERSION:?set WITNESS_STAGING_VERSION in .env, e.g. 1.1.0}
+    container_name: gpaltar-witness-staging
+    environment:
+      - WITNESS_API_KEY=${GPALTAR_STAGING_ADMIN_KEY:?set GPALTAR_STAGING_ADMIN_KEY in .env}
+      - GPALTAR_STAGING_AGENT_KEY=${GPALTAR_STAGING_AGENT_KEY:?set GPALTAR_STAGING_AGENT_KEY in .env}
+      - GPALTAR_STAGING_APPROVER_KEY=${GPALTAR_STAGING_APPROVER_KEY:?set GPALTAR_STAGING_APPROVER_KEY in .env}
+      - GPALTAR_STAGING_OPERATOR_KEY=${GPALTAR_STAGING_OPERATOR_KEY:?set GPALTAR_STAGING_OPERATOR_KEY in .env}
+      - GPALTAR_STAGING_AUDITOR_KEY=${GPALTAR_STAGING_AUDITOR_KEY:?set GPALTAR_STAGING_AUDITOR_KEY in .env}
+      - GPALTAR_ANTHROPIC_KEY_STAGING=${GPALTAR_ANTHROPIC_KEY_STAGING:?set GPALTAR_ANTHROPIC_KEY_STAGING in .env}
+      - WITNESS_DASHBOARD_URL=https://${GPALTAR_STAGING_DOMAIN:?set GPALTAR_STAGING_DOMAIN in .env}/console/
+    volumes:
+      - witness-evidence:/data/witness
+      - ./workspaces.staging.json:/etc/witness/workspaces.json:ro
+      - ./policy.staging.json:/etc/witness/policies/staging.json:ro
+    ports:
+      - "127.0.0.1:7904:3001"   # staging console and tool checks
+      - "127.0.0.1:7903:8082"   # staging model gateway
+
+volumes:
+  witness-evidence:
+    name: gpaltar-witness-evidence

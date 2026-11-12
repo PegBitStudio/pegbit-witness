@@ -1,0 +1,24 @@
+{
+  "workspaces": [
+    {
+      "id": "gpaltar-staging",
+      "name": "Global Prayer Altar (staging)",
+      "dataDir": "/data/witness/staging",
+      "policy": "/etc/witness/policies/staging.json",
+      "keys": [
+        { "role": "agent",    "name": "gpaltar-staging-agents",    "keyEnv": "GPALTAR_STAGING_AGENT_KEY" },
+        { "role": "approver", "name": "gpaltar-staging-approvers", "keyEnv": "GPALTAR_STAGING_APPROVER_KEY" },
+        { "role": "operator", "name": "gpaltar-staging-platform",  "keyEnv": "GPALTAR_STAGING_OPERATOR_KEY" },
+        { "role": "auditor",  "name": "gpaltar-staging-audit",     "keyEnv": "GPALTAR_STAGING_AUDITOR_KEY" }
+      ],
+      "proxy": {
+        "port": 8082,
+        "upstream": "https://api.anthropic.com",
+        "upstreamKeyEnv": "GPALTAR_ANTHROPIC_KEY_STAGING"
+      },
+      "alerts": [
+        { "type": "file", "path": "/data/witness/staging/alerts.jsonl" }
+      ]
+    }
+  ]
+}

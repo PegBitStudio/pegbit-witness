@@ -1,0 +1,24 @@
+{
+  "workspaces": [
+    {
+      "id": "gpaltar-live",
+      "name": "Global Prayer Altar (live)",
+      "dataDir": "/data/witness/live",
+      "policy": "/etc/witness/policies/live.json",
+      "keys": [
+        { "role": "agent",    "name": "gpaltar-agents",   "keyEnv": "GPALTAR_LIVE_AGENT_KEY" },
+        { "role": "approver", "name": "gpaltar-approvers", "keyEnv": "GPALTAR_LIVE_APPROVER_KEY" },
+        { "role": "operator", "name": "gpaltar-platform", "keyEnv": "GPALTAR_LIVE_OPERATOR_KEY" },
+        { "role": "auditor",  "name": "gpaltar-audit",    "keyEnv": "GPALTAR_LIVE_AUDITOR_KEY" }
+      ],
+      "proxy": {
+        "port": 8081,
+        "upstream": "https://api.anthropic.com",
+        "upstreamKeyEnv": "GPALTAR_ANTHROPIC_KEY"
+      },
+      "alerts": [
+        { "type": "file", "path": "/data/witness/live/alerts.jsonl" }
+      ]
+    }
+  ]
+}
