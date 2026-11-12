@@ -10,7 +10,11 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- **QR code for the authenticator app.** Setting up two-step sign-in is now done by scanning a QR code. A setup key is still there for anyone who cannot scan.
+- **Invite several people at once.** Type or paste a list of emails, pick a role, and everyone is invited. Emails go out automatically when email sending is set up, and any link that could not be emailed is shown to copy.
+- **Send test email** on the People page, so email settings can be checked. If an invitation email fails, the reason is shown and the link is still available.
+- Settings for common mail services (Zoho, Google, Microsoft 365, Amazon SES) in `docs/PEOPLE.md`.
 
 ## [1.2.0] - 2026-11-12
 

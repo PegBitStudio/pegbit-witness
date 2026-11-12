@@ -26,7 +26,7 @@ const server = new WitnessServer({
   ],
   port: 0, anchorIntervalSec: 0, offlineTsa: true, apiKey: ADMIN, usersFile, log: () => {}, trustProxy: true,
   dashboardUrl: "https://witness.example/console/",
-  mailSender: async (m) => { sent.push(m); },
+  mailSender: async (m) => { if (m.to.startsWith("fail")) throw new Error("550 mailbox unavailable"); sent.push(m); },
 });
 let base = "";
 before(async () => { base = `http://127.0.0.1:${(await server.start()).port}`; });
@@ -305,5 +305,52 @@ describe("sending email", () => {
     assert.match(mailConfigProblem({ url: "http://user:secret@host", from: "w@example.org" })!, /smtps:\/\/ or smtp:\/\//);
     assert.match(mailConfigProblem({ url: "smtps://user:secret@host", from: "nobody" })!, /MAIL_FROM/);
     assert.equal(mailConfigProblem({ url: "smtps://user:secret@smtp.example.org:465", from: "Witness <w@example.org>" }), null);
+  });
+});
+
+describe("automatic emails and the test email", () => {
+  before(() => from(6));
+
+  it("says why an invitation email did not go, and still gives the link", async () => {
+    const r = await call("POST", "/api/people/invite", { email: "fail.person@example.org", roles: { acme: "auditor" } }, { key: ADMIN });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.emailed, false);
+    assert.match(r.body.emailError, /550 mailbox unavailable/);
+    assert.match(r.body.link, /#invite=/);
+  });
+
+  it("marks emailed invitations in the evidence, never the link", async () => {
+    const r = await call("POST", "/api/people/invite", { email: "kim@example.org", roles: { acme: "auditor" } }, { key: ADMIN });
+    assert.equal(r.body.emailed, true);
+    assert.equal(r.body.emailError, undefined);
+    const chain = await call("GET", "/api/chain?workspace=acme", undefined, { key: ADMIN });
+    const text = chain.body.chain.filter((e: any) => e.operation === "access_changed").map((e: any) => e.summary as string);
+    assert.ok(text.some((t: string) => /invited kim@example\.org as auditor in acme \(link emailed\)/.test(t)));
+    assert.ok(!JSON.stringify(chain.body).includes(tokenOf(r.body.link)));
+  });
+
+  it("sends a test email only to someone already on the list", async () => {
+    const before = sent.length;
+    const ok = await call("POST", "/api/people/test-email", { email: "kim@example.org" }, { key: ADMIN });
+    assert.equal(ok.status, 200);
+    assert.equal(sent.length, before + 1);
+    assert.match(sent.at(-1)!.subject, /Test email/);
+    const stranger = await call("POST", "/api/people/test-email", { email: "stranger@example.org" }, { key: ADMIN });
+    assert.equal(stranger.status, 404);
+    assert.equal(sent.length, before + 1);
+  });
+
+  it("explains a mail server refusal, and a workspace operator cannot mail someone outside their workspace", async () => {
+    const refused = await call("POST", "/api/people/test-email", { email: "fail.person@example.org" }, { key: ADMIN });
+    assert.equal(refused.status, 422);
+    assert.match(refused.body.error, /550 mailbox unavailable/);
+    await call("POST", "/api/people/invite", { email: "both@example.org", roles: { acme: "auditor", globex: "auditor" } }, { key: ADMIN });
+    assert.equal((await call("POST", "/api/people/test-email", { email: "both@example.org" }, { key: OP_ACME })).status, 403);
+  });
+
+  it("limits test emails", async () => {
+    let last = 0;
+    for (let i = 0; i < 6; i++) last = (await call("POST", "/api/people/test-email", { email: "kim@example.org" }, { key: ADMIN })).status;
+    assert.equal(last, 429);
   });
 });

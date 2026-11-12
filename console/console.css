@@ -539,3 +539,18 @@ td.trunc { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-sp
   .kv dd { margin-bottom: 8px; }
   .status-facts { gap: 12px; }
 }
+
+/* ── QR code, bulk invite ───────────────────────────────────────────────── */
+.auth-qr { display: grid; place-items: center; padding: 6px 0 2px; }
+.auth-qr svg { border-radius: 8px; border: 1px solid var(--border-strong); max-width: 100%; height: auto; }
+.auth-manual { font-size: 13px; }
+.auth-manual summary { cursor: pointer; color: var(--accent); }
+.auth-manual[open] summary { margin-bottom: 8px; }
+.auth-manual p { margin: 0 0 8px; }
+.modal textarea.input { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font: inherit; line-height: 1.45; }
+.modal.wide { width: min(560px, calc(100vw - 32px)); }
+.invite-list { display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow: auto; }
+.invite-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); min-width: 0; }
+.invite-who { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.invite-link { display: flex; gap: 8px; align-items: flex-start; }
+.invite-link .codebox { flex: 1; min-width: 0; max-height: 72px; }
