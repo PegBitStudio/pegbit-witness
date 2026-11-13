@@ -10,6 +10,13 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
+### Added
+- **My account page.** Every person can change their own password, set their authenticator app up again, and sign out everywhere. Each is sealed in the evidence.
+- **Recent sign-ins and changes** on the People page.
+- **Logins survive an update or restart.** Signed-in people are remembered (only a hash of each cookie is saved, in `sessions.json` beside the accounts file). Shared-key sign-ins are not remembered, so rotating a key still ends them.
+- The API also accepts the `x-witness-key` header, the same one the model gateway uses.
+- The browser tab now says "PegBit Witness", the page and the organisation.
+
 ### Changed
 - **You stay signed in while you use the console.** The 8-hour limit now counts from your last activity instead of from sign-in. A hard limit of 24 hours in total still makes everyone sign in again. Shared access-key sessions are unchanged (12 hours).
 - Records now say which half of a model call they are: `Request: ...` and `Response: ...` (and `Request and response: ...` for streamed calls). One call is two records with the same trace id, and that was confusing.

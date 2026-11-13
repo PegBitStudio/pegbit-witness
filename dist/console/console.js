@@ -136,6 +136,9 @@
     workspaces: [],
     session: null,
     people: null,
+    peopleActivity: [],
+    account: null,
+    accountError: null,
     peopleLoading: false,
     peopleError: null,
     total: 0,
@@ -923,10 +926,13 @@
     { id: "agents", label: "Agents", icon: "agents" },
     { id: "integrity", label: "Evidence & integrity", icon: "integrity" },
     { id: "people", label: "People", icon: "users", needs: "people" },
+    { id: "account", label: "My account", icon: "lock", needs: "person" },
     { id: "settings", label: "Policy & integrations", icon: "settings" },
   ];
   /** People is shown only to those who may manage accounts. */
-  function visibleRoutes() { return ROUTES.filter((r) => r.needs !== "people" || (state.session?.managesPeople && !state.sample)); }
+  function visibleRoutes() {
+    return ROUTES.filter((r) => (r.needs !== "people" || (state.session?.managesPeople && !state.sample)) && (r.needs !== "person" || (state.session?.person && !state.sample)));
+  }
 
   function go(route, params) {
     if (params) Object.assign(state.filters, params);
@@ -1028,17 +1034,26 @@
     if (source) source.close();
     state.session = null;
     state.people = null;
+    state.account = null;
     renderSignIn();
+  }
+
+  /** The browser tab names the product, the page and the organisation, so many tabs stay easy to tell apart. */
+  function setTitle(page) {
+    const w = myWorkspace();
+    const org = String((w?.name && w.name !== w.id ? w.name : state.policy?.tenantId) || "").trim();
+    document.title = [page, org, "PegBit Witness"].filter(Boolean).join(" · ");
   }
 
   function render() {
     if (!shellBuilt) return;
+    setTitle(ROUTES.find((r) => r.id === state.route)?.label ?? "Console");
     renderChrome();
     const page = document.getElementById("page");
     const scroll = window.scrollY;
     const focusId = document.activeElement?.id;
     clear(page);
-    const view = { overview: viewOverview, activity: viewActivity, approvals: viewApprovals, review: viewReview, privacy: viewPrivacy, agents: viewAgents, integrity: viewIntegrity, people: viewPeople, settings: viewSettings }[state.route];
+    const view = { overview: viewOverview, activity: viewActivity, approvals: viewApprovals, review: viewReview, privacy: viewPrivacy, agents: viewAgents, integrity: viewIntegrity, people: viewPeople, account: viewAccount, settings: viewSettings }[state.route];
     if (state.sample) {
       page.append(h("div", { class: "banner", style: "border-color:var(--accent-strong);background:var(--accent-soft);align-items:center;flex-wrap:wrap;gap:12px" },
         icon("shieldCheck"),
@@ -2030,7 +2045,12 @@
 
   async function loadPeople() {
     state.peopleLoading = true;
-    try { state.people = await api("/api/people"); state.peopleError = null; }
+    try {
+      const [people, activity] = await Promise.all([api("/api/people"), api("/api/people/activity").catch(() => ({ activity: [] }))]);
+      state.people = people;
+      state.peopleActivity = activity.activity ?? [];
+      state.peopleError = null;
+    }
     catch (err) { state.peopleError = err.message; }
     finally { state.peopleLoading = false; render(); }
   }
@@ -2292,6 +2312,15 @@
           h("tbody", null, d.people.map(row))))
           : empty("users", "No one has their own sign-in yet", "Invite the first person. They choose their own password and set up an authenticator app.", h("button", { class: "btn primary", onclick: invitePerson }, icon("userPlus"), "Invite people"))),
       h("section", { class: "card", style: "margin-top:16px" },
+        h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Recent sign-ins and changes"), h("div", { class: "card-sub" }, "Who signed in, and who was invited, changed or removed. Sealed in the evidence."))),
+        state.peopleActivity.length ? h("div", { class: "table-wrap" }, h("table", null,
+          h("thead", null, h("tr", null, h("th", null, "When"), h("th", null, "Who"), h("th", null, "What"), h("th", null, "From"))),
+          h("tbody", null, state.peopleActivity.slice(0, 15).map((a) => h("tr", { style: "cursor:default" },
+            h("td", { title: fullTime(a.at), style: "white-space:nowrap" }, ago(a.at)),
+            h("td", { style: "overflow-wrap:anywhere" }, a.who),
+            h("td", { style: "overflow-wrap:anywhere" }, a.kind === "sign-in" ? h("span", null, h("span", { class: "chip ok" }, "Sign-in"), " ", a.summary.replace(/^.* signed in to the console with /, "with ").replace(/, from .*$/, "")) : a.summary),
+            h("td", { class: "mono" }, a.from ?? "")))))) : empty("activity", "Nothing yet", "Sign-ins and changes to people appear here.")),
+      h("section", { class: "card", style: "margin-top:16px" },
         h("div", { class: "card-head" }, h("h2", { class: "card-title" }, "What each role can do")),
         h("div", { class: "card-body" }, h("dl", { class: "kv" },
           ["auditor", "approver", "operator", ...(d.canGrantAdmin ? ["admin"] : [])].flatMap((r) => [h("dt", null, ROLE_SHORT[r]), h("dd", null, ROLE_HELP[r])]),
@@ -2323,6 +2352,7 @@
 
   /** The sign-in page: what Witness is on one side, the form on the other. */
   function authPage(...formChildren) {
+    document.title = "Sign in · PegBit Witness";
     shellBuilt = false;
     closeDetail();
     const app = document.getElementById("app");
@@ -2482,6 +2512,7 @@
   async function renderInvite(token) {
     // The token leaves the address bar at once, so it is not kept in history or shown on screen shares.
     history.replaceState(null, "", location.pathname + location.search);
+    document.title = "Welcome · PegBit Witness";
     if (source) source.close();
     const info = await authPost("/api/invite/check", { token });
     const toSignIn = () => renderSignIn();
@@ -2515,6 +2546,129 @@
       codeStep(r, toSignIn);
     });
     first.input.focus();
+  }
+
+  // ── My account ────────────────────────────────────────────────────────────
+
+  async function loadAccount() {
+    state.accountError = null;
+    try { state.account = await api("/api/account"); }
+    catch (err) { state.accountError = err.message; }
+    render();
+  }
+
+  /** Post to the account endpoints; they answer 401 for a wrong password, which must not look like "signed out". */
+  async function accountPost(path, body) {
+    const res = await fetch(`${API}${path}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }).catch(() => null);
+    if (!res) throw new Error("Cannot reach the Witness server.");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "That did not work. Try again.");
+    return data;
+  }
+
+  function changePasswordCard() {
+    const err = h("div", { class: "error-text", role: "alert" });
+    const current = passwordInput("acct-current", "current-password");
+    const first = passwordInput("acct-new", "new-password");
+    const second = passwordInput("acct-new-again", "new-password");
+    const field = (label, id, control, hint) => h("div", { class: "auth-field" }, h("label", { for: id }, label), control, hint ? h("div", { class: "auth-hint" }, hint) : null);
+    const form = h("form", { class: "acct-form", novalidate: true },
+      field("Current password", "acct-current", current.box),
+      field("New password", "acct-new", first.box, "At least 12 characters. A few unrelated words work well."),
+      field("Type the new password again", "acct-new-again", second.box),
+      err,
+      h("div", null, h("button", { class: "btn primary", type: "submit" }, "Change password")));
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      err.textContent = "";
+      if (first.input.value !== second.input.value) { err.textContent = "The two new passwords are not the same."; second.input.select(); return; }
+      try {
+        await accountPost("/api/account/password", { current: current.input.value, password: first.input.value });
+        current.input.value = first.input.value = second.input.value = "";
+        toast("Password changed", "Your other devices were signed out.", "ok");
+        await loadAccount();
+      } catch (e) { err.textContent = e.message; }
+    });
+    return h("section", { class: "card" }, h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Password"), h("div", { class: "card-sub" }, "Other devices you are signed in on are signed out when you change it."))), h("div", { class: "card-body" }, form));
+  }
+
+  /** Set up the authenticator app again (a new phone, or a lost one): password first, then scan and prove it. */
+  async function setUpAuthenticator() {
+    const started = await formDialog({
+      title: "Set up your authenticator app again",
+      text: "Type your password to continue. The code on your old phone stops working once you finish.",
+      fields: [{ name: "current", label: "Your password", type: "password" }],
+      confirmLabel: "Continue",
+      submit: (v) => accountPost("/api/account/authenticator/start", { current: v.current }),
+    });
+    if (!started) return;
+    const scrim = h("div", { class: "scrim top" });
+    const err = h("div", { class: "error-text", role: "alert" });
+    const code = h("input", { class: "input auth-code", id: "acct-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "7", placeholder: "123 456" });
+    const close = () => { scrim.remove(); box.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    const box = h("form", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-labelledby": "acct-title", novalidate: true },
+      h("div", { class: "modal-body" },
+        h("h2", { id: "acct-title" }, "Scan this code"),
+        h("p", null, "In your authenticator app choose ", h("b", null, "Add account"), ", then ", h("b", null, "Scan a QR code"), ". Then type the six-digit code it shows."),
+        qrBlock(started.otpauth),
+        h("details", { class: "auth-manual" }, h("summary", null, "Cannot scan? Enter a setup key instead"),
+          h("div", { class: "codebox mono auth-key" }, started.secret.replace(/(.{4})/g, "$1 ").trim())),
+        h("label", { for: "acct-code" }, "Six-digit code from the app", code), err),
+      h("div", { class: "modal-foot" }, h("button", { class: "btn ghost", type: "button", onclick: close }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Finish")));
+    box.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      err.textContent = "";
+      try {
+        await accountPost("/api/account/authenticator/confirm", { code: code.value.replace(/\s/g, "") });
+        close();
+        toast("Authenticator app set up", "Your other devices were signed out.", "ok");
+        await loadAccount();
+      } catch (e) { err.textContent = e.message; code.select(); }
+    });
+    scrim.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    document.body.append(scrim, box);
+    code.focus();
+  }
+
+  async function signOutEverywhere() {
+    if (!(await modal({ title: "Sign out everywhere?", text: "You are signed out on this device and every other one. You sign in again with your email, password and code.", confirmLabel: "Sign out everywhere", danger: true }))) return;
+    try {
+      await accountPost("/api/account/sign-out-everywhere", {});
+      if (source) source.close();
+      state.session = null; state.people = null; state.account = null;
+      renderSignIn();
+    } catch (err) { toast("Could not sign you out", err.message, "crit"); }
+  }
+
+  function viewAccount() {
+    const person = state.session?.person;
+    if (!state.account && !state.accountError) loadAccount();
+    const head = pageHead("My account", "Your own sign-in. Nobody else can see your password.");
+    if (person?.via === "sso") {
+      return h("div", null, head, h("section", { class: "card" }, h("div", { class: "card-body" }, `You sign in with your company login, so your password and authenticator app are managed there. You are signed in as ${person.email}.`),
+        h("div", { class: "card-body" }, h("button", { class: "btn", onclick: signOut }, icon("logout"), "Sign out"))));
+    }
+    if (state.accountError) return h("div", null, head, h("section", { class: "card" }, empty("alert", "Could not load your account", state.accountError, h("button", { class: "btn", onclick: loadAccount }, "Try again"))));
+    const a = state.account;
+    if (!a) return h("div", null, head, h("section", { class: "card" }, h("div", { class: "card-body muted" }, "Loading…")));
+    const roles = Object.entries(a.roles).map(([ws, r]) => (ws === "*" ? (r === "admin" ? "Administrator" : `${ROLE_SHORT[r] ?? r} · every workspace`) : `${ROLE_SHORT[r] ?? r} · ${ws}`));
+    return h("div", null, head,
+      h("div", { class: "grid halves" },
+        h("section", { class: "card" }, h("div", { class: "card-head" }, h("h2", { class: "card-title" }, "You")),
+          h("div", { class: "card-body" }, h("dl", { class: "kv" },
+            h("dt", null, "Email"), h("dd", null, a.email),
+            a.name ? [h("dt", null, "Name"), h("dd", null, a.name)] : null,
+            h("dt", null, "Role"), h("dd", null, h("div", { class: "tags" }, roles.map((t) => h("span", { class: "chip outline" }, t)))),
+            h("dt", null, "Two-step"), h("dd", null, a.twoStep ? "On" : "Not set up yet"),
+            h("dt", null, "Last sign-in"), h("dd", null, a.lastSignInAt ? fullTime(a.lastSignInAt) : "—"),
+            h("dt", null, "Signed in until"), h("dd", null, `${fullTime(a.signedInUntil)}, or 8 hours after you stop using the console`)))),
+        changePasswordCard(),
+        h("section", { class: "card" }, h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Authenticator app"), h("div", { class: "card-sub" }, "New phone, or lost the old one? Set it up again here."))),
+          h("div", { class: "card-body" }, h("button", { class: "btn", onclick: setUpAuthenticator }, "Set up again"))),
+        h("section", { class: "card" }, h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Devices"), h("div", { class: "card-sub" }, "Signed in somewhere you no longer use? End every session, including this one."))),
+          h("div", { class: "card-body" }, h("button", { class: "btn danger", onclick: signOutEverywhere }, icon("logout"), "Sign out everywhere")))));
   }
 
   // ── Command palette ───────────────────────────────────────────────────────

@@ -32,6 +32,14 @@ An administrator opens **People** and chooses **Reset password** beside the pers
 
 With email sending set up, people can also use **Forgot your password?** on the sign-in page.
 
+## My account
+
+Every person has a **My account** page in the console: change their own password, set the authenticator app up again (a new phone, or a lost one), and **Sign out everywhere**. Changing the password or the authenticator signs out the person's other devices. Each change is sealed in the evidence (never the password itself). People who sign in with a company login manage these at their company login instead.
+
+## Who signed in
+
+On **People**, the **Recent sign-ins and changes** list shows who signed in, who was invited, changed or removed, when, and from which address. It is read from the evidence, so it cannot be edited.
+
 ## Removing someone
 
 **Switch off** stops them signing in and keeps the account. **Remove** deletes the account. Either way they are signed out within a minute, and what they did stays in the evidence under their name.
@@ -68,7 +76,7 @@ After setting it, open **People** and choose **Send test email**. Witness sends 
 
 ## How long you stay signed in
 
-You stay signed in while you use the console. After 8 hours without using it you are signed out, and after 24 hours in total everyone signs in again. A server restart also signs everyone out.
+You stay signed in while you use the console. After 8 hours without using it you are signed out, and after 24 hours in total everyone signs in again. An update or restart does **not** sign people out: signed-in people are remembered in `sessions.json`, saved beside the accounts file (set `WITNESS_SESSIONS_FILE` to move it; it keeps only a hash of each sign-in, never the cookie itself). Sign-ins with a shared access key are not remembered, so changing a key still ends them.
 
 ## Where accounts are kept
 
