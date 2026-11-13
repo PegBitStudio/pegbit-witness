@@ -631,6 +631,7 @@ To try Witness with a demo policy (a fictional bank), set WITNESS_TRIAL_POLICY=1
       ...(process.env.WITNESS_DASHBOARD_URL ? { dashboardUrl: process.env.WITNESS_DASHBOARD_URL } : {}),
       ...(usersFile ? { usersFile } : {}),
       ...(mail ? { mail } : {}),
+      ...(process.env.WITNESS_SESSIONS_FILE ? { sessionsFile: process.env.WITNESS_SESSIONS_FILE } : {}),
       ...(oidc ? { oidc } : {}),
       ...(sharedSignInOff ? { sharedSignIn: false } : {}),
       ...(receiptCopies.length ? { receiptCopies } : {}),

@@ -554,3 +554,12 @@ td.trunc { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-sp
 .invite-who { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; overflow-wrap: anywhere; }
 .invite-link { display: flex; gap: 8px; align-items: flex-start; }
 .invite-link .codebox { flex: 1; min-width: 0; max-height: 72px; }
+
+/* ── My account ─────────────────────────────────────────────────────────── */
+.acct-form { display: flex; flex-direction: column; gap: 12px; max-width: 380px; }
+.acct-form .input { width: 100%; height: 38px; }
+.card-body .auth-field { display: flex; flex-direction: column; gap: 6px; }
+.card-body .auth-field label { font-size: 12.5px; font-weight: 550; color: var(--text-2); }
+.card-body .auth-pass { position: relative; }
+.card-body .auth-pass .input { padding-right: 42px; }
+.modal .auth-code { font-size: 20px; letter-spacing: 4px; text-align: center; height: 42px; }

@@ -96,6 +96,11 @@ export interface WitnessServerOptions {
   readonly personSessionHours?: number;
   /** The most a session can last in total, however active. Default 24. */
   readonly sessionMaxHours?: number;
+  /**
+   * Where signed-in people are remembered across restarts. Default: beside the accounts file.
+   * Shared access-key sessions are never saved, so changing a key still ends them.
+   */
+  readonly sessionsFile?: string;
   /** Email sending for invitation and reset links. Without it, an administrator copies the link. */
   readonly mail?: MailConfig;
   /** Replaces the real mail sender (tests). */
@@ -113,6 +118,11 @@ type Grant = { readonly role: KeyRole | "full"; readonly name?: string };
 type Scope = { readonly all: true; readonly name?: string } | { readonly all: false; readonly grants: ReadonlyMap<string, Grant> };
 /** Who a console session belongs to, when a person signed in as themselves. */
 type Person = { readonly email: string; readonly via: "password" | "sso"; checked: number };
+/** A person's sign-in kept on disk so an update or restart does not sign everyone out. Only a hash of the cookie is stored. */
+type PersistedSession = {
+  readonly email: string; readonly via: "password" | "sso"; expires: number; readonly idleMs: number; readonly born: number;
+  readonly scope: { readonly all: true; readonly name?: string } | { readonly all: false; readonly grants: readonly (readonly [string, Grant])[] };
+};
 const RANK: Record<string, number> = { auditor: 1, approver: 2, operator: 3, full: 3 };
 const ROLE_LABEL: Record<string, string> = { agent: "an agent key", auditor: "an auditor key", approver: "an approver key", operator: "an operator key" };
 
@@ -144,6 +154,10 @@ export class WitnessServer {
   private readonly pendingMfa = new Map<string, { email: string; enrolSecret?: string; expires: number; tries: number }>();
   private heartbeatTimer?: NodeJS.Timeout;
   private readonly users?: UserStore;
+  private readonly persisted = new Map<string, PersistedSession>();
+  private readonly sessionsFile?: string;
+  /** Authenticator apps being set up from "My account": session token to the new secret. */
+  private readonly pendingAuthenticator = new Map<string, { secret: string; expires: number; tries: number }>();
   private readonly mailer?: (msg: MailMessage) => Promise<void>;
   /** "Forgot my password" requests per account, so nobody can be flooded with email. */
   private readonly forgotRequests = new Map<string, number[]>();
@@ -156,6 +170,8 @@ export class WitnessServer {
     this.log = options.log ?? ((l) => console.log(l));
     if (options.usersFile) this.users = new UserStore(options.usersFile);
     this.mailer = options.mailSender ?? (options.mail ? (msg) => sendMail(options.mail!, msg) : undefined);
+    this.sessionsFile = options.sessionsFile ?? (options.usersFile ? path.join(path.dirname(path.resolve(options.usersFile)), "sessions.json") : undefined);
+    this.loadPersisted();
     if (options.oidc) {
       if (!options.oidc.roleMap?.length) throw new Error("Company login needs a roleMap: which groups get which role");
       this.oidc = new OidcClient(options.oidc);
@@ -318,13 +334,61 @@ export class WitnessServer {
     return new RegExp(String.raw`(?:^|;\s*)${this.sessionCookie}=([A-Za-z0-9_-]+)`).exec(req.headers.cookie ?? "")?.[1];
   }
 
+  private static hashToken(token: string): string {
+    return nodeCrypto.createHash("sha256").update(token).digest("hex");
+  }
+
+  private loadPersisted(): void {
+    if (!this.sessionsFile || !fs.existsSync(this.sessionsFile)) return;
+    try {
+      const raw = JSON.parse(fs.readFileSync(this.sessionsFile, "utf-8")) as { sessions?: Record<string, PersistedSession> };
+      const now = Date.now();
+      for (const [hash, p] of Object.entries(raw.sessions ?? {})) if (p && p.expires > now) this.persisted.set(hash, p);
+    } catch (err) {
+      this.log(`[Auth] Could not read ${this.sessionsFile}; everyone signs in again: ${(err as Error).message}`);
+    }
+  }
+
+  private savePersisted(): void {
+    if (!this.sessionsFile) return;
+    const now = Date.now();
+    for (const [hash, p] of this.persisted) if (p.expires <= now) this.persisted.delete(hash);
+    try {
+      fs.mkdirSync(path.dirname(path.resolve(this.sessionsFile)), { recursive: true });
+      const tmp = `${this.sessionsFile}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify({ sessions: Object.fromEntries(this.persisted) }) + "\n", { mode: 0o600 });
+      fs.renameSync(tmp, this.sessionsFile);
+    } catch (err) {
+      // Sign-in still works; only surviving a restart is lost.
+      this.log(`[Auth] Could not save signed-in sessions to ${this.sessionsFile}: ${(err as Error).message}`);
+    }
+  }
+
+  private serialiseScope(scope: Scope): PersistedSession["scope"] {
+    return scope.all ? { all: true, ...(scope.name ? { name: scope.name } : {}) } : { all: false, grants: [...scope.grants.entries()] };
+  }
+
+  /** A person who signed in before a restart: bring their session back from disk. */
+  private rehydrate(token: string): (typeof this.sessions extends Map<string, infer V> ? V : never) | undefined {
+    const p = this.persisted.get(WitnessServer.hashToken(token));
+    if (!p || p.expires <= Date.now()) return undefined;
+    const scope: Scope = p.scope.all ? { all: true, ...(p.scope.name ? { name: p.scope.name } : {}) } : { all: false, grants: new Map(p.scope.grants) };
+    const session = { expires: p.expires, idleMs: p.idleMs, born: p.born, scope, person: { email: p.email, via: p.via, checked: 0 } as Person };
+    this.sessions.set(token, session);
+    return session;
+  }
+
+  /** The key a request presents: `Authorization: Bearer <key>` or `x-witness-key: <key>` (the same header the model gateway uses). */
+  private presentedKey(req: http.IncomingMessage): string | undefined {
+    return /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1] ?? (typeof req.headers["x-witness-key"] === "string" ? req.headers["x-witness-key"] : undefined);
+  }
+
   private scopeOf(req: http.IncomingMessage): Scope | null {
     if (!this.authRequired) return { all: true };
-    const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
-    const byKey = this.scopeForKey(bearer);
+    const byKey = this.scopeForKey(this.presentedKey(req));
     if (byKey) return byKey;
     const token = this.sessionToken(req);
-    const s = token ? this.sessions.get(token) : undefined;
+    const s = token ? (this.sessions.get(token) ?? this.rehydrate(token)) : undefined;
     if (s && s.expires > Date.now() && this.stillAllowed(s)) return s.scope;
     if (token) this.sessions.delete(token);
     return null;
@@ -344,6 +408,10 @@ export class WitnessServer {
     const idleMs = (extra.person ? (this.options.personSessionHours ?? 8) * 3600 : 12 * 60 * 60) * 1000;
     const now = Date.now();
     this.sessions.set(token, { expires: now + idleMs, idleMs, born: now, scope, ...extra });
+    if (extra.person && !extra.emergency) {
+      this.persisted.set(WitnessServer.hashToken(token), { email: extra.person.email, via: extra.person.via, expires: now + idleMs, idleMs, born: now, scope: this.serialiseScope(scope) });
+      this.savePersisted();
+    }
     res.setHeader("Set-Cookie", this.cookieHeader(req, token, Math.round(idleMs / 1000)));
   }
 
@@ -366,6 +434,8 @@ export class WitnessServer {
     const next = Math.min(now + s.idleMs, s.born + (this.options.sessionMaxHours ?? 24) * 3_600_000);
     if (next <= s.expires) return;
     s.expires = next;
+    const saved = this.persisted.get(WitnessServer.hashToken(token));
+    if (saved) { saved.expires = next; this.savePersisted(); }
     res.setHeader("Set-Cookie", this.cookieHeader(req, token, Math.round((next - now) / 1000)));
   }
 
@@ -437,7 +507,7 @@ export class WitnessServer {
     if (req.method === "GET") {
       const s = this.scopeOf(req);
       const token = this.sessionToken(req);
-      const person = token ? this.sessions.get(token)?.person : undefined;
+      const person = token ? (this.sessions.get(token) ?? this.rehydrate(token))?.person : undefined;
       this.json(res, 200, {
         required: this.authRequired,
         signedIn: !!s && this.consoleVisible(s).length > 0,
@@ -449,7 +519,10 @@ export class WitnessServer {
     }
     if (req.method === "DELETE") {
       const token = this.sessionToken(req);
-      if (token) this.sessions.delete(token);
+      if (token) {
+        this.sessions.delete(token);
+        if (this.persisted.delete(WitnessServer.hashToken(token))) this.savePersisted();
+      }
       res.setHeader("Set-Cookie", `${this.sessionCookie}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
       this.json(res, 200, { ok: true });
       return;
@@ -635,8 +708,13 @@ export class WitnessServer {
     return `${origin}/console/#invite=${token}`;
   }
 
-  private endSessionsOf(email: string): void {
-    for (const [t, s] of this.sessions) if (s.person?.email === email) this.sessions.delete(t);
+  /** Ends every sign-in of a person (except one cookie, when they are changing their own password or app). */
+  private endSessionsOf(email: string, keep?: string): void {
+    for (const [t, s] of this.sessions) if (s.person?.email === email && t !== keep) this.sessions.delete(t);
+    const keepHash = keep ? WitnessServer.hashToken(keep) : undefined;
+    let changed = false;
+    for (const [hash, p] of this.persisted) if (p.email === email && hash !== keepHash) { this.persisted.delete(hash); changed = true; }
+    if (changed) this.savePersisted();
   }
 
   /** Seal an access change into every workspace it touches. Never includes a link or a password. */
@@ -674,6 +752,22 @@ export class WitnessServer {
     if (req.method === "GET" && p === "/api/people") {
       const people = users.all().filter((u) => m.all || Object.keys(u.roles).some((ws) => m.manages.has(ws))).map((u) => this.personView(u, m));
       this.json(res, 200, { people, workspaces: [...m.manages], canGrantAdmin: m.all, emailSending: !!this.mailer, sharedSignIn: this.sharedSignIn, you: m.who });
+      return;
+    }
+    if (req.method === "GET" && p === "/api/people/activity") {
+      // Recent sign-ins and access changes, from the evidence of the workspaces this person manages.
+      const rows: { at: string; workspace: string; who: string; kind: "sign-in" | "access"; summary: string; from?: string }[] = [];
+      for (const w of this.workspaces.values()) {
+        if (!m.manages.has(w.id)) continue;
+        const total = w.count();
+        const entries = total ? await w.store.range(Math.max(0, total - 3000), total - 1) : [];
+        for (const e of entries) {
+          if (e.operation !== "console_sign_in" && e.operation !== "access_changed") continue;
+          rows.push({ at: e.at, workspace: w.id, who: e.subjectId, kind: e.operation === "console_sign_in" ? "sign-in" : "access", summary: e.summary, ...(typeof e.metadata?.from === "string" ? { from: e.metadata.from } : {}) });
+        }
+      }
+      rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      this.json(res, 200, { activity: rows.slice(0, 50) });
       return;
     }
     if (req.method !== "POST") throw new HttpError(405, "Use GET to list people or POST to change them");
@@ -790,6 +884,95 @@ export class WitnessServer {
       const mailed = await this.mailLink(email, kind, link, m.who, expires);
       await this.sealPeople(Object.keys(existing.roles), m.who, `${m.who} made a ${kind === "reset" ? "password reset" : "new invitation"} link for ${email}${mailed.emailed ? " (link emailed)" : ""}`, ip);
       this.json(res, 200, { ok: true, person: this.personView(users.get(email)!, m), link, expires, kind, ...mailed });
+      return;
+    }
+    throw new HttpError(404, "Not found");
+  }
+
+  /** "My account": a signed-in person managing their own password, authenticator app and sessions. */
+  private async handleAccount(p: string, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const token = this.sessionToken(req);
+    const s = token ? (this.sessions.get(token) ?? this.rehydrate(token)) : undefined;
+    if (!token || !s || s.expires <= Date.now() || !this.stillAllowed(s) || !s.person || !this.users) {
+      this.json(res, 401, { error: "Sign in required" });
+      return;
+    }
+    if (s.person.via !== "password") {
+      this.json(res, 400, { error: "You sign in with your company login, so your password and authenticator app are managed there." });
+      return;
+    }
+    const user = this.users.get(s.person.email);
+    if (!user || user.disabled) { this.json(res, 401, { error: "Sign in required" }); return; }
+    const email = user.email;
+    const ip = this.clientAddress(req);
+    const seal = (summary: string) => this.sealPeople(Object.keys(user.roles), email, summary, ip);
+
+    if (req.method === "GET" && p === "/api/account") {
+      this.json(res, 200, {
+        email, ...(user.name ? { name: user.name } : {}), roles: user.roles, twoStep: !!user.totpSecret,
+        ...(user.lastSignInAt ? { lastSignInAt: user.lastSignInAt } : {}), signedInUntil: new Date(s.expires).toISOString(),
+      });
+      return;
+    }
+    if (req.method !== "POST") throw new HttpError(405, "Use GET to read your account or POST to change it");
+    const b = await this.body(req, 16 * 1024);
+    if (this.throttled(ip, email)) {
+      res.setHeader("Retry-After", "600");
+      this.json(res, 429, { error: "Too many wrong attempts. Try again in 10 minutes." });
+      return;
+    }
+    const checkCurrent = (value: unknown) => {
+      if (!checkPassword(String(value ?? ""), user.passwordHash)) {
+        this.signInFailed(ip, email);
+        this.log(`[Auth] Wrong password confirming a change to the account of ${email} from ${ip}`);
+        throw new HttpError(401, "Your current password is not right");
+      }
+    };
+
+    if (p === "/api/account/password") {
+      checkCurrent(b.current);
+      const next = String(b.password ?? "");
+      const local = email.split("@")[0]!;
+      const problem = passwordProblem(next)
+        ?? (checkPassword(next, user.passwordHash) ? "Choose a password you have not used before" : null)
+        ?? (local.length >= 4 && next.toLowerCase().includes(local) ? "Choose a password that does not contain your email name" : null);
+      if (problem) throw new HttpError(400, problem);
+      this.users.put({ ...user, passwordHash: hashPassword(next) });
+      this.endSessionsOf(email, token);
+      this.failedAccounts.delete(email);
+      await seal(`${email} changed their password`);
+      this.json(res, 200, { ok: true });
+      return;
+    }
+    if (p === "/api/account/authenticator/start") {
+      checkCurrent(b.current);
+      const secret = newTotpSecret();
+      if (this.pendingAuthenticator.size > 1000) this.pendingAuthenticator.clear();
+      this.pendingAuthenticator.set(token, { secret, expires: Date.now() + 10 * 60_000, tries: 0 });
+      this.json(res, 200, { ok: true, secret, otpauth: otpauthUrl(secret, email) });
+      return;
+    }
+    if (p === "/api/account/authenticator/confirm") {
+      const pend = this.pendingAuthenticator.get(token);
+      if (!pend || pend.expires < Date.now()) { this.pendingAuthenticator.delete(token); throw new HttpError(400, "This set-up has expired. Start again."); }
+      const step = verifyTotp(pend.secret, String(b.code ?? ""));
+      if (step === null) {
+        this.signInFailed(ip, email);
+        if (++pend.tries >= 5) this.pendingAuthenticator.delete(token);
+        throw new HttpError(401, "That code is not right. Check the time on your phone and use the newest code.");
+      }
+      this.pendingAuthenticator.delete(token);
+      this.users.put({ ...user, totpSecret: pend.secret, totpLastStep: step });
+      this.endSessionsOf(email, token);
+      await seal(`${email} set up their authenticator app again`);
+      this.json(res, 200, { ok: true });
+      return;
+    }
+    if (p === "/api/account/sign-out-everywhere") {
+      this.endSessionsOf(email);
+      res.setHeader("Set-Cookie", `${this.sessionCookie}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
+      await seal(`${email} signed out of every device`);
+      this.json(res, 200, { ok: true });
       return;
     }
     throw new HttpError(404, "Not found");
@@ -914,6 +1097,10 @@ export class WitnessServer {
       await this.handleLink(p, req, res);
       return;
     }
+    if (p === "/api/account" || p.startsWith("/api/account/")) {
+      await this.handleAccount(p, req, res);
+      return;
+    }
 
     const isApi = p.startsWith("/api/") || p.startsWith("/v1/");
     if (!isApi) {
@@ -931,9 +1118,9 @@ export class WitnessServer {
       return;
     }
     const scope = this.scopeOf(req);
-    if (scope && !req.headers.authorization) this.renewSession(req, res);
+    if (scope && !this.presentedKey(req)) this.renewSession(req, res);
     if (!scope) {
-      if (req.headers.authorization) {
+      if (this.presentedKey(req)) {
         if (this.failedKeys.size > 10_000) this.failedKeys.clear();
         this.failedKeys.set(ip, [...wrongKeys, Date.now()]);
         this.log(`[Auth] Wrong API key from ${ip} on ${req.method} ${p}`);
