@@ -278,6 +278,8 @@ COMMANDS:
     WITNESS_UPSTREAM_KEY  The AI provider key, held by the gateway so agents never have it
     WITNESS_HEARTBEAT_URL Ping an outside uptime service every minute (WITNESS_HEARTBEAT_SEC to change)
     WITNESS_SMTP_URL      Send invitation and reset links by email: smtps://user:pass@host:465 or smtp://user:pass@host:587
+    WITNESS_UPDATE_CHECK  Set to 1 to show a notice when a newer Witness exists (reads a public release list; installs nothing)
+    WITNESS_UPDATE_URL    Where that list is (default https://witness.pegbitstudio.com/releases.json)
     WITNESS_MAIL_FROM     Who that email is from, e.g. "PegBit Witness <witness@example.com>"
 
   watchdog              The outside alarm: run on ANOTHER machine; alerts when Witness or an agent goes quiet
@@ -631,6 +633,7 @@ To try Witness with a demo policy (a fictional bank), set WITNESS_TRIAL_POLICY=1
       ...(process.env.WITNESS_DASHBOARD_URL ? { dashboardUrl: process.env.WITNESS_DASHBOARD_URL } : {}),
       ...(usersFile ? { usersFile } : {}),
       ...(mail ? { mail } : {}),
+      ...(process.env.WITNESS_UPDATE_CHECK === "1" || args.includes("--update-check") ? { updateCheck: { enabled: true, ...(process.env.WITNESS_UPDATE_URL ? { url: process.env.WITNESS_UPDATE_URL } : {}) } } : {}),
       ...(process.env.WITNESS_SESSIONS_FILE ? { sessionsFile: process.env.WITNESS_SESSIONS_FILE } : {}),
       ...(oidc ? { oidc } : {}),
       ...(sharedSignInOff ? { sharedSignIn: false } : {}),
@@ -648,6 +651,7 @@ To try Witness with a demo policy (a fictional bank), set WITNESS_TRIAL_POLICY=1
     console.log(`  Admin API key:    ${process.env.WITNESS_API_KEY ? (sharedSignInOff ? "emergency use only (every sign-in with it is sealed)" : "required") : "NOT SET (set WITNESS_API_KEY outside local testing)"}`);
     console.log(`  Receipt copies:   ${receiptCopies.length ? receiptCopies.map((c) => (c.type === "s3" ? `s3://${c.bucket}/${c.prefix ?? ""} (locked ${c.retainDays ?? 2555} days)` : c.path)).join(", ") : "none (receipts are kept on this server only)"}`);
     console.log(`  People sign in:   ${[usersFile ? `named accounts (${usersFile})` : "", oidc ? `company login (${oidc.label ?? oidc.issuer})` : "", sharedSignInOff ? "" : "shared keys"].filter(Boolean).join(", ")}`);
+    console.log(`  Update notice:    ${process.env.WITNESS_UPDATE_CHECK === "1" || args.includes("--update-check") ? "on (reads a public release list; installs nothing)" : "off (set WITNESS_UPDATE_CHECK=1 to turn on)"}`);
     console.log(`  Invitations:      ${usersFile ? (mail ? `emailed from ${mail.from}` : "an administrator copies the link (set WITNESS_SMTP_URL to send email)") : "off"}`);
     console.log(`  AI second opinion: ${secondOpinion ? "on (untrusted content the local checks pass is sent to Anthropic)" : "off"}`);
     console.log(`  Alerts to:        ${server.alerts.names().join(", ") || "none configured"}

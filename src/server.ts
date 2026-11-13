@@ -26,7 +26,8 @@ import type { SealedEntry } from "./contract.ts";
 import { WitnessBlockedError, type ContentSource } from "./guard.ts";
 import { receiptCopyTarget, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { startHeartbeat } from "./watchdog.ts";
-import { versionLabel } from "./version.ts";
+import { versionLabel, WITNESS_VERSION } from "./version.ts";
+import { UpdateChecker } from "./updates.ts";
 import { OidcClient, UserStore, checkPassword, emailProblem, hashPassword, newLinkToken, newTotpSecret, normaliseEmail, otpauthUrl, passwordProblem, validRoles, verifyTotp, type OidcConfig, type RoleGrants, type UserRecord } from "./identity.ts";
 import { sendMail, type MailConfig, type MailMessage } from "./mail.ts";
 import { buildAuditorReport } from "./report-pdf.ts";
@@ -96,6 +97,8 @@ export interface WitnessServerOptions {
   readonly personSessionHours?: number;
   /** The most a session can last in total, however active. Default 24. */
   readonly sessionMaxHours?: number;
+  /** Look for a newer Witness (off unless asked for). Only reads a public release list; installs nothing. */
+  readonly updateCheck?: { readonly enabled: boolean; readonly url?: string; readonly fetch?: typeof fetch; readonly version?: string };
   /**
    * Where signed-in people are remembered across restarts. Default: beside the accounts file.
    * Shared access-key sessions are never saved, so changing a key still ends them.
@@ -159,6 +162,7 @@ export class WitnessServer {
   /** Authenticator apps being set up from "My account": session token to the new secret. */
   private readonly pendingAuthenticator = new Map<string, { secret: string; expires: number; tries: number }>();
   private readonly mailer?: (msg: MailMessage) => Promise<void>;
+  private readonly updates: UpdateChecker;
   /** "Forgot my password" requests per account, so nobody can be flooded with email. */
   private readonly forgotRequests = new Map<string, number[]>();
   private readonly testMails: number[] = [];
@@ -169,6 +173,10 @@ export class WitnessServer {
     this.options = options;
     this.log = options.log ?? ((l) => console.log(l));
     if (options.usersFile) this.users = new UserStore(options.usersFile);
+    this.updates = new UpdateChecker({
+      enabled: !!options.updateCheck?.enabled, current: options.updateCheck?.version ?? WITNESS_VERSION,
+      ...(options.updateCheck?.url ? { url: options.updateCheck.url } : {}), ...(options.updateCheck?.fetch ? { fetch: options.updateCheck.fetch } : {}), log: this.log,
+    });
     this.mailer = options.mailSender ?? (options.mail ? (msg) => sendMail(options.mail!, msg) : undefined);
     this.sessionsFile = options.sessionsFile ?? (options.usersFile ? path.join(path.dirname(path.resolve(options.usersFile)), "sessions.json") : undefined);
     this.loadPersisted();
@@ -251,6 +259,7 @@ export class WitnessServer {
       this.server!.listen(this.options.port ?? 3001, this.options.host ?? "127.0.0.1", () => resolve((this.server!.address() as { port: number }).port));
     });
     this.boundPort = port;
+    this.updates.start();
     if (this.options.heartbeat) {
       // Says only that Witness is alive and how much it has recorded: no keys, no content.
       this.heartbeatTimer = startHeartbeat(this.options.heartbeat.url, this.options.heartbeat.intervalSec ?? 60, async () => ({
@@ -265,6 +274,7 @@ export class WitnessServer {
 
   async stop(): Promise<void> {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.updates.stop();
     for (const w of this.workspaces.values()) await w.stop();
     await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
   }
@@ -1171,6 +1181,13 @@ export class WitnessServer {
     if (req.method !== "GET" && p !== "/api/personal-data/lookup") {
       const approverAction = /^\/api\/approvals\/[^/]+$/.test(p) || /^\/api\/agents\/[^/]+\/freeze$/.test(p) || p === "/api/watch/feedback";
       this.requireRole(grant, approverAction ? "approver" : "operator", approverAction ? "approve, deny, freeze or review flagged actions" : "change this workspace");
+    }
+    if (p === "/api/update" || p === "/api/update/check") {
+      // Whether a newer Witness exists. Only people who can act on it (operators and administrators) see it.
+      this.requireRole(grant, "operator", "see whether an update is available");
+      const status = p === "/api/update/check" && req.method === "POST" ? await this.updates.checkNow() : this.updates.status();
+      this.json(res, 200, status);
+      return;
     }
     if (req.method === "GET" && p === "/api/status") {
       const anchors = await w.readAnchors();

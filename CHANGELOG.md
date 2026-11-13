@@ -10,7 +10,10 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- **Update notice in the console (optional, off by default).** With `WITNESS_UPDATE_CHECK=1`, operators and administrators see a banner when a newer version exists, with what changed and how to update, and an **Updates** card with **Check now**. It only reads a public release list (about twice a day), sends nothing about your organisation, and installs nothing.
+- **`deploy/update-witness.sh`, an update helper.** One command downloads the new version, checks PegBit's signature, backs up the evidence, changes the version, restarts, checks health and goes back by itself if anything is wrong. It writes `update-log.txt`. See `docs/UPDATING.md`.
+- A public release list (`/releases.json`) built from this changelog when the website is built.
 
 ## [1.3.0] - 2026-11-12
 
