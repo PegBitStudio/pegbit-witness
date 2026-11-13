@@ -487,7 +487,7 @@ docker run --rm -v pegbit-witness-hosted-evidence:/data:ro -v "$PWD":/backup alp
 5. After moving the AI provider key to the gateway, rotate the provider key too.
 6. When a person leaves: `witness users disable <email>`, and rotate any shared key they knew.
 
-**Update.** Follow [UPDATING.md](UPDATING.md): read the notes, back up, check the signature, update staging first, then production. Pin an exact version in `WITNESS_VERSION`. Never use `latest` in production. To roll back, set the old version and restart. A restart takes a few seconds, and agents set up fail-safe are refused during it, so update at a quiet time.
+**Update.** Follow [UPDATING.md](UPDATING.md): read the notes, back up, check the signature, update staging first, then production. Pin an exact version in `WITNESS_VERSION`. Never use `latest` in production. The easiest safe way is the helper script `update-witness.sh` (it checks the signature, backs up, restarts, checks health, goes back by itself if anything is wrong, and writes `update-log.txt`): see "Update with the helper script" in UPDATING.md. To be told when a newer version exists, set `WITNESS_UPDATE_CHECK=1` (off by default; it only reads a public release list and installs nothing). To roll back, set the old version and restart. A restart takes a few seconds, and agents set up fail-safe are refused during it, so update at a quiet time.
 
 **Logs.** `docker compose -f deploy/hosting/docker-compose.yml logs witness`. Failed sign-ins are logged with the client address. The shipped compose file keeps 5 files of 50 MB each.
 
