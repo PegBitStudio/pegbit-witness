@@ -88,6 +88,9 @@ describe("Guarded proxy", () => {
     assert.equal(r.json.content[0].name, "search_docs");
     const ops = sink.entries.map((e) => e.operation);
     assert.deepEqual(ops, ["model_request", "model_response", "tool_call_authorized"]);
+    // Each record says which half of the pair it is, so two records with one trace id do not look like a bug.
+    assert.match(sink.entries[0]!.summary, /^Request: POST \/v1\/messages/);
+    assert.match(sink.entries[1]!.summary, /^Response: 200 from /);
   });
 
   it("scans injected tool results and blocks the tool call the model then proposes", async () => {
