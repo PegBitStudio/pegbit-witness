@@ -1,6 +1,6 @@
 # PegBit Witness™: Production Deployment Runbook
 
-**Version 2.1 · 12 November 2026 · Applies to Witness 1.2.0 (see [CHANGELOG.md](../CHANGELOG.md))**
+**Version 2.1 · 12 November 2026 · Applies to Witness 1.3.0 (see [CHANGELOG.md](../CHANGELOG.md))**
 **Owner:** PegBit Platform Engineering · **Read with:** [HOSTING.md](HOSTING.md), [SEPARATION.md](SEPARATION.md), [SIGN_IN.md](SIGN_IN.md), [PEOPLE.md](PEOPLE.md), [UPDATING.md](UPDATING.md)
 
 > **Where Witness stands today.** Witness is in pilot. This runbook gets a deployment ready for real traffic. It does not make a customer "in production" until that customer confirms their go-live. It also does not make anyone compliant with a law or standard: Witness produces evidence that supports audits.
@@ -92,7 +92,7 @@ Tick every line before Step 1.
 - [ ] **Open ports in:** 80 and 443 (certificates and the console), and 8443 (the model gateway; one more port for each extra workspace). SSH only from your admin addresses. **Never open port 3001 or 8081.**
 - [ ] **Open ports out:** HTTPS to your AI provider, and HTTP to the timestamp authority (`timestamp.digicert.com`, port 80).
 - [ ] **A correct clock** on the server (use NTP). Timestamps and logs depend on it.
-- [ ] **Access to the Witness software.** The container image `ghcr.io/pegbitstudio/witness:1.2.0` is published but **private**. Ask PegBit for pull access (a read token for `ghcr.io`), then sign in with `docker login ghcr.io`. Or ask for access to the code and build on the server with `--build` (Step 7). The Python and TypeScript packages are not on public registries.
+- [ ] **Access to the Witness software.** The container image `ghcr.io/pegbitstudio/witness:1.3.0` is published but **private**. Ask PegBit for pull access (a read token for `ghcr.io`), then sign in with `docker login ghcr.io`. Or ask for access to the code and build on the server with `--build` (Step 7). The Python and TypeScript packages are not on public registries.
 - [ ] **A secrets store** (a password manager or secret manager) for the keys in Step 2.
 - [ ] **A list of people** and the role each needs (see the table in Part 11).
 - [ ] **An alert destination** (Slack, Teams, Splunk, a syslog server, or a webhook).
@@ -284,7 +284,8 @@ Use a bucket with Object Lock in compliance mode, and keys that can only write t
 
 **c) Personal sign-in.** Shared role keys are fine to start. For production, move people to their own sign-in (see [SIGN_IN.md](SIGN_IN.md)):
 - *Company login (OpenID Connect):* set the `WITNESS_OIDC_…` settings. Groups become roles.
-- *Named accounts:* add `- WITNESS_USERS_FILE=/data/witness/users.json` to the `environment` list in `docker-compose.yml` and restart. Then create each person: `witness users add grace@acme.example --role approver --name "Grace A."`. Send the one-time password privately.
+- *Named accounts (any email address, no company login needed):* these are on by default when access keys are in use, and the accounts are kept in `/data/witness/users.json`. Sign in once with the admin key, open **People**, and invite yourself as **Administrator**. Then invite everyone else (one list, one role each). Each person opens their one-time link, chooses their own password and scans a QR code with an authenticator app. To email the links automatically, add `WITNESS_SMTP_URL` and `WITNESS_MAIL_FROM` to the `environment` list (see [PEOPLE.md](PEOPLE.md)), then use **Send test email**. The command-line way (`witness users add grace@acme.example --role approver`) still works.
+- Each person has a **My account** page to change their own password, set up their authenticator app again and sign out everywhere. People stay signed in while they use the console, and an update or restart does not sign them out.
 - When everyone can sign in as themselves, add `- WITNESS_SHARED_SIGNIN=off` to the `environment` list. The admin key then stays as the emergency key, and every use of it is sealed.
 
 ### Step 7. Start it
@@ -465,7 +466,7 @@ It also checks the timestamp receipts next to the file (`anchors.jsonl`). To che
 
 **Check the health at a glance.** `GET /api/status` (with an auditor key) shows the version, the number of entries, the last timestamp, the receipt copies, frozen agents and the gateway mode.
 
-**Back up.** The Docker volume `pegbit-witness-hosted-evidence` holds everything: `evidence.jsonl`, `anchors.jsonl`, `policy-history.jsonl`, and `users.json` if you use named accounts. Evidence only grows, so an incremental copy is enough. Copy it **off the server** every day. For example:
+**Back up.** The Docker volume `pegbit-witness-hosted-evidence` holds everything: `evidence.jsonl`, `anchors.jsonl`, `policy-history.jsonl`, and `users.json` (named accounts) and `sessions.json` (who is signed in). Evidence only grows, so an incremental copy is enough. Copy it **off the server** every day. For example:
 
 ```bash
 docker run --rm -v pegbit-witness-hosted-evidence:/data:ro -v "$PWD":/backup alpine \
@@ -486,7 +487,7 @@ docker run --rm -v pegbit-witness-hosted-evidence:/data:ro -v "$PWD":/backup alp
 5. After moving the AI provider key to the gateway, rotate the provider key too.
 6. When a person leaves: `witness users disable <email>`, and rotate any shared key they knew.
 
-**Update.** Follow [UPDATING.md](UPDATING.md): read the notes, back up, check the signature, update staging first, then production. Pin an exact version in `WITNESS_VERSION`. Never use `latest` in production. To roll back, set the old version and restart. A restart takes a few seconds, and agents set up fail-safe are refused during it, so update at a quiet time.
+**Update.** Follow [UPDATING.md](UPDATING.md): read the notes, back up, check the signature, update staging first, then production. Pin an exact version in `WITNESS_VERSION`. Never use `latest` in production. The easiest safe way is the helper script `update-witness.sh` (it checks the signature, backs up, restarts, checks health, goes back by itself if anything is wrong, and writes `update-log.txt`): see "Update with the helper script" in UPDATING.md. To be told when a newer version exists, set `WITNESS_UPDATE_CHECK=1` (off by default; it only reads a public release list and installs nothing). To roll back, set the old version and restart. A restart takes a few seconds, and agents set up fail-safe are refused during it, so update at a quiet time.
 
 **Logs.** `docker compose -f deploy/hosting/docker-compose.yml logs witness`. Failed sign-ins are logged with the client address. The shipped compose file keeps 5 files of 50 MB each.
 
@@ -505,7 +506,7 @@ docker run --rm -v pegbit-witness-hosted-evidence:/data:ro -v "$PWD":/backup alp
 | **Agents are all refused** | Witness is down, or the policy does not list them. | Check Step 8 test 3. Check the agent name matches the policy exactly. |
 | **An agent is doing something wrong** | A rule is missing, or the agent was tricked. | 1. **Freeze it** in the console (**Agents**). 2. Look at its entries in **Activity**. 3. Fix the policy. 4. Unfreeze it (operator key). |
 | **A key was leaked** | Someone outside has a key. | Rotate that key now (Part 7). If it was the agent key, check **Activity** for entries you do not recognise. If it was the AI provider key, rotate it at the provider. |
-| **A person's access must end** | Someone left or was suspended. | `witness users disable <email>` (ends their open sessions within a minute). Rotate shared keys they knew. |
+| **A person's access must end** | Someone left or was suspended. | In the console, **People**, then **Switch off** or **Remove** beside their name (ends their open sessions within a minute). Or `witness users disable <email>`. Rotate shared keys they knew. |
 | **Alert: timestamps have stopped** | Witness cannot reach the timestamp authority. Entries are still recorded and will catch up. | Check the server can reach `timestamp.digicert.com` on port 80 and that the clock is right. |
 | **Alert: receipt copies are behind** | The write-once copy is failing. | Check the bucket name, region and keys. |
 | **The disk is full** | Witness cannot save, so the gateway refuses calls. | Free space or enlarge the disk, then restart. Never delete evidence files. |
@@ -543,7 +544,7 @@ docker run --rm -v pegbit-witness-hosted-evidence:/data:ro -v "$PWD":/backup alp
 Be plain with customers about these.
 
 - **Pilot software.** There is no SOC 2 report yet.
-- **No public packages.** Release 1.2.0 is published, but its container image is private (pull access on request). The Python and TypeScript packages are not on public registries.
+- **No public packages.** Release 1.3.0 is published, but its container image is private (pull access on request). The Python and TypeScript packages are not on public registries.
 - **One server per deployment, one writer per workspace.** There is no automatic failover. Plan backups and a restore.
 - **Sessions are in memory.** A restart signs everyone out.
 - **No metrics endpoint.** Use `/api/status`, the watchdog and the heartbeat.
@@ -588,6 +589,7 @@ Held actions wait 2 minutes for an answer (4 minutes for two-person approvals), 
 | `anchors.jsonl` | `/data/witness/<id>/` | Timestamp receipts |
 | `policy-history.jsonl` | `/data/witness/<id>/` | Every policy version |
 | `users.json` | `/data/witness/` (if used) | Named accounts (password hashes) |
+| `sessions.json` | `/data/witness/` (if used) | Who is signed in (hashes only). Safe to lose: everyone signs in again |
 | `.env` | `deploy/hosting/` | Keys. Private |
 | `workspaces.json` | `deploy/hosting/` | Workspaces. Holds webhook addresses, so keep it private |
 
@@ -612,7 +614,8 @@ Held actions wait 2 minutes for an answer (4 minutes for two-person approvals), 
 | `<WORKSPACE>_PROVIDER_KEY` | The AI provider key, held by the gateway (`proxy.upstreamKeyEnv`) |
 | `WITNESS_HEARTBEAT_URL` | Outside uptime check |
 | `WITNESS_RECEIPT_COPY_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Write-once receipt copies |
-| `WITNESS_USERS_FILE`, `WITNESS_OIDC_…`, `WITNESS_SHARED_SIGNIN=off` | Personal sign-in |
+| `WITNESS_USERS_FILE`, `WITNESS_SESSIONS_FILE`, `WITNESS_OIDC_…`, `WITNESS_SHARED_SIGNIN=off` | Personal sign-in |
+| `WITNESS_SMTP_URL`, `WITNESS_MAIL_FROM` | Emails invitations and password reset links ([PEOPLE.md](PEOPLE.md)) |
 | `WITNESS_SECOND_OPINION`, `ANTHROPIC_API_KEY` | Optional second opinion (sends outside content to Anthropic) |
 | `--trust-proxy`, `--secure-cookies` | Already set in the shipped compose file. Keep them behind Caddy or a load balancer |
 
