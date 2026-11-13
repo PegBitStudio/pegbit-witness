@@ -135,6 +135,7 @@
     workspace: load("witness.workspace") || "",
     workspaces: [],
     session: null,
+    update: null,
     people: null,
     peopleActivity: [],
     account: null,
@@ -426,6 +427,7 @@
       await loadWorkspaces();
       await Promise.all([refreshStatus(), refreshPolicy()]);
       connectStream();
+      loadUpdate();
     } catch (err) {
       if (!String(err.message).includes("Sign in")) toast("Could not reach the Witness server", err.message, "crit");
     }
@@ -1067,6 +1069,8 @@
         )
       ));
     }
+    const banner = updateBanner();
+    if (banner) page.append(banner);
     page.append(view());
     if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
     window.scrollTo(0, scroll);
@@ -2009,6 +2013,7 @@
               h("td", null, t.outputTrusted ? h("span", { class: "chip ok" }, "Trusted") : h("span", { class: "chip outline" }, "Untrusted")),
               h("td", null, Object.entries(p.agents).filter(([, a]) => a.allowedTools.includes(name)).map(([n]) => n).join(", ") || h("span", { class: "muted" }, "None")))))))
             : empty("policy", "Policy not available")),
+        updatesCard(),
         state.sample ? null : policyHistoryCard()));
   }
 
@@ -2348,6 +2353,7 @@
     await loadWorkspaces();
     await Promise.all([refreshStatus(), refreshPolicy()]);
     connectStream();
+    loadUpdate();
   }
 
   /** The sign-in page: what Witness is on one side, the form on the other. */
@@ -2669,6 +2675,94 @@
           h("div", { class: "card-body" }, h("button", { class: "btn", onclick: setUpAuthenticator }, "Set up again"))),
         h("section", { class: "card" }, h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Devices"), h("div", { class: "card-sub" }, "Signed in somewhere you no longer use? End every session, including this one."))),
           h("div", { class: "card-body" }, h("button", { class: "btn danger", onclick: signOutEverywhere }, icon("logout"), "Sign out everywhere")))));
+  }
+
+  // ── Updates: a notice when a newer Witness exists ─────────────────────────
+
+  const UPDATE_SCRIPT_HELP = "./update-witness.sh";
+
+  /** Only people who can act on it (operators, administrators) are told. A failure here must never get in the way. */
+  async function loadUpdate() {
+    if (state.sample || !can("operator")) { state.update = null; return; }
+    try { state.update = await api("/api/update"); } catch { state.update = null; }
+    if (shellBuilt) render();
+  }
+
+  async function checkUpdateNow() {
+    try {
+      state.update = await post("/api/update/check", {});
+      toast(state.update.error ? "Could not check" : state.update.updateAvailable ? `Witness ${state.update.latest} is available` : "You are up to date", state.update.error || `You run ${state.update.current}.`, state.update.error ? "warn" : "ok");
+    } catch (err) { toast("Could not check for updates", err.message, "crit"); }
+    render();
+  }
+
+  function updateDismissed(version) { return load("witness.update.dismissed") === version; }
+
+  function updateBanner() {
+    const u = state.update;
+    if (!u?.enabled || !u.updateAvailable || updateDismissed(u.latest)) return null;
+    return h("div", { class: "banner update-banner", role: "status" }, icon("download"),
+      h("span", { style: "flex:1 1 260px" }, h("b", null, `Witness ${u.latest} is available.`), ` You are running ${u.current}. Updating is a deliberate step on the server: staging first, with a backup.`),
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        h("button", { class: "btn sm primary", onclick: showUpdate }, "What's new and how to update"),
+        h("button", { class: "btn sm ghost", onclick: () => { save("witness.update.dismissed", u.latest); render(); } }, "Not now")));
+  }
+
+  function showUpdate() {
+    const u = state.update;
+    if (!u) return;
+    const scrim = h("div", { class: "scrim top" });
+    const close = () => { scrim.remove(); box.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    const cmd = (text) => h("div", { class: "cmd" }, h("code", null, text),
+      h("button", { class: "btn sm", type: "button", "aria-label": `Copy ${text}`, onclick: async (ev) => {
+        try { await navigator.clipboard.writeText(text); ev.currentTarget.textContent = "Copied"; } catch { toast("Copy failed", "Select the command and copy it yourself.", "warn"); }
+      } }, "Copy"));
+    const releases = [...(u.releases ?? [])].reverse();
+    const box = h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-labelledby": "upd-title" },
+      h("div", { class: "modal-body" },
+        h("h2", { id: "upd-title" }, u.updateAvailable ? `Witness ${u.latest} is available` : "You are up to date"),
+        h("p", null, `You are running ${u.current}.`),
+        releases.map((r) => h("div", { class: "release" },
+          h("div", { class: "release-head" }, h("b", null, `Witness ${r.version}`), r.date ? h("span", { class: "muted" }, r.date) : null),
+          r.upgrade ? h("p", { class: "release-upgrade" }, r.upgrade) : null,
+          r.notes?.length ? h("ul", null, r.notes.map((n) => h("li", null, n))) : null)),
+        u.updateAvailable ? h("div", null,
+          h("h3", { class: "section-label" }, "How to update"),
+          h("ol", { class: "steps" },
+            h("li", null, "Do staging first, then production once staging looks good. Tell your team before you start."),
+            h("li", null, "On the server, in the folder with your compose file, run the update script (update-witness.sh, from the deploy folder PegBit gave you). It backs up your evidence, checks PegBit's signature on the new version, restarts, checks health, and goes back by itself if anything is wrong:"),
+            cmd(`${UPDATE_SCRIPT_HELP} ${u.latest}`),
+            h("li", null, "Check the script first with a dry run:"),
+            cmd(`${UPDATE_SCRIPT_HELP} --dry-run ${u.latest}`),
+            h("li", null, "Sign in again when it finishes, and look at the Overview page."))) : null),
+      h("div", { class: "modal-foot" }, h("button", { class: "btn primary", type: "button", onclick: close }, "Close")));
+    scrim.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    document.body.append(scrim, box);
+    box.querySelector(".btn.primary").focus();
+  }
+
+  function updatesCard() {
+    if (state.sample || !can("operator")) return null;
+    const u = state.update;
+    const body = !u ? h("div", { class: "muted" }, "Loading…")
+      : !u.enabled ? h("div", { class: "card-body-stack" },
+          h("p", null, "The update notice is off, so Witness never looks for new versions by itself."),
+          h("p", { class: "muted" }, `To turn it on, set WITNESS_UPDATE_CHECK=1 on the server and restart. Witness then reads a public list of releases about twice a day. It sends only the request itself (with "PegBit-Witness/${u.current}" as the program name): no keys, evidence, organisation name or people. It never downloads or installs anything. You are running ${u.current}.`))
+      : h("div", { class: "card-body-stack" },
+          h("dl", { class: "kv" },
+            h("dt", null, "You run"), h("dd", null, u.current),
+            h("dt", null, "Latest"), h("dd", null, u.latest ?? "Not checked yet"),
+            h("dt", null, "Last checked"), h("dd", null, u.checkedAt ? fullTime(u.checkedAt) : "Not yet")),
+          u.error ? h("p", { class: "error-text" }, `Could not check: ${u.error}`) : null,
+          u.updateAvailable ? h("p", null, h("b", null, `Witness ${u.latest} is available.`)) : u.checkedAt && !u.error ? h("p", null, "You are up to date.") : null,
+          h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+            h("button", { class: "btn", onclick: checkUpdateNow }, "Check now"),
+            u.updateAvailable ? h("button", { class: "btn primary", onclick: showUpdate }, "What's new and how to update") : null));
+    return h("section", { class: "card", style: "grid-column:1/-1" },
+      h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "Updates"), h("div", { class: "card-sub" }, "Updating is always a deliberate step on the server. This only tells you when a new version exists."))),
+      h("div", { class: "card-body" }, body));
   }
 
   // ── Command palette ───────────────────────────────────────────────────────

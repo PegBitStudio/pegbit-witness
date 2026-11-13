@@ -58,6 +58,44 @@ Leave staging on the new version for a few days. Then do the same in production.
 
 **The restart takes a few seconds.** Agents set up fail-safe are refused during that time and retry. Any app that falls back to calling the AI directly sends those requests unrecorded, so update at a quiet time.
 
+## Update with the helper script (recommended)
+
+`deploy/update-witness.sh` does the update above in one command, and refuses to go on if anything is wrong. Run it from the folder that holds your compose file and `.env`:
+
+```bash
+./update-witness.sh --check                 # is there a newer version?
+./update-witness.sh --dry-run 1.3.0         # show the plan, change nothing
+./update-witness.sh 1.3.0                   # update (asks you to type yes)
+./update-witness.sh latest                  # the newest version
+```
+
+What it does, in order:
+
+1. Downloads the new version and reads its exact fingerprint.
+2. **Checks PegBit's signature** on that fingerprint. If the check fails it stops, and nothing is changed. It uses `cosign` if installed, or runs it in Docker.
+3. **Backs up the evidence volume** to `./backups`. If the backup fails it stops.
+4. Changes only the version line in `.env` (the old file is kept as `.env.before-update-<time>`) and restarts the service.
+5. **Checks health.** If it is not healthy within 90 seconds, or Docker cannot start it, the script **puts the old version back by itself** and says so.
+6. Writes a line to `update-log.txt`: when, which service, from, to, fingerprint, backup, result. Keep it with your own change records.
+
+With staging beside live, update staging first and pin the exact fingerprint:
+
+```bash
+./update-witness.sh --file docker-compose.staging.yml --service witness-staging   --var WITNESS_STAGING_DIGEST --pin digest --health http://127.0.0.1:7904/api/health 1.3.0
+```
+
+Then repeat for live (`--file docker-compose.live.yml --service witness-live --var WITNESS_LIVE_DIGEST --health http://127.0.0.1:7901/api/health`).
+
+The script needs `docker`, `docker compose`, `curl` (or `wget`) and a signed-in `docker login ghcr.io`. Exit codes: `0` updated, `1` tried, failed and went back, `2` refused and nothing changed.
+
+### The update notice in the console (optional)
+
+Set `WITNESS_UPDATE_CHECK=1` and restart. Operators and administrators then see a banner when a newer version exists, with what changed and the commands above, and an **Updates** card in **Policy & integrations** with a **Check now** button.
+
+- It is **off by default**. When on, Witness asks `https://witness.pegbitstudio.com/releases.json` (change it with `WITNESS_UPDATE_URL`) about twice a day. The only thing sent is that request, with `PegBit-Witness/<version>` as the program name. No keys, evidence, organisation name or people.
+- It **never downloads or installs anything.** Updating stays a deliberate step on the server. An in-console "update now" button is deliberately not offered: it would need control of Docker, skip staging, the backup and your approval.
+- The list holds only versions, dates and plain-English notes (built from `CHANGELOG.md`). It never says which image to run: the script checks PegBit's signature itself, so a wrong answer from the list cannot make anyone run something unsigned.
+
 ## Roll back
 
 Set the previous version and do the same:
