@@ -1,0 +1,11 @@
+version: 1
+# AWS Amplify build for the PegBit Witness site (static pages, built into dist/).
+frontend:
+  phases:
+    build:
+      commands:
+        - node scripts/build-static.js
+  artifacts:
+    baseDirectory: dist
+    files:
+      - '**/*'
