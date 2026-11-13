@@ -10,7 +10,12 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
+### Changed
+- **You stay signed in while you use the console.** The 8-hour limit now counts from your last activity instead of from sign-in. A hard limit of 24 hours in total still makes everyone sign in again. Shared access-key sessions are unchanged (12 hours).
+- Records now say which half of a model call they are: `Request: ...` and `Response: ...` (and `Request and response: ...` for streamed calls). One call is two records with the same trace id, and that was confusing.
+
 ### Fixed
+- **A clear message when accounts cannot be saved.** If the accounts file location is not writable, Witness now warns at start-up and says what to fix when someone is invited, instead of "Internal error".
 - **Signing in to one Witness no longer signs you out of another on the same address.** Browsers share cookies between ports on one address, so signing in to staging (for example `:8448`) used to sign you out of live (`:8445`) and the other way round, which looked like the console timing out. Each deployment now has its own sign-in cookie. Everyone signs in once more after this update.
 
 ### Added

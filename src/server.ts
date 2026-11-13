@@ -92,7 +92,10 @@ export interface WitnessServerOptions {
    */
   readonly sharedSignIn?: boolean;
   /** Hours a person's console session lasts. Default 8. */
+  /** How long a person stays signed in without using the console. Default 8. Using it keeps the session going. */
   readonly personSessionHours?: number;
+  /** The most a session can last in total, however active. Default 24. */
+  readonly sessionMaxHours?: number;
   /** Email sending for invitation and reset links. Without it, an administrator copies the link. */
   readonly mail?: MailConfig;
   /** Replaces the real mail sender (tests). */
@@ -131,7 +134,7 @@ export class WitnessServer {
   private readonly options: WitnessServerOptions;
   private server: http.Server | null = null;
   /** Console sign-in sessions: token → expiry and scope. */
-  private readonly sessions = new Map<string, { expires: number; scope: Scope; person?: Person; emergency?: boolean }>();
+  private readonly sessions = new Map<string, { expires: number; idleMs: number; born: number; scope: Scope; person?: Person; emergency?: boolean }>();
   /** Failed sign-in times per client address, for throttling. */
   private readonly failedSignIns = new Map<string, number[]>();
   private readonly failedKeys = new Map<string, number[]>();
@@ -204,15 +207,27 @@ export class WitnessServer {
     const short = [this.options.apiKey, ...[...this.workspaces.values()].map((w) => w.apiKey)].some((k) => k && k.length < 16);
     if (!local && short) throw new Error("Access keys must be at least 16 characters when Witness listens beyond this machine.");
     for (const w of this.workspaces.values()) await w.start();
+    if (this.users) {
+      // Invitations save accounts to disk. Say so now, not when the first invitation fails.
+      try {
+        fs.mkdirSync(path.dirname(path.resolve(this.users.file)), { recursive: true });
+        fs.accessSync(path.dirname(path.resolve(this.users.file)), fs.constants.W_OK);
+        if (fs.existsSync(this.users.file)) fs.accessSync(this.users.file, fs.constants.W_OK);
+      } catch (err) {
+        this.log(`[People] WARNING: Witness cannot write its accounts file (${this.users.file}): ${(err as NodeJS.ErrnoException).code ?? (err as Error).message}. Inviting people will fail until that location is writable. Mount a writable volume there, or set WITNESS_USERS_FILE.`);
+      }
+    }
     this.server = http.createServer((req, res) => {
       this.handle(req, res).catch((err) => {
         if (res.headersSent) { res.end(); return; }
-        const status = err instanceof HttpError ? err.status : typeof (err as { status?: number }).status === "number" ? (err as { status: number }).status : 500;
+        const accountsProblem = this.accountsFileProblem(err);
+        const status = accountsProblem ? 422 : err instanceof HttpError ? err.status : typeof (err as { status?: number }).status === "number" ? (err as { status: number }).status : 500;
+        if (accountsProblem) this.log(`[People] ${accountsProblem}`);
         // Unexpected failures are logged here, not described to the caller.
         if (status >= 500) this.log(`[Error] ${req.method} ${req.url?.split("?")[0]}: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
         // An unread oversized body would poison a reused connection.
         if (status === 413) res.setHeader("Connection", "close");
-        this.json(res, status, { error: status >= 500 ? "Internal error; see the Witness server log" : err instanceof Error ? err.message : String(err) });
+        this.json(res, status, { error: accountsProblem ?? (status >= 500 ? "Internal error; see the Witness server log" : err instanceof Error ? err.message : String(err)) });
       });
     });
     const port = await new Promise<number>((resolve, reject) => {
@@ -326,11 +341,41 @@ export class WitnessServer {
 
   private startSession(req: http.IncomingMessage, res: http.ServerResponse, scope: Scope, extra: { person?: Person; emergency?: boolean } = {}): void {
     const token = nodeCrypto.randomBytes(32).toString("base64url");
-    const maxAge = extra.person ? Math.round((this.options.personSessionHours ?? 8) * 3600) : 12 * 60 * 60;
-    this.sessions.set(token, { expires: Date.now() + maxAge * 1000, scope, ...extra });
+    const idleMs = (extra.person ? (this.options.personSessionHours ?? 8) * 3600 : 12 * 60 * 60) * 1000;
+    const now = Date.now();
+    this.sessions.set(token, { expires: now + idleMs, idleMs, born: now, scope, ...extra });
+    res.setHeader("Set-Cookie", this.cookieHeader(req, token, Math.round(idleMs / 1000)));
+  }
+
+  private cookieHeader(req: http.IncomingMessage, token: string, maxAgeSec: number): string {
     // Behind a TLS proxy the cookie must also be marked Secure.
     const secure = this.options.secureCookies || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
-    res.setHeader("Set-Cookie", `${this.sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
+    return `${this.sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.max(1, maxAgeSec)}${secure}`;
+  }
+
+  /**
+   * Using the console keeps a person signed in: when less than half of the idle time is left, the session
+   * (and its cookie) is extended. A hard cap (default 24 hours in total) still makes everyone sign in again.
+   */
+  private renewSession(req: http.IncomingMessage, res: http.ServerResponse): void {
+    const token = this.sessionToken(req);
+    const s = token ? this.sessions.get(token) : undefined;
+    if (!token || !s) return;
+    const now = Date.now();
+    if (s.expires - now > s.idleMs / 2) return;
+    const next = Math.min(now + s.idleMs, s.born + (this.options.sessionMaxHours ?? 24) * 3_600_000);
+    if (next <= s.expires) return;
+    s.expires = next;
+    res.setHeader("Set-Cookie", this.cookieHeader(req, token, Math.round((next - now) / 1000)));
+  }
+
+  /** A plain explanation when the accounts file cannot be saved, instead of "Internal error". */
+  private accountsFileProblem(err: unknown): string | null {
+    const e = err as NodeJS.ErrnoException;
+    const file = this.users?.file;
+    if (!file || !e?.code || !["EACCES", "EROFS", "EPERM", "ENOTDIR", "ENOENT", "EISDIR", "ENOSPC", "EEXIST"].includes(e.code)) return null;
+    if (e.path && !path.resolve(String(e.path)).startsWith(path.resolve(path.dirname(file)))) return null;
+    return `Witness cannot save its accounts file (${file}): ${e.code}. Make that location writable, or set WITNESS_USERS_FILE to a place Witness can write, such as the evidence volume.`;
   }
 
   /** Seal a sign-in into every workspace it opens, so access itself is auditable. */
@@ -886,6 +931,7 @@ export class WitnessServer {
       return;
     }
     const scope = this.scopeOf(req);
+    if (scope && !req.headers.authorization) this.renewSession(req, res);
     if (!scope) {
       if (req.headers.authorization) {
         if (this.failedKeys.size > 10_000) this.failedKeys.clear();

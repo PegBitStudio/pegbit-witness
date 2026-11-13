@@ -66,9 +66,13 @@ Usual settings for common mail services (check your provider's current guidance)
 
 After setting it, open **People** and choose **Send test email**. Witness sends a test message to someone already on the list and shows the mail server's reason if it fails. If an invitation email does not go, the link is still shown, with the reason, so nobody is stuck.
 
+## How long you stay signed in
+
+You stay signed in while you use the console. After 8 hours without using it you are signed out, and after 24 hours in total everyone signs in again. A server restart also signs everyone out.
+
 ## Where accounts are kept
 
-In `users.json` beside the evidence (for example `/data/witness/users.json`), or wherever `WITNESS_USERS_FILE` points. It holds password hashes and authenticator secrets, never passwords or usable links. Keep it readable by the Witness service only, and include it in backups.
+In `users.json` beside the evidence (for example `/data/witness/users.json`), or wherever `WITNESS_USERS_FILE` points. It holds password hashes and authenticator secrets, never passwords or usable links. Keep it readable by the Witness service only, and include it in backups. The location must be writable: put it on the evidence volume (for example `/data/witness/users.json`). If it is not, Witness warns at start-up and tells you when an invitation cannot be saved.
 
 ## What is recorded
 
