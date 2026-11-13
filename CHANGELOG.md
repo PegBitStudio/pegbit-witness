@@ -10,12 +10,22 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.3.0] - 2026-11-12
+
+**Upgrading from 1.2.0:** nothing to change. Everyone signs in once more after the update, because the sign-in cookie changed (see Fixed). After that, an update no longer signs people out. Evidence, receipts, policy history and accounts carry over.
+
 ### Added
 - **My account page.** Every person can change their own password, set their authenticator app up again, and sign out everywhere. Each is sealed in the evidence.
+- **QR code for the authenticator app.** Setting up two-step sign-in is now done by scanning a QR code. A setup key is still there for anyone who cannot scan.
+- **Invite several people at once.** Type or paste a list of emails, pick a role, and everyone is invited. Emails go out automatically when email sending is set up, and any link that could not be emailed is shown to copy.
+- **Send test email** on the People page, so email settings can be checked. If an invitation email fails, the reason is shown and the link is still available.
 - **Recent sign-ins and changes** on the People page.
 - **Logins survive an update or restart.** Signed-in people are remembered (only a hash of each cookie is saved, in `sessions.json` beside the accounts file). Shared-key sign-ins are not remembered, so rotating a key still ends them.
 - The API also accepts the `x-witness-key` header, the same one the model gateway uses.
 - The browser tab now says "PegBit Witness", the page and the organisation.
+- Settings for common mail services (Zoho, Google, Microsoft 365, Amazon SES) in `docs/PEOPLE.md`.
 
 ### Changed
 - **You stay signed in while you use the console.** The 8-hour limit now counts from your last activity instead of from sign-in. A hard limit of 24 hours in total still makes everyone sign in again. Shared access-key sessions are unchanged (12 hours).
@@ -24,12 +34,6 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 ### Fixed
 - **A clear message when accounts cannot be saved.** If the accounts file location is not writable, Witness now warns at start-up and says what to fix when someone is invited, instead of "Internal error".
 - **Signing in to one Witness no longer signs you out of another on the same address.** Browsers share cookies between ports on one address, so signing in to staging (for example `:8448`) used to sign you out of live (`:8445`) and the other way round, which looked like the console timing out. Each deployment now has its own sign-in cookie. Everyone signs in once more after this update.
-
-### Added
-- **QR code for the authenticator app.** Setting up two-step sign-in is now done by scanning a QR code. A setup key is still there for anyone who cannot scan.
-- **Invite several people at once.** Type or paste a list of emails, pick a role, and everyone is invited. Emails go out automatically when email sending is set up, and any link that could not be emailed is shown to copy.
-- **Send test email** on the People page, so email settings can be checked. If an invitation email fails, the reason is shown and the link is still available.
-- Settings for common mail services (Zoho, Google, Microsoft 365, Amazon SES) in `docs/PEOPLE.md`.
 
 ## [1.2.0] - 2026-11-12
 
