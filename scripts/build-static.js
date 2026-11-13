@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { SITE_HEADERS } from "./site-headers.js";
+import { buildReleaseFeed } from "./release-feed.js";
 
 const rootDir = process.cwd();
 
@@ -50,6 +51,9 @@ function stageOutput(targetDir) {
   fs.copyFileSync(path.join(rootDir, "robots.txt"), path.join(targetDir, "robots.txt"));
   fs.copyFileSync(path.join(rootDir, "sitemap.xml"), path.join(targetDir, "sitemap.xml"));
   copyDir(path.join(rootDir, "assets"), path.join(targetDir, "assets"));
+
+  // 5c. The public release list Witness servers read to show "a newer version is available".
+  fs.writeFileSync(path.join(targetDir, "releases.json"), JSON.stringify(buildReleaseFeed(fs.readFileSync(path.join(rootDir, "CHANGELOG.md"), "utf-8")), null, 2) + "\n", "utf-8");
 
   // 6. Witness Console (the new dashboard)
   copyDir(path.join(rootDir, "console"), path.join(targetDir, "console"));
