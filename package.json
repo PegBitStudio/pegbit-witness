@@ -1,6 +1,6 @@
 {
   "name": "@pegbit/witness",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI",
   "type": "module",
   "main": "./dist/index.js",
