@@ -25,6 +25,16 @@ witness verify evidence.jsonl --chain-only    # checks the chain only, and says 
 
 A cut-off ending is caught when the receipts cover entries beyond where the file ends. If someone cuts the file **and** the receipts together, only receipts kept somewhere else (the write-once copies, `--copies`) can show it.
 
+## Timestamping without a server (workstation runs)
+
+```
+witness anchor evidence.jsonl                    # real receipts from a public time authority, written to anchors.jsonl
+witness anchor evidence.jsonl --offline          # a local development timestamp: not proof to a third party
+witness watch ./src --anchor-every 5             # the sentinel timestamps every 5 minutes and when stopped
+```
+
+`witness anchor` refuses to timestamp a chain that is already broken, refuses to add to receipts that do not match the evidence, and writes nothing if the time authority cannot be reached. It never falls back to a development timestamp unless you pass `--offline`.
+
 ## Evidence bundles
 
 A bundle is the evidence **and** its receipts in one JSON file, so they cannot be separated on the way to an auditor.
@@ -60,4 +70,4 @@ It exits with 1 if the chain does not verify, so a broken chain cannot slip into
 
 ## Not covered yet
 
-The browser verifier page checks files, not bundles. A standalone open verifier with published test vectors, consistency proofs between checkpoints, signing-key rotation and revocation, an independent second witness and a hash-only mode are separate pieces of work.
+The browser verifier page checks files, not bundles. The repeatable crash and tamper test is in `bench/` (see its README). A standalone open verifier with published test vectors, consistency proofs between checkpoints, signing-key rotation and revocation, an independent second witness and a hash-only mode are separate pieces of work.

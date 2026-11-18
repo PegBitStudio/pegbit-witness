@@ -308,7 +308,7 @@ h1 {
 
   <!-- The Regulatory Dilemma -->
   <div class="callout-box">
-    <strong>The Regulatory Assurance Gap:</strong> Standard database logs, CloudWatch traces, and APM metrics lack cryptographic non-repudiation. During regulatory reviews and compliance assessments under the EU AI Act or ISO/IEC 42001, organizations struggle to demonstrate that high-risk AI logs were not altered, backdated, or deleted by internal administrators or compromised service accounts.
+    <strong>The Regulatory Assurance Gap:</strong> Standard database logs, CloudWatch traces, and APM metrics lack cryptographic proof that records were not changed. During regulatory reviews and compliance assessments under the EU AI Act or ISO/IEC 42001, organizations struggle to demonstrate that high-risk AI logs were not altered, backdated, or deleted by internal administrators or compromised service accounts.
   </div>
 
   <!-- Core Technological Pillars -->
@@ -319,7 +319,7 @@ h1 {
       <p>Customer PII, PHI, and prompt payloads remain strictly within your VPC under Customer-Managed Encryption Keys (CMEK). PegBit Witness processes and anchors only canonical SHA-256 state hashes.</p>
     </div>
     <div class="card">
-      <h3><span>🔗</span> Immutable SHA-256 Chains</h3>
+      <h3><span>🔗</span> Tamper-evident SHA-256 chains</h3>
       <p>Every AI decision, retrieval chunk, and model inference is linked via deterministic canonical JSON (RFC 8785) hash chaining. Any retrospective mutation breaks every subsequent block in the chain.</p>
     </div>
     <div class="card">
@@ -331,7 +331,7 @@ h1 {
   <div class="grid-3">
     <div class="card">
       <h3><span>🛡️</span> Rogue Agent Containment</h3>
-      <p>Interprets MITRE ATLAS and OWASP agent breakout patterns. Blocks defense evasion, self-modification, unauthorized spawning, and instantly isolates rogue agents with an immutable kill-switch.</p>
+      <p>Interprets MITRE ATLAS and OWASP agent breakout patterns. Blocks defense evasion, self-modification, unauthorized spawning, and instantly isolates rogue agents with a one-step kill switch.</p>
     </div>
     <div class="card">
       <h3><span>✋</span> Human Approval &amp; Two-Person Rule</h3>

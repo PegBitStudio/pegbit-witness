@@ -1,0 +1,2453 @@
+{
+  "schema": "pegbit-witness-tamper-bench",
+  "version": 1,
+  "generatedAt": "2026-11-18T07:41:26.688Z",
+  "environment": {
+    "product": "1.4.0",
+    "node": "v24.19.0",
+    "platform": "win32 x64",
+    "runsPerScenario": 20,
+    "seed": 1
+  },
+  "notes": [
+    "Crash tests use SIGKILL, which kills the process but leaves the operating system's cache intact. They do not test power loss.",
+    "Timestamps here are local development timestamps (no network); two scenarios use the real DigiCert receipt shipped with the console sample.",
+    "expected_limit means the damage cannot be seen from the files given. It is listed so it is never mistaken for a pass."
+  ],
+  "summary": {
+    "crash_sigkill": {
+      "runs": 20,
+      "detected": 20,
+      "expected_limit": 0,
+      "FAILED": 0
+    },
+    "truncation_inside_receipts": {
+      "runs": 20,
+      "detected": 20,
+      "expected_limit": 0,
+      "FAILED": 0
+    },
+    "truncation_after_last_receipt": {
+      "runs": 20,
+      "detected": 0,
+      "expected_limit": 20,
+      "FAILED": 0
+    },
+    "reorder_two_entries": {
+      "runs": 20,
+      "detected": 20,
+      "expected_limit": 0,
+      "FAILED": 0
+    },
+    "edit_one_entry": {
+      "runs": 20,
+      "detected": 20,
+      "expected_limit": 0,
+      "FAILED": 0
+    },
+    "reseal_chain_genuine_receipt": {
+      "runs": 20,
+      "detected": 20,
+      "expected_limit": 0,
+      "FAILED": 0
+    },
+    "reseal_and_retimestamp_locally": {
+      "runs": 20,
+      "detected": 20,
+      "expected_limit": 0,
+      "FAILED": 0
+    },
+    "fork_before_last_receipt": {
+      "runs": 20,
+      "detected": 20,
+      "expected_limit": 0,
+      "FAILED": 0
+    },
+    "fork_after_last_receipt": {
+      "runs": 20,
+      "detected": 0,
+      "expected_limit": 20,
+      "FAILED": 0
+    },
+    "host_rewrite_and_delete_receipts": {
+      "runs": 20,
+      "detected": 20,
+      "expected_limit": 0,
+      "FAILED": 0
+    },
+    "host_consistent_cut_of_evidence_and_receipts": {
+      "runs": 20,
+      "detected": 0,
+      "expected_limit": 20,
+      "FAILED": 0
+    }
+  },
+  "totals": {
+    "runs": 220,
+    "detected": 160,
+    "expected_limit": 60,
+    "FAILED": 0
+  },
+  "runs": [
+    {
+      "scenario": "crash_sigkill",
+      "run": 1,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 253,
+        "acknowledged": 34,
+        "entriesInFile": 34,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 2,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 6,
+        "acknowledged": 2,
+        "entriesInFile": 2,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 3,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 213,
+        "acknowledged": 22,
+        "entriesInFile": 22,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 4,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 393,
+        "acknowledged": 47,
+        "entriesInFile": 47,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 5,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 388,
+        "acknowledged": 52,
+        "entriesInFile": 52,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 6,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 116,
+        "acknowledged": 19,
+        "entriesInFile": 19,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 7,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 247,
+        "acknowledged": 31,
+        "entriesInFile": 32,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 8,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 290,
+        "acknowledged": 33,
+        "entriesInFile": 33,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 9,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 173,
+        "acknowledged": 11,
+        "entriesInFile": 11,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 10,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 398,
+        "acknowledged": 36,
+        "entriesInFile": 36,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 11,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 185,
+        "acknowledged": 18,
+        "entriesInFile": 18,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 12,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 198,
+        "acknowledged": 23,
+        "entriesInFile": 24,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 13,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 60,
+        "acknowledged": 10,
+        "entriesInFile": 10,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 14,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 164,
+        "acknowledged": 24,
+        "entriesInFile": 24,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 15,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 103,
+        "acknowledged": 14,
+        "entriesInFile": 14,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 16,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 66,
+        "acknowledged": 10,
+        "entriesInFile": 10,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 17,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 198,
+        "acknowledged": 4,
+        "entriesInFile": 5,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 18,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 31,
+        "acknowledged": 1,
+        "entriesInFile": 2,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 19,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 161,
+        "acknowledged": 4,
+        "entriesInFile": 5,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "crash_sigkill",
+      "run": 20,
+      "outcome": "detected",
+      "params": {
+        "killAfterMs": 308,
+        "acknowledged": 9,
+        "entriesInFile": 10,
+        "tornTail": false,
+        "verifyFlagsTornTail": false
+      }
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 1,
+      "outcome": "detected",
+      "params": {
+        "entries": 38,
+        "receiptsCover": 21,
+        "cutAt": 10,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 1,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 38,
+        "receiptsCover": 21,
+        "keptUpTo": 28,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 2,
+      "outcome": "detected",
+      "params": {
+        "entries": 48,
+        "receiptsCover": 39,
+        "cutAt": 24,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 2,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 48,
+        "receiptsCover": 39,
+        "keptUpTo": 41,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 3,
+      "outcome": "detected",
+      "params": {
+        "entries": 50,
+        "receiptsCover": 35,
+        "cutAt": 30,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 3,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 50,
+        "receiptsCover": 35,
+        "keptUpTo": 38,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 4,
+      "outcome": "detected",
+      "params": {
+        "entries": 52,
+        "receiptsCover": 35,
+        "cutAt": 30,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 4,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 52,
+        "receiptsCover": 35,
+        "keptUpTo": 50,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 5,
+      "outcome": "detected",
+      "params": {
+        "entries": 37,
+        "receiptsCover": 28,
+        "cutAt": 16,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 5,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 37,
+        "receiptsCover": 28,
+        "keptUpTo": 31,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 6,
+      "outcome": "detected",
+      "params": {
+        "entries": 42,
+        "receiptsCover": 24,
+        "cutAt": 13,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 6,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 42,
+        "receiptsCover": 24,
+        "keptUpTo": 36,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 7,
+      "outcome": "detected",
+      "params": {
+        "entries": 47,
+        "receiptsCover": 25,
+        "cutAt": 15,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 7,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 47,
+        "receiptsCover": 25,
+        "keptUpTo": 26,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 8,
+      "outcome": "detected",
+      "params": {
+        "entries": 49,
+        "receiptsCover": 41,
+        "cutAt": 25,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 8,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 49,
+        "receiptsCover": 41,
+        "keptUpTo": 47,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 9,
+      "outcome": "detected",
+      "params": {
+        "entries": 52,
+        "receiptsCover": 34,
+        "cutAt": 22,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 9,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 52,
+        "receiptsCover": 34,
+        "keptUpTo": 45,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 10,
+      "outcome": "detected",
+      "params": {
+        "entries": 59,
+        "receiptsCover": 52,
+        "cutAt": 44,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 10,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 59,
+        "receiptsCover": 52,
+        "keptUpTo": 57,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 11,
+      "outcome": "detected",
+      "params": {
+        "entries": 55,
+        "receiptsCover": 48,
+        "cutAt": 26,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 11,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 55,
+        "receiptsCover": 48,
+        "keptUpTo": 49,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 12,
+      "outcome": "detected",
+      "params": {
+        "entries": 56,
+        "receiptsCover": 34,
+        "cutAt": 31,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 12,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 56,
+        "receiptsCover": 34,
+        "keptUpTo": 45,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 13,
+      "outcome": "detected",
+      "params": {
+        "entries": 59,
+        "receiptsCover": 46,
+        "cutAt": 26,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 13,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 59,
+        "receiptsCover": 46,
+        "keptUpTo": 54,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 14,
+      "outcome": "detected",
+      "params": {
+        "entries": 59,
+        "receiptsCover": 32,
+        "cutAt": 31,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 14,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 59,
+        "receiptsCover": 32,
+        "keptUpTo": 37,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 15,
+      "outcome": "detected",
+      "params": {
+        "entries": 42,
+        "receiptsCover": 22,
+        "cutAt": 15,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 15,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 42,
+        "receiptsCover": 22,
+        "keptUpTo": 28,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 16,
+      "outcome": "detected",
+      "params": {
+        "entries": 50,
+        "receiptsCover": 35,
+        "cutAt": 26,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 16,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 50,
+        "receiptsCover": 35,
+        "keptUpTo": 36,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 17,
+      "outcome": "detected",
+      "params": {
+        "entries": 55,
+        "receiptsCover": 46,
+        "cutAt": 29,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 17,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 55,
+        "receiptsCover": 46,
+        "keptUpTo": 48,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 18,
+      "outcome": "detected",
+      "params": {
+        "entries": 39,
+        "receiptsCover": 32,
+        "cutAt": 20,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 18,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 39,
+        "receiptsCover": 32,
+        "keptUpTo": 33,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 19,
+      "outcome": "detected",
+      "params": {
+        "entries": 50,
+        "receiptsCover": 35,
+        "cutAt": 22,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 19,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 50,
+        "receiptsCover": 35,
+        "keptUpTo": 37,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "truncation_inside_receipts",
+      "run": 20,
+      "outcome": "detected",
+      "params": {
+        "entries": 34,
+        "receiptsCover": 17,
+        "cutAt": 10,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "truncation_after_last_receipt",
+      "run": 20,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 34,
+        "receiptsCover": 17,
+        "keptUpTo": 28,
+        "exitCode": 0
+      },
+      "note": "entries newer than the last timestamp receipt can be cut off without a trace in the files; off-server receipt copies and a shorter timestamp interval narrow this"
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 1,
+      "outcome": "detected",
+      "params": {
+        "entries": 40,
+        "swappedAt": 5,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 1,
+      "outcome": "detected",
+      "params": {
+        "entries": 40,
+        "editedAt": 20,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 2,
+      "outcome": "detected",
+      "params": {
+        "entries": 36,
+        "swappedAt": 7,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 2,
+      "outcome": "detected",
+      "params": {
+        "entries": 36,
+        "editedAt": 28,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 3,
+      "outcome": "detected",
+      "params": {
+        "entries": 27,
+        "swappedAt": 24,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 3,
+      "outcome": "detected",
+      "params": {
+        "entries": 27,
+        "editedAt": 25,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 4,
+      "outcome": "detected",
+      "params": {
+        "entries": 46,
+        "swappedAt": 1,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 4,
+      "outcome": "detected",
+      "params": {
+        "entries": 46,
+        "editedAt": 8,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 5,
+      "outcome": "detected",
+      "params": {
+        "entries": 20,
+        "swappedAt": 17,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 5,
+      "outcome": "detected",
+      "params": {
+        "entries": 20,
+        "editedAt": 6,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 6,
+      "outcome": "detected",
+      "params": {
+        "entries": 42,
+        "swappedAt": 34,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 6,
+      "outcome": "detected",
+      "params": {
+        "entries": 42,
+        "editedAt": 3,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 7,
+      "outcome": "detected",
+      "params": {
+        "entries": 27,
+        "swappedAt": 21,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 7,
+      "outcome": "detected",
+      "params": {
+        "entries": 27,
+        "editedAt": 21,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 8,
+      "outcome": "detected",
+      "params": {
+        "entries": 44,
+        "swappedAt": 10,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 8,
+      "outcome": "detected",
+      "params": {
+        "entries": 44,
+        "editedAt": 4,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 9,
+      "outcome": "detected",
+      "params": {
+        "entries": 24,
+        "swappedAt": 9,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 9,
+      "outcome": "detected",
+      "params": {
+        "entries": 24,
+        "editedAt": 13,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 10,
+      "outcome": "detected",
+      "params": {
+        "entries": 28,
+        "swappedAt": 23,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 10,
+      "outcome": "detected",
+      "params": {
+        "entries": 28,
+        "editedAt": 8,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 11,
+      "outcome": "detected",
+      "params": {
+        "entries": 48,
+        "swappedAt": 39,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 11,
+      "outcome": "detected",
+      "params": {
+        "entries": 48,
+        "editedAt": 30,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 12,
+      "outcome": "detected",
+      "params": {
+        "entries": 40,
+        "swappedAt": 9,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 12,
+      "outcome": "detected",
+      "params": {
+        "entries": 40,
+        "editedAt": 15,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 13,
+      "outcome": "detected",
+      "params": {
+        "entries": 29,
+        "swappedAt": 6,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 13,
+      "outcome": "detected",
+      "params": {
+        "entries": 29,
+        "editedAt": 7,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 14,
+      "outcome": "detected",
+      "params": {
+        "entries": 48,
+        "swappedAt": 44,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 14,
+      "outcome": "detected",
+      "params": {
+        "entries": 48,
+        "editedAt": 7,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 15,
+      "outcome": "detected",
+      "params": {
+        "entries": 30,
+        "swappedAt": 3,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 15,
+      "outcome": "detected",
+      "params": {
+        "entries": 30,
+        "editedAt": 1,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 16,
+      "outcome": "detected",
+      "params": {
+        "entries": 44,
+        "swappedAt": 16,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 16,
+      "outcome": "detected",
+      "params": {
+        "entries": 44,
+        "editedAt": 10,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 17,
+      "outcome": "detected",
+      "params": {
+        "entries": 24,
+        "swappedAt": 18,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 17,
+      "outcome": "detected",
+      "params": {
+        "entries": 24,
+        "editedAt": 7,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 18,
+      "outcome": "detected",
+      "params": {
+        "entries": 47,
+        "swappedAt": 24,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 18,
+      "outcome": "detected",
+      "params": {
+        "entries": 47,
+        "editedAt": 20,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 19,
+      "outcome": "detected",
+      "params": {
+        "entries": 41,
+        "swappedAt": 14,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 19,
+      "outcome": "detected",
+      "params": {
+        "entries": 41,
+        "editedAt": 10,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reorder_two_entries",
+      "run": 20,
+      "outcome": "detected",
+      "params": {
+        "entries": 36,
+        "swappedAt": 26,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "edit_one_entry",
+      "run": 20,
+      "outcome": "detected",
+      "params": {
+        "entries": 36,
+        "editedAt": 28,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 1,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 3,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 1,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 2,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 10,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 2,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 3,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 30,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 3,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 4,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 31,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 4,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 5,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 2,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 5,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 6,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 16,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 6,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 7,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 21,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 7,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 8,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 41,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 8,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 9,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 31,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 9,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 10,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 17,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 10,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 11,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 17,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 11,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 12,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 29,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 12,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 13,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 1,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 13,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 14,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 44,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 14,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 15,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 26,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 15,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 16,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 27,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 16,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 17,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 31,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 17,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 18,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 6,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 18,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 19,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 4,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 19,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "reseal_chain_genuine_receipt",
+      "run": 20,
+      "outcome": "detected",
+      "params": {
+        "resealedFrom": 39,
+        "chainStillConsistent": true,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "reseal_and_retimestamp_locally",
+      "run": 20,
+      "outcome": "detected",
+      "params": {
+        "exitCode": 0,
+        "flaggedAsDevelopmentTimestamp": true
+      },
+      "note": "passes the arithmetic but is flagged as unsigned; only a genuine time authority or off-server copies make this attack visible"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 1,
+      "outcome": "detected",
+      "params": {
+        "entries": 32,
+        "receiptsCover": 19,
+        "forkAt": 6,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 1,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 32,
+        "receiptsCover": 19,
+        "forkAt": 27,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 2,
+      "outcome": "detected",
+      "params": {
+        "entries": 36,
+        "receiptsCover": 19,
+        "forkAt": 17,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 2,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 36,
+        "receiptsCover": 19,
+        "forkAt": 21,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 3,
+      "outcome": "detected",
+      "params": {
+        "entries": 32,
+        "receiptsCover": 12,
+        "forkAt": 8,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 3,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 32,
+        "receiptsCover": 12,
+        "forkAt": 13,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 4,
+      "outcome": "detected",
+      "params": {
+        "entries": 41,
+        "receiptsCover": 18,
+        "forkAt": 14,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 4,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 41,
+        "receiptsCover": 18,
+        "forkAt": 24,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 5,
+      "outcome": "detected",
+      "params": {
+        "entries": 31,
+        "receiptsCover": 21,
+        "forkAt": 20,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 5,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 31,
+        "receiptsCover": 21,
+        "forkAt": 22,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 6,
+      "outcome": "detected",
+      "params": {
+        "entries": 48,
+        "receiptsCover": 13,
+        "forkAt": 6,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 6,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 48,
+        "receiptsCover": 13,
+        "forkAt": 34,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 7,
+      "outcome": "detected",
+      "params": {
+        "entries": 41,
+        "receiptsCover": 18,
+        "forkAt": 13,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 7,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 41,
+        "receiptsCover": 18,
+        "forkAt": 21,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 8,
+      "outcome": "detected",
+      "params": {
+        "entries": 35,
+        "receiptsCover": 25,
+        "forkAt": 16,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 8,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 35,
+        "receiptsCover": 25,
+        "forkAt": 30,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 9,
+      "outcome": "detected",
+      "params": {
+        "entries": 30,
+        "receiptsCover": 11,
+        "forkAt": 7,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 9,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 30,
+        "receiptsCover": 11,
+        "forkAt": 16,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 10,
+      "outcome": "detected",
+      "params": {
+        "entries": 33,
+        "receiptsCover": 18,
+        "forkAt": 11,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 10,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 33,
+        "receiptsCover": 18,
+        "forkAt": 19,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 11,
+      "outcome": "detected",
+      "params": {
+        "entries": 31,
+        "receiptsCover": 10,
+        "forkAt": 5,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 11,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 31,
+        "receiptsCover": 10,
+        "forkAt": 23,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 12,
+      "outcome": "detected",
+      "params": {
+        "entries": 43,
+        "receiptsCover": 29,
+        "forkAt": 19,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 12,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 43,
+        "receiptsCover": 29,
+        "forkAt": 38,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 13,
+      "outcome": "detected",
+      "params": {
+        "entries": 50,
+        "receiptsCover": 10,
+        "forkAt": 8,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 13,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 50,
+        "receiptsCover": 10,
+        "forkAt": 45,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 14,
+      "outcome": "detected",
+      "params": {
+        "entries": 30,
+        "receiptsCover": 19,
+        "forkAt": 11,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 14,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 30,
+        "receiptsCover": 19,
+        "forkAt": 25,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 15,
+      "outcome": "detected",
+      "params": {
+        "entries": 37,
+        "receiptsCover": 11,
+        "forkAt": 2,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 15,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 37,
+        "receiptsCover": 11,
+        "forkAt": 28,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 16,
+      "outcome": "detected",
+      "params": {
+        "entries": 37,
+        "receiptsCover": 10,
+        "forkAt": 6,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 16,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 37,
+        "receiptsCover": 10,
+        "forkAt": 24,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 17,
+      "outcome": "detected",
+      "params": {
+        "entries": 44,
+        "receiptsCover": 31,
+        "forkAt": 16,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 17,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 44,
+        "receiptsCover": 31,
+        "forkAt": 40,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 18,
+      "outcome": "detected",
+      "params": {
+        "entries": 31,
+        "receiptsCover": 14,
+        "forkAt": 10,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 18,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 31,
+        "receiptsCover": 14,
+        "forkAt": 18,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 19,
+      "outcome": "detected",
+      "params": {
+        "entries": 48,
+        "receiptsCover": 32,
+        "forkAt": 4,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 19,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 48,
+        "receiptsCover": 32,
+        "forkAt": 35,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "fork_before_last_receipt",
+      "run": 20,
+      "outcome": "detected",
+      "params": {
+        "entries": 44,
+        "receiptsCover": 10,
+        "forkAt": 8,
+        "exitCode": 1
+      }
+    },
+    {
+      "scenario": "fork_after_last_receipt",
+      "run": 20,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 44,
+        "receiptsCover": 10,
+        "forkAt": 41,
+        "exitCode": 0
+      },
+      "note": "two histories that agree up to the last receipt cannot be told apart from the files; this is what consistency proofs and a second witness are for"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 1,
+      "outcome": "detected",
+      "params": {
+        "entries": 37,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 1,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 37,
+        "keptUpTo": 24,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 2,
+      "outcome": "detected",
+      "params": {
+        "entries": 43,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 2,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 43,
+        "keptUpTo": 22,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 3,
+      "outcome": "detected",
+      "params": {
+        "entries": 39,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 3,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 39,
+        "keptUpTo": 8,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 4,
+      "outcome": "detected",
+      "params": {
+        "entries": 49,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 4,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 49,
+        "keptUpTo": 6,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 5,
+      "outcome": "detected",
+      "params": {
+        "entries": 42,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 5,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 42,
+        "keptUpTo": 9,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 6,
+      "outcome": "detected",
+      "params": {
+        "entries": 33,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 6,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 33,
+        "keptUpTo": 10,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 7,
+      "outcome": "detected",
+      "params": {
+        "entries": 30,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 7,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 30,
+        "keptUpTo": 10,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 8,
+      "outcome": "detected",
+      "params": {
+        "entries": 50,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 8,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 50,
+        "keptUpTo": 22,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 9,
+      "outcome": "detected",
+      "params": {
+        "entries": 30,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 9,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 30,
+        "keptUpTo": 5,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 10,
+      "outcome": "detected",
+      "params": {
+        "entries": 46,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 10,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 46,
+        "keptUpTo": 10,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 11,
+      "outcome": "detected",
+      "params": {
+        "entries": 43,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 11,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 43,
+        "keptUpTo": 22,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 12,
+      "outcome": "detected",
+      "params": {
+        "entries": 42,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 12,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 42,
+        "keptUpTo": 22,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 13,
+      "outcome": "detected",
+      "params": {
+        "entries": 41,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 13,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 41,
+        "keptUpTo": 28,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 14,
+      "outcome": "detected",
+      "params": {
+        "entries": 38,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 14,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 38,
+        "keptUpTo": 22,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 15,
+      "outcome": "detected",
+      "params": {
+        "entries": 35,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 15,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 35,
+        "keptUpTo": 23,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 16,
+      "outcome": "detected",
+      "params": {
+        "entries": 38,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 16,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 38,
+        "keptUpTo": 17,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 17,
+      "outcome": "detected",
+      "params": {
+        "entries": 43,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 17,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 43,
+        "keptUpTo": 8,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 18,
+      "outcome": "detected",
+      "params": {
+        "entries": 45,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 18,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 45,
+        "keptUpTo": 28,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 19,
+      "outcome": "detected",
+      "params": {
+        "entries": 32,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 19,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 32,
+        "keptUpTo": 19,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    },
+    {
+      "scenario": "host_rewrite_and_delete_receipts",
+      "run": 20,
+      "outcome": "detected",
+      "params": {
+        "entries": 46,
+        "exitCode": 3
+      }
+    },
+    {
+      "scenario": "host_consistent_cut_of_evidence_and_receipts",
+      "run": 20,
+      "outcome": "expected_limit",
+      "params": {
+        "entries": 46,
+        "keptUpTo": 15,
+        "exitCode": 0
+      },
+      "note": "invisible from the host's own files; only receipt copies kept off the server (witness verify --copies) expose it"
+    }
+  ]
+}
