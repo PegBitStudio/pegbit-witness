@@ -288,7 +288,22 @@ export function jsonFileDestination(filePath: string): AlertDestination {
 // CONFIGURATION & DISPATCH
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Sends an alert by email, through the mail settings Witness already has (WITNESS_SMTP_URL). */
+export function emailDestination(to: readonly string[], send: (msg: { to: string; subject: string; text: string }) => Promise<void>): AlertDestination {
+  return {
+    name: `email (${to.length} address${to.length === 1 ? "" : "es"})`,
+    send: async (a) => {
+      const text = [a.title, "", a.detail, "", `Organisation: ${a.tenantId}`, a.agentId !== "witness" ? `Agent: ${a.agentId}` : "", `Where it is recorded: block #${a.evidence.seq}`, a.dashboardUrl ? `Console: ${a.dashboardUrl}` : ""].filter((l, i, all) => l !== "" || all[i - 1] !== "").join("\n");
+      const subject = `${a.severity === "critical" ? "[Witness: urgent]" : "[Witness]"} ${a.title}`.replace(/[\r\n]+/g, " ").slice(0, 160);
+      const results = await Promise.allSettled(to.map((address) => send({ to: address, subject, text })));
+      const failed = results.filter((r) => r.status === "rejected");
+      if (failed.length === to.length) throw new Error((failed[0] as PromiseRejectedResult).reason instanceof Error ? ((failed[0] as PromiseRejectedResult).reason as Error).message : "no email could be sent");
+    },
+  };
+}
+
 export type AlertDestinationConfig =
+  | { type: "email"; to: readonly string[] }
   | { type: "slack"; url: string }
   | { type: "teams"; url: string }
   | { type: "splunk"; url: string; token: string; index?: string; sourcetype?: string }
@@ -296,8 +311,11 @@ export type AlertDestinationConfig =
   | { type: "syslog"; host: string; port?: number; protocol?: "udp" | "tcp" }
   | { type: "file"; path: string };
 
-export function destinationFromConfig(c: AlertDestinationConfig): AlertDestination {
+export function destinationFromConfig(c: AlertDestinationConfig, mail?: (msg: { to: string; subject: string; text: string }) => Promise<void>): AlertDestination {
   switch (c.type) {
+    case "email":
+      if (!mail) throw new Error("Email alerts need email sending: set WITNESS_SMTP_URL and WITNESS_MAIL_FROM");
+      return emailDestination(c.to, mail);
     case "slack": return slackDestination(c.url);
     case "teams": return teamsDestination(c.url);
     case "splunk": return splunkHecDestination(c.url, c.token, c);
@@ -321,6 +339,10 @@ export function destinationsFromEnv(env: NodeJS.ProcessEnv = process.env): Alert
   if (env.WITNESS_SYSLOG) {
     const [host, port, protocol] = env.WITNESS_SYSLOG.split(":");
     out.push({ type: "syslog", host: host!, port: port ? Number(port) : 514, protocol: protocol === "tcp" ? "tcp" : "udp" });
+  }
+  if (env.WITNESS_ALERT_EMAIL) {
+    const to = env.WITNESS_ALERT_EMAIL.split(",").map((a) => a.trim()).filter(Boolean);
+    if (to.length) out.push({ type: "email", to });
   }
   if (env.WITNESS_ALERT_FILE) out.push({ type: "file", path: env.WITNESS_ALERT_FILE });
   return out;

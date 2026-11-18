@@ -19,7 +19,7 @@ import { generateComplianceReport } from "./report.ts";
 import { WitnessWatcher } from "./watcher.ts";
 import { WitnessServer, type WitnessPolicyFile, type WorkspaceConfig, type WorkspaceKey } from "./server.ts";
 import { destinationsFromEnv } from "./alerts.ts";
-import { mailConfigProblem, mailFromEnv } from "./mail.ts";
+import { mailConfigProblem, mailFromEnv, sendMail } from "./mail.ts";
 import type { SealedEntry } from "./contract.ts";
 import { versionLabel } from "./version.ts";
 import { readReceiptCopies, type ReceiptCopyConfig } from "./receipt-copies.ts";
@@ -27,6 +27,7 @@ import { cutOffMessage, readAnchorLines, verifyAnchors, type AnchorLine } from "
 import { looksLikeBundle, makeBundle, verifyBundle } from "./evidence-bundle.ts";
 import { buildResearchExport } from "./research-export.ts";
 import { anchorEvidenceFile } from "./anchor-file.ts";
+import { checkSetup, parseEnvFile, summarise } from "./check.ts";
 import { UserStore, generatePassword, hashPassword, normaliseEmail, validRoles, type OidcConfig, type PersonRole } from "./identity.ts";
 import fs from "node:fs";
 import readline from "node:readline";
@@ -77,12 +78,12 @@ function missingReceiptsMessage(anchorsPath: string): string {
  */
 /** A workspace's gateway, with its provider key taken from the environment variable it names (never the file). */
 function upstreamKeyFor(w: Record<string, unknown>): WorkspaceConfig["proxy"] {
-  const p = w.proxy as { port: number; upstream: string; upstreamKey?: string; upstreamKeyEnv?: string };
+  const p = w.proxy as { port: number; upstream: string; upstreamKey?: string; upstreamKeyEnv?: string; provider?: string };
   if (p.upstreamKey) throw new Error(`Workspace ${String(w.id)}: put the provider key in an environment variable and name it in proxy.upstreamKeyEnv, not in the file`);
-  if (!p.upstreamKeyEnv) return { port: p.port, upstream: p.upstream };
+  if (!p.upstreamKeyEnv) return { port: p.port, upstream: p.upstream, ...(p.provider ? { provider: p.provider } : {}) };
   const key = process.env[p.upstreamKeyEnv];
   if (!key) throw new Error(`Workspace ${String(w.id)}: environment variable ${p.upstreamKeyEnv} for the provider key is not set`);
-  return { port: p.port, upstream: p.upstream, upstreamKey: key };
+  return { port: p.port, upstream: p.upstream, upstreamKey: key, ...(p.provider ? { provider: p.provider } : {}) };
 }
 
 function loadWorkspaces(file: string): WorkspaceConfig[] {
@@ -109,6 +110,7 @@ function loadWorkspaces(file: string): WorkspaceConfig[] {
       ...(keys.length ? { keys } : {}),
       ...(w.proxy ? { proxy: upstreamKeyFor(w) } : {}),
       ...(Array.isArray(w.alerts) ? { alerts: w.alerts as WorkspaceConfig["alerts"] } : {}),
+      ...(typeof w.silenceAlert === "string" ? { silenceAlert: w.silenceAlert } : {}),
       // Load this file's policy as a new version on start, even when console edits exist.
       ...(w.forcePolicyFromConfig === true ? { forcePolicyFromConfig: true } : {}),
     } as WorkspaceConfig;
@@ -276,6 +278,8 @@ COMMANDS:
     WITNESS_SMTP_URL      Send invitation and reset links by email: smtps://user:pass@host:465 or smtp://user:pass@host:587
     WITNESS_UPDATE_CHECK  Set to 1 to show a notice when a newer Witness exists (reads a public release list; installs nothing)
     WITNESS_UPDATE_URL    Where that list is (default https://witness.pegbitstudio.com/releases.json)
+    WITNESS_ALERT_EMAIL   Email addresses (comma separated) that get alerts; needs WITNESS_SMTP_URL
+    WITNESS_SILENCE_ALERT Tell people when records stop arriving: 60@23-6,360 = 60 minutes from 23:00 to 06:00 UTC, 360 otherwise
     WITNESS_MAIL_FROM     Who that email is from, e.g. "PegBit Witness <witness@example.com>"
 
   watchdog              The outside alarm: run on ANOTHER machine; alerts when Witness or an agent goes quiet
@@ -320,6 +324,7 @@ EXAMPLES:
   witness proxy --port 8080 --upstream https://api.openai.com --store ./data/audit.jsonl
   witness watch ./src --agent "gemini-developer"
   witness verify ./data/audit.jsonl          (needs anchors.jsonl beside it, or --anchors; --chain-only checks less)
+  witness check --config workspaces.json --env-file .env   (finds every problem in a setup before you start it)
   witness export-bundle ./data/audit.jsonl   (evidence and timestamp receipts in ONE file)
   witness research-export ./bundle.json      (counts and event types only, nothing private)
   witness anchor ./data/audit.jsonl          (writes real timestamp receipts to anchors.jsonl; --offline = development only)
@@ -433,6 +438,33 @@ EXAMPLES:
       console.error("Audit error:", err);
       process.exit(1);
     }
+  } else if (command === "check") {
+    const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
+    let env: NodeJS.ProcessEnv = { ...process.env };
+    const envFile = opt("env-file");
+    if (envFile) {
+      if (!fs.existsSync(envFile)) { console.error(`Cannot find the settings file ${envFile}`); process.exit(2); }
+      env = { ...parseEnvFile(fs.readFileSync(envFile, "utf-8")), ...process.env };
+      // A .env file is what the server would see, so it wins over this shell's own variables only where the shell has none.
+    }
+    const items = await checkSetup({
+      ...(opt("config") ? { config: opt("config")! } : {}), ...(opt("policy") ? { policy: opt("policy")! } : {}),
+      ...(opt("data") ? { data: opt("data")! } : {}), ...(opt("port") ? { port: Number(opt("port")) } : {}), ...(opt("host") ? { host: opt("host")! } : {}),
+      env, online: args.includes("--online"), skipPorts: args.includes("--skip-ports"), secureCookies: args.includes("--secure-cookies") || env.WITNESS_SECURE_COOKIES === "1", trustProxy: args.includes("--trust-proxy"),
+    });
+    console.log(`
+[PegBit Witness] Checking the setup${opt("config") ? ` in ${opt("config")}` : ""} (nothing is started or changed)
+`);
+    const mark = { ok: "[32m✔[0m", problem: "[31m✖[0m", warning: "[33m![0m", info: "[36m·[0m" } as const;
+    for (const i of items) {
+      console.log(`${mark[i.level]} ${i.title}`);
+      if (i.detail && i.level !== "ok") console.log(`    ${i.detail}`);
+    }
+    const sum = summarise(items);
+    console.log(`
+${sum.problems ? `[31m${sum.problems} problem${sum.problems === 1 ? "" : "s"} to fix before starting.[0m` : "[32mNo problems found.[0m"}${sum.warnings ? ` ${sum.warnings} warning${sum.warnings === 1 ? "" : "s"} to read.` : ""}
+`);
+    process.exit(sum.problems ? 1 : 0);
   } else if (command === "export-bundle") {
     const filePath = args[1];
     if (!filePath) {
@@ -629,11 +661,13 @@ EXAMPLES:
     const num = (name: string) => (opt(name) !== undefined ? Number(opt(name)) : undefined);
     const destinations = destinationsFromEnv();
     if (!destinations.length) {
-      console.error("The watchdog needs somewhere to send alerts: set WITNESS_SLACK_WEBHOOK, WITNESS_TEAMS_WEBHOOK, WITNESS_ALERT_WEBHOOK, WITNESS_SPLUNK_HEC_URL or WITNESS_SYSLOG.");
+      console.error("The watchdog needs somewhere to send alerts: set WITNESS_SLACK_WEBHOOK, WITNESS_TEAMS_WEBHOOK, WITNESS_ALERT_EMAIL (with WITNESS_SMTP_URL and WITNESS_MAIL_FROM), WITNESS_ALERT_WEBHOOK, WITNESS_SPLUNK_HEC_URL or WITNESS_SYSLOG.");
       process.exit(1);
     }
     const { AlertDispatcher, destinationFromConfig } = await import("./alerts.ts");
     const { Watchdog } = await import("./watchdog.ts");
+    const watchdogMailConfig = mailFromEnv();
+    const watchdogMail = watchdogMailConfig ? (msg: { to: string; subject: string; text: string }) => sendMail(watchdogMailConfig, msg) : undefined;
     const every = num("every") ?? 60;
     const dog = new Watchdog({
       server: opt("server") ?? process.env.WITNESS_URL ?? "http://127.0.0.1:3001",
@@ -644,7 +678,7 @@ EXAMPLES:
       ...(num("anchor-late-after") ? { anchorLateAfterMin: num("anchor-late-after")! } : {}),
       // A single run (cron) has no earlier check to compare with, so one failed check must already raise "unreachable".
       ...(args.includes("--once") ? { unreachableAfter: 1 } : {}),
-      alerts: new AlertDispatcher({ destinations: destinations.map(destinationFromConfig) }),
+      alerts: new AlertDispatcher({ destinations: destinations.map((c) => destinationFromConfig(c, watchdogMail)) }),
     });
     console.log(`[Watchdog] Checking ${opt("server") ?? process.env.WITNESS_URL ?? "http://127.0.0.1:3001"} every ${every}s; alerts to ${destinations.length} destination(s).`);
     if (args.includes("--once")) {
@@ -751,6 +785,7 @@ To try Witness with a demo policy (a fictional bank), set WITNESS_TRIAL_POLICY=1
       ...(process.env.WITNESS_DASHBOARD_URL ? { dashboardUrl: process.env.WITNESS_DASHBOARD_URL } : {}),
       ...(usersFile ? { usersFile } : {}),
       ...(mail ? { mail } : {}),
+      ...(process.env.WITNESS_SILENCE_ALERT ? { silenceAlert: process.env.WITNESS_SILENCE_ALERT } : {}),
       ...(process.env.WITNESS_UPDATE_CHECK === "1" || args.includes("--update-check") ? { updateCheck: { enabled: true, ...(process.env.WITNESS_UPDATE_URL ? { url: process.env.WITNESS_UPDATE_URL } : {}) } } : {}),
       ...(process.env.WITNESS_SESSIONS_FILE ? { sessionsFile: process.env.WITNESS_SESSIONS_FILE } : {}),
       ...(oidc ? { oidc } : {}),

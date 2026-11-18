@@ -19,6 +19,7 @@ import readline from "node:readline";
 import nodeCrypto from "node:crypto";
 import { canonical, record, sha256 } from "./audit.ts";
 import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig } from "./alerts.ts";
+import { OperationalMonitor, parseSilenceRules } from "./monitor.ts";
 import { anchorBatch, HttpRFC3161Client, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt, type TimestampAuthorityClient } from "./anchor.ts";
 import type { SealedEntry } from "./contract.ts";
 import { IndexedEvidenceStore } from "./evidence-store.ts";
@@ -84,8 +85,10 @@ export interface WorkspaceConfig {
   readonly keys?: readonly WorkspaceKey[];
   /** Model gateway for this workspace. */
   /** upstreamKey: the provider key, held by Witness so agents never have it (see WitnessProxyOptions). */
-  readonly proxy?: { readonly port: number; readonly upstream: string; readonly upstreamKey?: string };
+  readonly proxy?: { readonly port: number; readonly upstream: string; readonly upstreamKey?: string; /** "anthropic" or "openai", when the address does not make it obvious. Used to check the key. */ readonly provider?: string };
   readonly alerts?: readonly AlertDestinationConfig[];
+  /** Tell people when records stop arriving: "60@23-6,360" is 60 minutes between 23:00 and 06:00 UTC, 360 the rest of the day. */
+  readonly silenceAlert?: string;
   /** Load `policy` as a new version even when edited versions exist. Default false: edits survive restarts. */
   readonly forcePolicyFromConfig?: boolean;
 }
@@ -102,6 +105,13 @@ export interface WorkspaceRuntime {
   readonly secondOpinion?: GuardOptions["secondOpinion"];
   /** Off-server, write-once copies of every timestamp receipt (see receipt-copies.ts). */
   readonly receiptCopies?: readonly ReceiptCopyTarget[];
+  /** Sends email, for email alerts. */
+  readonly mail?: (msg: { to: string; subject: string; text: string }) => Promise<void>;
+  /** Silence limit for every workspace that does not set its own. */
+  readonly silenceAlert?: string;
+  readonly monitorCheckEverySec?: number;
+  /** For tests: how the provider key is checked. */
+  readonly providerFetch?: typeof fetch;
   readonly log: (line: string) => void;
 }
 
@@ -218,6 +228,8 @@ export class Workspace {
   private readonly approvals = new Map<string, { approval: PendingApproval; settle: (answer: { approved: boolean; approverId: string }) => void }>();
   private readonly importedHashes = new Set<string>();
   private proxy: WitnessProxy | null = null;
+  private readonly monitor: OperationalMonitor;
+  private tipNow = { seq: -1, hash: "genesis" };
   private proxyPortNow?: number;
   private anchorTimer: NodeJS.Timeout | null = null;
   private anchoring = false;
@@ -247,7 +259,16 @@ export class Workspace {
     this.historyPath = path.join(this.dataDir, "policy-history.jsonl");
     this.store = new IndexedEvidenceStore(this.evidencePath);
     this.policyNow = config.policy;
-    this.alerts = new AlertDispatcher({ destinations: (config.alerts ?? []).map(destinationFromConfig), dashboardUrl: runtime.dashboardUrl, log: runtime.log });
+    this.alerts = new AlertDispatcher({ destinations: (config.alerts ?? []).map((c) => destinationFromConfig(c, runtime.mail)), dashboardUrl: runtime.dashboardUrl, log: runtime.log });
+    let silenceRules;
+    try { const text = config.silenceAlert ?? runtime.silenceAlert; silenceRules = text ? parseSilenceRules(text) : undefined; }
+    catch (err) { throw new Error(`Workspace ${config.id}: silence alert: ${(err as Error).message}`); }
+    this.monitor = new OperationalMonitor({
+      workspaceId: config.id, alerts: this.alerts, log: runtime.log, tenantId: () => this.policyNow.tenantId, systemId: () => this.policyNow.systemId,
+      tip: () => this.tipNow, ...(runtime.dashboardUrl ? { dashboardUrl: runtime.dashboardUrl } : {}),
+      ...(silenceRules ? { silenceRules } : {}), ...(runtime.monitorCheckEverySec ? { checkEverySec: runtime.monitorCheckEverySec } : {}),
+      ...(config.proxy?.upstreamKey ? { provider: { upstream: config.proxy.upstream, key: config.proxy.upstreamKey, ...(config.proxy.provider ? { kind: config.proxy.provider } : {}), ...(runtime.providerFetch ? { fetch: runtime.providerFetch } : {}) } } : {}),
+    });
     this.guard = new WitnessGuard({
       sink: this.store,
       tenantId: config.policy.tenantId,
@@ -264,11 +285,17 @@ export class Workspace {
   /** True when the policy file given at start-up differs from the active policy, so the file is being ignored. */
   get policyFileIgnored(): boolean { return this.policyFileDiffersNow; }
   get proxyPort(): number | undefined { return this.proxyPortNow; }
+  /** Silence and provider-key health, for the status page. */
+  monitorStatus() { return { silence: this.monitor.silenceStatus(), providerKey: this.monitor.providerKeyStatus() }; }
+  /** One look at the silence clock (tests). */
+  checkSilenceNow(): void { this.monitor.check(); }
 
   /** Load evidence, restore containment state, resume the policy, start the gateway and anchoring. */
   async start(): Promise<void> {
     // One streaming pass: a restart must not lift a freeze or forget what normal looks like.
     await this.store.init((e) => {
+      this.tipNow = { seq: e.seal.seq, hash: e.seal.hash };
+      this.monitor.seed(e);
       this.guard.restoreEntry(e);
       if (e.security) this.lastSeen.set(e.subjectId, e.at);
       if (e.operation === "vendor_event" && e.payloadProof?.inputHash) this.importedHashes.add(e.payloadProof.inputHash);
@@ -289,9 +316,12 @@ export class Workspace {
         defaultTenantId: this.policyNow.tenantId,
         defaultSystemId: this.policyNow.systemId,
         onSealed: (e) => this.onSealed(e),
+        onUpstreamKeyRejected: (status) => this.monitor.providerKeyRejected(status),
       });
       this.proxyPortNow = (await this.proxy.listen(this.config.proxy.port, this.rt.host)).port;
     }
+
+    this.monitor.start();
 
     if (this.rt.anchorIntervalSec > 0) {
       this.anchorTimer = setInterval(() => void this.anchorNow().catch((e) => this.rt.log(`[${this.id}] [Anchor] ${e.message}`)), this.rt.anchorIntervalSec * 1000);
@@ -301,6 +331,7 @@ export class Workspace {
 
   async stop(): Promise<void> {
     if (this.anchorTimer) clearInterval(this.anchorTimer);
+    this.monitor.stop();
     for (const c of this.clients) c.end();
     this.clients.clear();
     await this.proxy?.close();
@@ -875,6 +906,8 @@ export class Workspace {
     // The guard and the gateway can both report the same sealed entry.
     if (this.emitted.has(entry.seal.hash)) return;
     this.emitted.add(entry.seal.hash);
+    this.tipNow = { seq: entry.seal.seq, hash: entry.seal.hash };
+    this.monitor.onSealed(entry);
     if (entry.security) this.lastSeen.set(entry.subjectId, entry.at);
     if (this.emitted.size > 2000) this.emitted.delete(this.emitted.values().next().value!);
     this.broadcast({ type: "append", block: entry });

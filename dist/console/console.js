@@ -1060,6 +1060,25 @@
     document.title = [page, org, "PegBit Witness"].filter(Boolean).join(" · ");
   }
 
+  /** Problems with Witness's own set-up that nobody would otherwise notice: apps gone quiet, a provider key that does not work. */
+  function healthBanners() {
+    const st = state.status;
+    if (!st || state.sample) return [];
+    const out = [];
+    if (st.silence?.silent) {
+      out.push(h("div", { class: "banner crit", role: "alert" }, icon("alert"),
+        h("span", { style: "flex:1 1 260px" }, h("b", null, "No records from your AI apps. "),
+          `Nothing has been recorded since ${st.silence.lastTrafficAt ? fullTime(st.silence.lastTrafficAt) : "Witness started"}. Your apps may be going around Witness (for example by falling back to calling the AI directly), or the gateway address or key may have changed.`)));
+    }
+    const k = st.providerKey;
+    if (k?.configured && (k.state === "rejected" || k.problem)) {
+      out.push(h("div", { class: "banner crit", role: "alert" }, icon("alert"),
+        h("span", { style: "flex:1 1 260px" }, h("b", null, k.state === "rejected" ? `${k.provider} refused the AI provider key in Witness. ` : "The AI provider key in Witness looks wrong. "),
+          `${k.problem ? `${k.problem} ` : "It is wrong, revoked or out of credit. "}Calls through the gateway fail until it is replaced. An app that falls back to calling the AI directly can hide this.`)));
+    }
+    return out;
+  }
+
   function render() {
     if (!shellBuilt) return;
     setTitle(ROUTES.find((r) => r.id === state.route)?.label ?? "Console");
@@ -1082,6 +1101,7 @@
         )
       ));
     }
+    for (const b of healthBanners()) page.append(b);
     const banner = updateBanner();
     if (banner) page.append(banner);
     page.append(view());
