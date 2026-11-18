@@ -33,6 +33,8 @@ export interface CheckOptions {
   readonly skipPorts?: boolean;
   readonly secureCookies?: boolean;
   readonly trustProxy?: boolean;
+  /** The file describes paths inside a container (/data/...): do not test that this machine can write them. */
+  readonly containerPaths?: boolean;
   readonly fetch?: typeof fetch;
 }
 
@@ -145,6 +147,7 @@ export async function checkSetup(o: CheckOptions): Promise<CheckItem[]> {
     // Data folder
     const dataDir = path.resolve(base, String(w.dataDir ?? ""));
     if (!w.dataDir) problem(`${label}: no dataDir (where the evidence is kept)`);
+    else if (o.containerPaths) info(`${label}: the evidence folder is inside the container (${String(w.dataDir)})`, "Not tested from here: the container's volume holds it.");
     else if (!writableTarget(dataDir)) problem(`${label}: Witness cannot write to ${dataDir}`, "Evidence is stored there. Make it writable by the user Witness runs as.");
     else ok(`${label}: the evidence folder can be written`);
 
