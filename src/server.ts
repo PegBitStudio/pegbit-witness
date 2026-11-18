@@ -98,6 +98,11 @@ export interface WitnessServerOptions {
   readonly personSessionHours?: number;
   /** The most a session can last in total, however active. Default 24. */
   readonly sessionMaxHours?: number;
+  /** Tell people when records stop arriving, for every workspace that does not set its own: "60@23-6,360". */
+  readonly silenceAlert?: string;
+  readonly monitorCheckEverySec?: number;
+  /** For tests. */
+  readonly providerFetch?: typeof fetch;
   /** Look for a newer Witness (off unless asked for). Only reads a public release list; installs nothing. */
   readonly updateCheck?: { readonly enabled: boolean; readonly url?: string; readonly fetch?: typeof fetch; readonly version?: string };
   /**
@@ -199,6 +204,10 @@ export class WitnessServer {
       fallbackGatewayKey: options.apiKey,
       secondOpinion: options.secondOpinion,
       receiptCopies: (options.receiptCopies ?? []).map(receiptCopyTarget),
+      ...(this.mailer ? { mail: this.mailer } : {}),
+      ...(options.silenceAlert ? { silenceAlert: options.silenceAlert } : {}),
+      ...(options.monitorCheckEverySec ? { monitorCheckEverySec: options.monitorCheckEverySec } : {}),
+      ...(options.providerFetch ? { providerFetch: options.providerFetch } : {}),
       log: this.log,
     };
     for (const c of configs) {
@@ -1211,6 +1220,7 @@ export class WitnessServer {
         alertDestinations: w.alerts.names(),
         policyVersion: w.policyVersion,
         policyFileIgnored: w.policyFileIgnored,
+        ...w.monitorStatus(),
         subscribers: w.subscriberCount(),
       });
       return;

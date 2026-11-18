@@ -17,6 +17,14 @@ import type { AuditSink } from "./audit.ts";
 import type { SealedEntry } from "./contract.ts";
 import { WitnessBlockedError, type WitnessGuard } from "./guard.ts";
 
+/**
+ * Every answer from the gateway carries `x-witness-source`: "gateway" when Witness itself refused or failed
+ * (wrong gateway key, blocked tool call, Witness could not record), "provider" when the AI provider answered
+ * and Witness only passed it on. An app that falls back around the gateway should do so on "gateway" answers
+ * only. A provider's own 401 (a wrong key) is not a gateway problem, and treating it as one hides it.
+ */
+export const SOURCE_HEADER = "x-witness-source";
+
 export interface WitnessProxyOptions {
   readonly sink: AuditSink;
   readonly upstreamBaseUrl: string; // e.g. "https://api.openai.com"
@@ -26,6 +34,11 @@ export interface WitnessProxyOptions {
   readonly port?: number;
   readonly host?: string;
   readonly onSealed?: (entry: SealedEntry) => void;
+  /**
+   * Called when the AI provider refuses the key the gateway itself holds (401 or 403). That is a problem with
+   * Witness's own settings, not with the app, so someone should be told. Never called when the app brings its own key.
+   */
+  readonly onUpstreamKeyRejected?: (status: number) => void;
   /**
    * "open" (default): stream straight through and seal afterwards; a sealing
    * failure is logged and the traffic still flows.
@@ -218,6 +231,11 @@ export class WitnessProxy {
     this.onSealed = options.onSealed;
   }
 
+  /** A 401 or 403 from the provider while the gateway's own key was used means that key is wrong or revoked. */
+  private noteUpstreamStatus(status: number): void {
+    if ((status === 401 || status === 403) && this.options.upstreamKey) this.options.onUpstreamKeyRejected?.(status);
+  }
+
   public async listen(port: number = 8080, host: string = "0.0.0.0"): Promise<{ port: number; host: string }> {
     return new Promise((resolve, reject) => {
       this.server = http.createServer((req, res) => this.handleRequest(req, res));
@@ -262,7 +280,7 @@ export class WitnessProxy {
     if (this.options.failMode === "closed" || this.options.guard) {
       this.handleInspected(req, res).catch((err) => {
         if (!res.headersSent) {
-          res.writeHead(503, { "Content-Type": "application/json" });
+          res.writeHead(503, { "Content-Type": "application/json", [SOURCE_HEADER]: "gateway" });
           res.end(JSON.stringify({ error: { type: "witness_unavailable", message: `Witness could not record this request: ${err instanceof Error ? err.message : String(err)}` } }));
         } else {
           res.end();
@@ -303,7 +321,8 @@ export class WitnessProxy {
         headers: forwardedHeaders,
       },
       (upstreamRes) => {
-        res.writeHead(upstreamRes.statusCode ?? 500, upstreamRes.headers);
+        res.writeHead(upstreamRes.statusCode ?? 500, { ...upstreamRes.headers, [SOURCE_HEADER]: "provider" });
+        this.noteUpstreamStatus(upstreamRes.statusCode ?? 500);
 
         const outputHasher = nodeCrypto.createHash("sha256");
         let responseBytes = 0;
@@ -356,7 +375,7 @@ export class WitnessProxy {
 
     upstreamReq.on("error", (err) => {
       if (!res.headersSent) {
-        res.writeHead(502, { "Content-Type": "application/json" });
+        res.writeHead(502, { "Content-Type": "application/json", [SOURCE_HEADER]: "gateway" });
         res.end(JSON.stringify({ error: "Bad Gateway", message: err.message }));
       }
     });
@@ -368,7 +387,7 @@ export class WitnessProxy {
         req.destroy();
         upstreamReq.destroy();
         if (!res.headersSent) {
-          res.writeHead(413, { "Content-Type": "application/json" });
+          res.writeHead(413, { "Content-Type": "application/json", [SOURCE_HEADER]: "gateway" });
           res.end(JSON.stringify({ error: "Payload Too Large", maxBytes: this.maxBodyBytes }));
         }
         return;
@@ -414,7 +433,7 @@ export class WitnessProxy {
       });
       if (!ok) {
         req.resume();
-        res.writeHead(401, { "Content-Type": "application/json" });
+        res.writeHead(401, { "Content-Type": "application/json", [SOURCE_HEADER]: "gateway" });
         res.end(JSON.stringify({ error: { type: "witness_unauthorized", message: "Missing or wrong x-witness-key header for the Witness gateway" } }));
         return;
       }
@@ -425,7 +444,7 @@ export class WitnessProxy {
     for await (const chunk of req) {
       size += (chunk as Buffer).length;
       if (size > this.maxBodyBytes) {
-        res.writeHead(413, { "Content-Type": "application/json" });
+        res.writeHead(413, { "Content-Type": "application/json", [SOURCE_HEADER]: "gateway" });
         res.end(JSON.stringify({ error: "Payload Too Large", maxBytes: this.maxBodyBytes }));
         return;
       }
@@ -529,7 +548,7 @@ export class WitnessProxy {
         } catch (err) {
           if (!(err instanceof WitnessBlockedError)) throw err;
           if (err.record) this.onSealed?.(err.record);
-          res.writeHead(403, { "Content-Type": "application/json" });
+          res.writeHead(403, { "Content-Type": "application/json", [SOURCE_HEADER]: "gateway" });
           res.end(JSON.stringify({
             error: {
               type: "witness_blocked",
@@ -550,7 +569,8 @@ export class WitnessProxy {
     delete outHeaders["content-length"];
     delete outHeaders["transfer-encoding"];
     delete outHeaders["content-encoding"];
-    res.writeHead(upstream.status, { ...outHeaders, "content-length": String(upstream.body.length) });
+    res.writeHead(upstream.status, { ...outHeaders, "content-length": String(upstream.body.length), [SOURCE_HEADER]: "provider" });
+    this.noteUpstreamStatus(upstream.status);
     res.end(upstream.body);
   }
 }
