@@ -11,9 +11,13 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 ## [Unreleased]
 
 ### Added
+- **`witness anchor` now writes real timestamp receipts.** It adds chained receipts to `anchors.jsonl` beside the evidence file, using a public time authority (DigiCert by default, `--tsa <url>` to change), in the same format the server uses. It refuses to timestamp a chain that is already broken or to add to receipts that do not match, and it never quietly falls back to a development timestamp (`--offline` is the only way to get one, and it says so). Before, the command used a development timestamp and wrote nothing.
+- **`witness watch --anchor-every <minutes>`:** the workstation sentinel timestamps its evidence while it runs, and once more when stopped, so a long run does not end un-timestamped.
+- **A repeatable tamper and crash bench** (`npm run bench`, `bench/`): crash in the middle of a write (SIGKILL), truncation, re-ordering, editing, a re-sealed forgery, a forked copy and a partial host compromise, run 10 or more times each, results in a JSON file with failures included, and the damage that cannot be seen from the files listed as limits instead of passes.
 - **Evidence bundles.** The evidence and its timestamp receipts in ONE file, so they cannot be separated on the way to an auditor. The console's **Export evidence** now downloads a bundle of the **whole** chain (it used to give two files holding only the entries the page had loaded), and the export is sealed in the evidence. Also `witness export-bundle` and `GET /api/export/bundle`. See `docs/EVIDENCE_EXPORT.md`.
 - **`witness research-export`:** counts, event types and the verification result for a real chain, with no file names, paths, agent, tool, subject or model names, summaries, content hashes or times of day. Exits with an error if the chain does not verify.
 - Recent sign-ins and changes on the People page now also show who exported evidence.
+- Wording: "immutable" and "tamper-proof" replaced by "tamper-evident" in the Terms page and in sales and partner material; "non-repudiation" removed from the executive one-pager.
 
 ### Changed
 - **`witness verify` no longer says "intact" without timestamp receipts.** Missing receipts now fail with exit code 3 and a plain explanation, instead of a warning. To check the chain alone, pass `--chain-only` (it says it proves less). **If a script runs `witness verify` on files that have no `anchors.jsonl`, add `--chain-only` or the receipts.**

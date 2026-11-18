@@ -6,7 +6,7 @@
  *   witness serve --policy policy.json [--port 3001] [--proxy-port 8080 --upstream https://api.anthropic.com]
  *   witness proxy [--port 8080] [--upstream https://api.openai.com] [--store ./evidence.jsonl]
  *   witness verify <filePath>
- *   witness anchor <filePath> [--batchId batch_01]
+ *   witness anchor <filePath> [--anchors <file>] [--tsa <url>] [--offline]
  */
 
 import path from "node:path";
@@ -26,6 +26,7 @@ import { readReceiptCopies, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { cutOffMessage, readAnchorLines, verifyAnchors, type AnchorLine } from "./anchor-check.ts";
 import { looksLikeBundle, makeBundle, verifyBundle } from "./evidence-bundle.ts";
 import { buildResearchExport } from "./research-export.ts";
+import { anchorEvidenceFile } from "./anchor-file.ts";
 import { UserStore, generatePassword, hashPassword, normaliseEmail, validRoles, type OidcConfig, type PersonRole } from "./identity.ts";
 import fs from "node:fs";
 import readline from "node:readline";
@@ -321,7 +322,8 @@ EXAMPLES:
   witness verify ./data/audit.jsonl          (needs anchors.jsonl beside it, or --anchors; --chain-only checks less)
   witness export-bundle ./data/audit.jsonl   (evidence and timestamp receipts in ONE file)
   witness research-export ./bundle.json      (counts and event types only, nothing private)
-  witness anchor ./data/audit.jsonl --batch q4_fintech_01
+  witness anchor ./data/audit.jsonl          (writes real timestamp receipts to anchors.jsonl; --offline = development only)
+  witness watch ./src --anchor-every 5       (timestamps while it runs, and once more when you stop it)
   witness export-report ./data/demo/commercial_credit_evidence.jsonl --out ./reports/audit.html
 `);
     process.exit(0);
@@ -491,32 +493,30 @@ EXAMPLES:
   } else if (command === "anchor") {
     const filePath = args[1];
     if (!filePath) {
-      console.error("Error: Please provide a file path to anchor (e.g., witness anchor ./evidence.jsonl)");
+      console.error("Usage: witness anchor <evidence.jsonl> [--anchors <anchors.jsonl>] [--tsa <url>] [--offline]");
       process.exit(1);
     }
-
-    const batchIdx = args.indexOf("--batch");
-    const batchId = batchIdx !== -1 && args[batchIdx + 1] ? args[batchIdx + 1] : `batch_${Date.now()}`;
-
+    const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
+    const offline = args.includes("--offline");
     try {
-      console.log(`\n[PegBit Witness] Batching and anchoring ${filePath} [Batch ID: ${batchId}]...`);
-      const entries = await loadEntriesFromFile(filePath);
-      if (entries.length === 0) {
-        console.error("Error: Cannot anchor an empty file.");
-        process.exit(1);
+      console.log(`\n[PegBit Witness] Timestamping ${filePath}${offline ? " (local development timestamp)" : ""}...`);
+      const result = await anchorEvidenceFile({ evidencePath: filePath, ...(opt("anchors") ? { anchorsPath: opt("anchors")! } : {}), ...(opt("tsa") ? { tsaUrl: opt("tsa")! } : {}), offline });
+      if (!result.record) {
+        console.log(`\x1b[32m✔ Nothing new to timestamp\x1b[0m: every entry already has a receipt (${result.anchorsPath}).\n`);
+        return;
       }
-
-      const { batch, receipt } = await anchorBatch(batchId, entries, new LocalMockTSA());
-
-      console.log(`\n\x1b[32m✔ BATCH ANCHORED SUCCESSFULLY\x1b[0m`);
-      console.log(`Merkle Root:       ${receipt.merkleRoot}`);
-      console.log(`Total Leaves:      ${receipt.leafCount}`);
-      console.log(`Timestamp TSA:     ${receipt.tsaAuthority}`);
-      console.log(`Anchored At:       ${receipt.anchoredAt}`);
-      console.log(`Receipt Hash:      ${receipt.receiptHash}`);
-      console.log(`Receipt Token:     ${receipt.timestampToken.substring(0, 32)}... [Base64 ASN.1]\n`);
+      const r = result.record.receipt;
+      console.log(`\n\x1b[32m✔ TIMESTAMPED\x1b[0m`);
+      console.log(`Entries:           ${r.firstSeq} to ${r.lastSeq} (${result.entries})`);
+      console.log(`Merkle Root:       ${r.merkleRoot}`);
+      console.log(`Time authority:    ${r.tsaAuthority}`);
+      console.log(`Anchored At:       ${r.anchoredAt}`);
+      console.log(`Receipt written:   ${result.anchorsPath}`);
+      if (!result.genuine) console.log(`\x1b[33m! Development timestamp\x1b[0m: unsigned, not proof to a third party. Leave out --offline to use a public time authority.`);
+      console.log(`Check it:          witness verify ${filePath}${opt("anchors") ? ` --anchors ${opt("anchors")}` : ""}\n`);
     } catch (err) {
-      console.error("Anchoring error:", err);
+      console.error(`\n\x1b[31m✖ Not timestamped\x1b[0m: ${err instanceof Error ? err.message : err}`);
+      console.error("Nothing was written. A development timestamp is never used unless you pass --offline.\n");
       process.exit(1);
     }
   } else if (command === "export-report" || command === "report") {
@@ -565,9 +565,15 @@ EXAMPLES:
     let storePath: string | undefined;
     let agentId: string | undefined;
 
+    let anchorEveryMin = 0;
     for (let i = 2; i < args.length; i++) {
       if (args[i] === "--store" && args[i + 1]) storePath = args[i + 1]!;
       if (args[i] === "--agent" && args[i + 1]) agentId = args[i + 1]!;
+      if (args[i] === "--anchor-every" && args[i + 1]) anchorEveryMin = Number(args[i + 1]);
+    }
+    if (!Number.isFinite(anchorEveryMin) || anchorEveryMin < 0) {
+      console.error("--anchor-every needs a number of minutes, for example --anchor-every 5");
+      process.exit(1);
     }
 
     const resolvedDir = path.resolve(targetDir);
@@ -594,6 +600,25 @@ EXAMPLES:
 
     await watcher.start();
     console.log(`\x1b[32m✔ Sentinel Active:\x1b[0m Tracking ${watcher.getTrackedFileCount()} files. Awaiting AI mutations...`);
+
+    if (anchorEveryMin > 0) {
+      // Genuine third-party timestamps while it runs, and once more on the way out, so the evidence of a long
+      // run is not left with an un-timestamped ending.
+      const offline = args.includes("--offline");
+      const stamp = async (why: string) => {
+        try {
+          const r = await anchorEvidenceFile({ evidencePath: resolvedStore, offline });
+          if (r.record) console.log(`[${new Date().toLocaleTimeString()}] \x1b[1m⏱ Timestamped\x1b[0m entries ${r.record.receipt.firstSeq}-${r.record.receipt.lastSeq} by ${r.record.receipt.tsaAuthority} (${why})`);
+        } catch (err) {
+          console.error(`[${new Date().toLocaleTimeString()}] \x1b[31m✖ Could not timestamp (${why})\x1b[0m: ${err instanceof Error ? err.message : err}`);
+        }
+      };
+      const timer = setInterval(() => { void stamp("scheduled"); }, anchorEveryMin * 60_000);
+      const stop = async () => { clearInterval(timer); await stamp("final"); process.exit(0); };
+      process.on("SIGINT", stop);
+      process.on("SIGTERM", stop);
+      console.log(`Timestamping every ${anchorEveryMin} minute(s) with ${offline ? "a local development timestamp" : "a public time authority"}.`);
+    }
 
     // Keep process alive until interrupted
     await new Promise(() => {});

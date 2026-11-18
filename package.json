@@ -24,6 +24,7 @@
     "watch": "node --experimental-strip-types src/cli.ts watch",
     "demo:live": "node --experimental-strip-types examples/showcase.ts",
     "build": "node scripts/build-static.js",
+    "bench": "node --experimental-strip-types bench/tamper-bench.ts",
     "build:py": "uv build python",
     "demo:server": "node --env-file-if-exists=.env.local --experimental-strip-types examples/demo/start.ts",
     "demo:agent": "node --env-file-if-exists=.env.local --experimental-strip-types examples/demo/agent.ts",
