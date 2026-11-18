@@ -43,4 +43,5 @@ jobs:
 
       - name: Run Self-Audit on Ingestion & Governance Policies
         run: |
-          node --experimental-strip-types src/cli.ts verify ./data/demo/commercial_credit_evidence.jsonl
+          # The demo evidence is a fixture with no timestamp receipts, so only its chain is checked.
+          node --experimental-strip-types src/cli.ts verify ./data/demo/commercial_credit_evidence.jsonl --chain-only
