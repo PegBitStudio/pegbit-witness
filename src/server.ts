@@ -28,6 +28,7 @@ import { receiptCopyTarget, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { startHeartbeat } from "./watchdog.ts";
 import { versionLabel, WITNESS_VERSION } from "./version.ts";
 import { UpdateChecker } from "./updates.ts";
+import { makeBundle } from "./evidence-bundle.ts";
 import { OidcClient, UserStore, checkPassword, emailProblem, hashPassword, newLinkToken, newTotpSecret, normaliseEmail, otpauthUrl, passwordProblem, validRoles, verifyTotp, type OidcConfig, type RoleGrants, type UserRecord } from "./identity.ts";
 import { sendMail, type MailConfig, type MailMessage } from "./mail.ts";
 import { buildAuditorReport } from "./report-pdf.ts";
@@ -766,14 +767,14 @@ export class WitnessServer {
     }
     if (req.method === "GET" && p === "/api/people/activity") {
       // Recent sign-ins and access changes, from the evidence of the workspaces this person manages.
-      const rows: { at: string; workspace: string; who: string; kind: "sign-in" | "access"; summary: string; from?: string }[] = [];
+      const rows: { at: string; workspace: string; who: string; kind: "sign-in" | "access" | "export"; summary: string; from?: string }[] = [];
       for (const w of this.workspaces.values()) {
         if (!m.manages.has(w.id)) continue;
         const total = w.count();
         const entries = total ? await w.store.range(Math.max(0, total - 3000), total - 1) : [];
         for (const e of entries) {
-          if (e.operation !== "console_sign_in" && e.operation !== "access_changed") continue;
-          rows.push({ at: e.at, workspace: w.id, who: e.subjectId, kind: e.operation === "console_sign_in" ? "sign-in" : "access", summary: e.summary, ...(typeof e.metadata?.from === "string" ? { from: e.metadata.from } : {}) });
+          if (e.operation !== "console_sign_in" && e.operation !== "access_changed" && e.operation !== "evidence_exported") continue;
+          rows.push({ at: e.at, workspace: w.id, who: e.subjectId, kind: e.operation === "console_sign_in" ? "sign-in" : e.operation === "evidence_exported" ? "export" : "access", summary: e.summary, ...(typeof e.metadata?.from === "string" ? { from: e.metadata.from } : {}) });
         }
       }
       rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -1212,6 +1213,19 @@ export class WitnessServer {
         policyFileIgnored: w.policyFileIgnored,
         subscribers: w.subscriberCount(),
       });
+      return;
+    }
+    if (req.method === "GET" && p === "/api/export/bundle") {
+      // The whole evidence chain and its timestamp receipts in ONE file, so they cannot be separated on the way
+      // to an auditor. Anyone who can open the console may export; the export itself is sealed in the evidence.
+      await w.anchorNow().catch(() => null); // cover the newest entries when the time authority can be reached
+      await w.recordExport(this.actor(grant, null, "a console user"), this.clientAddress(req));
+      const entries = await w.readChain();
+      const anchors = await w.readAnchors();
+      const bundle = makeBundle({ entries, anchors, product: versionLabel(), workspace: w.id });
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="witness-evidence-bundle-${w.id.replace(/[^A-Za-z0-9_-]/g, "")}-${stamp}.json"` });
+      res.end(JSON.stringify(bundle));
       return;
     }
     if (req.method === "GET" && p === "/api/chain") {

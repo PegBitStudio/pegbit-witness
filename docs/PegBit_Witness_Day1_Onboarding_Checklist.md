@@ -129,7 +129,8 @@ node --experimental-strip-types examples/enterprise_demo.ts
 
 ### Step 5.2: Cryptographic CLI Verification
 ```bash
-node --experimental-strip-types src/cli.ts verify ./data/demo/commercial_credit_evidence.jsonl
+node --experimental-strip-types src/cli.ts verify ./data/demo/commercial_credit_evidence.jsonl --chain-only
+# (the demo file has no timestamp receipts, so this checks the chain only; real evidence is verified without --chain-only)
 # Expected: ✔ Cryptographic Audit Chain is 100% VALID. (3 blocks continuous)
 ```
 
