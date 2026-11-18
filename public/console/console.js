@@ -910,11 +910,24 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function exportEvidence() {
+  async function exportEvidence() {
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-    download(`witness-evidence-${stamp}.jsonl`, state.chain.map((e) => JSON.stringify(e)).join("\n") + "\n", "application/x-ndjson");
-    if (state.anchors.length) download(`witness-anchors-${stamp}.jsonl`, state.anchors.map((a) => JSON.stringify(a)).join("\n") + "\n", "application/x-ndjson");
-    toast("Evidence exported", "Verify the files offline with the Witness verifier.", "ok");
+    if (state.sample) {
+      // The sample has no server behind it: the two sample files, as before.
+      download(`witness-evidence-${stamp}.jsonl`, state.chain.map((e) => JSON.stringify(e)).join("\n") + "\n", "application/x-ndjson");
+      if (state.anchors.length) download(`witness-anchors-${stamp}.jsonl`, state.anchors.map((a) => JSON.stringify(a)).join("\n") + "\n", "application/x-ndjson");
+      toast("Sample evidence exported", "Verify the files offline with the Witness verifier.", "ok");
+      return;
+    }
+    // One file with the WHOLE chain and its timestamp receipts, made by the server, so they cannot be separated.
+    try {
+      const res = await fetch(`${API}/api/export/bundle`, { credentials: "same-origin", headers: state.workspace ? { "x-witness-workspace": state.workspace } : {} });
+      if (res.status === 401) { renderSignIn(); return; }
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `The server answered ${res.status}`);
+      const text = await res.text();
+      download(`witness-evidence-bundle-${stamp}.json`, text, "application/json");
+      toast("Evidence exported", "One file holds the evidence and its timestamp receipts. Check it with: witness verify <file>", "ok");
+    } catch (err) { toast("Could not export the evidence", err.message, "crit"); }
   }
 
   // ── Shell & routing ───────────────────────────────────────────────────────
@@ -2323,7 +2336,7 @@
           h("tbody", null, state.peopleActivity.slice(0, 15).map((a) => h("tr", { style: "cursor:default" },
             h("td", { title: fullTime(a.at), style: "white-space:nowrap" }, ago(a.at)),
             h("td", { style: "overflow-wrap:anywhere" }, a.who),
-            h("td", { style: "overflow-wrap:anywhere" }, a.kind === "sign-in" ? h("span", null, h("span", { class: "chip ok" }, "Sign-in"), " ", a.summary.replace(/^.* signed in to the console with /, "with ").replace(/, from .*$/, "")) : a.summary),
+            h("td", { style: "overflow-wrap:anywhere" }, a.kind === "sign-in" ? h("span", null, h("span", { class: "chip ok" }, "Sign-in"), " ", a.summary.replace(/^.* signed in to the console with /, "with ").replace(/, from .*$/, "")) : a.kind === "export" ? h("span", null, h("span", { class: "chip warn" }, "Export"), " ", a.summary.replace(/, from .*$/, "")) : a.summary),
             h("td", { class: "mono" }, a.from ?? "")))))) : empty("activity", "Nothing yet", "Sign-ins and changes to people appear here.")),
       h("section", { class: "card", style: "margin-top:16px" },
         h("div", { class: "card-head" }, h("h2", { class: "card-title" }, "What each role can do")),

@@ -505,6 +505,23 @@ export class Workspace {
     this.onSealed(sealed);
   }
 
+  /** Someone took a copy of the evidence. Sealed first, so the copy they get shows that it was taken. */
+  async recordExport(who: string, from: string): Promise<void> {
+    const sealed = await record(this.store, {
+      traceId: `export_${Date.now()}`,
+      at: new Date().toISOString(),
+      subjectId: who,
+      tenantId: this.policyNow.tenantId,
+      ...(this.policyNow.systemId ? { systemId: this.policyNow.systemId } : {}),
+      operation: "evidence_exported",
+      summary: `${who} exported the evidence as a bundle, from ${from}`,
+      outcome: "ok",
+      provider: "witness_console",
+      metadata: { from },
+    });
+    this.onSealed(sealed);
+  }
+
   // ── Personal data ─────────────────────────────────────────────────────────
 
   /**

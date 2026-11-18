@@ -10,7 +10,14 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- **Evidence bundles.** The evidence and its timestamp receipts in ONE file, so they cannot be separated on the way to an auditor. The console's **Export evidence** now downloads a bundle of the **whole** chain (it used to give two files holding only the entries the page had loaded), and the export is sealed in the evidence. Also `witness export-bundle` and `GET /api/export/bundle`. See `docs/EVIDENCE_EXPORT.md`.
+- **`witness research-export`:** counts, event types and the verification result for a real chain, with no file names, paths, agent, tool, subject or model names, summaries, content hashes or times of day. Exits with an error if the chain does not verify.
+- Recent sign-ins and changes on the People page now also show who exported evidence.
+
+### Changed
+- **`witness verify` no longer says "intact" without timestamp receipts.** Missing receipts now fail with exit code 3 and a plain explanation, instead of a warning. To check the chain alone, pass `--chain-only` (it says it proves less). **If a script runs `witness verify` on files that have no `anchors.jsonl`, add `--chain-only` or the receipts.**
+- `witness verify` now fails with a plain message when the timestamp receipts cover entries beyond the end of the evidence file (a cut-off ending), and can verify a bundle.
 
 ## [1.4.0] - 2026-11-13
 

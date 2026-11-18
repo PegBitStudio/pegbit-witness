@@ -192,8 +192,12 @@ def evaluate_loan(applicant_id: str, amount: float):
 
 ### E. Audit, Verify & Export Reports via CLI
 ```bash
-# Verify cryptographic chain integrity of on-disk logs
+# Verify the chain AND its timestamp receipts (anchors.jsonl must sit beside it; see docs/EVIDENCE_EXPORT.md)
 node --experimental-strip-types src/cli.ts verify ./data/evidence.jsonl
+
+# One file with the evidence and its receipts, for an auditor
+node --experimental-strip-types src/cli.ts export-bundle ./data/evidence.jsonl --out evidence-bundle.json
+node --experimental-strip-types src/cli.ts verify evidence-bundle.json
 
 # Anchor batch to external RFC 3161 Timestamp Authority
 node --experimental-strip-types src/cli.ts anchor ./data/evidence.jsonl --batch q4_fintech_01

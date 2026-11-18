@@ -23,6 +23,9 @@ import { mailConfigProblem, mailFromEnv } from "./mail.ts";
 import type { SealedEntry } from "./contract.ts";
 import { versionLabel } from "./version.ts";
 import { readReceiptCopies, type ReceiptCopyConfig } from "./receipt-copies.ts";
+import { cutOffMessage, readAnchorLines, verifyAnchors, type AnchorLine } from "./anchor-check.ts";
+import { looksLikeBundle, makeBundle, verifyBundle } from "./evidence-bundle.ts";
+import { buildResearchExport } from "./research-export.ts";
 import { UserStore, generatePassword, hashPassword, normaliseEmail, validRoles, type OidcConfig, type PersonRole } from "./identity.ts";
 import fs from "node:fs";
 import readline from "node:readline";
@@ -50,29 +53,21 @@ async function loadEntriesFromFile(filePath: string): Promise<SealedEntry[]> {
   return entries;
 }
 
-/** Checks each timestamp receipt against the entries it covers, and that no receipt was removed or edited. */
-type AnchorLine = { receipt: AnchorReceipt; prevRecordHash: string; recordHash: string; publicTsa: boolean };
-
-function readAnchorLines(anchorsPath: string): AnchorLine[] {
-  return fs.readFileSync(anchorsPath, "utf-8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as AnchorLine);
+async function verifyAnchorsFile(evidencePath: string, anchors: readonly AnchorLine[]) {
+  return verifyAnchors(await loadEntriesFromFile(evidencePath), anchors);
 }
 
-async function verifyAnchorsFile(evidencePath: string, anchors: readonly AnchorLine[]) {
-  const entries = await loadEntriesFromFile(evidencePath);
-  const bySeq = new Map(entries.map((e) => [e.seal.seq, e]));
-  const results: { batchId: string; ok: boolean; reason?: string; timestamp?: { trusted: boolean; authority?: string; root?: string } }[] = [];
-  let prev = "genesis";
-  for (const a of anchors) {
-    const linkOk = a.prevRecordHash === prev && a.recordHash === (await sha256(canonical({ receipt: a.receipt, prevRecordHash: a.prevRecordHash, publicTsa: a.publicTsa })));
-    const covered: SealedEntry[] = [];
-    for (let s = a.receipt.firstSeq; s <= a.receipt.lastSeq; s++) { const e = bySeq.get(s); if (e) covered.push(e); }
-    const check = linkOk ? await verifyAnchorReceipt(a.receipt, covered) : { ok: false, reason: "Receipt chain broken: a receipt was removed or edited" };
-    results.push({ batchId: a.receipt.batchId, ...check });
-    prev = a.recordHash;
-  }
-  const lastAnchored = anchors.length ? anchors[anchors.length - 1]!.receipt.lastSeq : -1;
-  const lastSeq = entries.length ? entries[entries.length - 1]!.seal.seq : -1;
-  return { results, unanchored: Math.max(0, lastSeq - lastAnchored) };
+/** Said when timestamp receipts are missing: failing is the default, because a chain on its own proves less. */
+function missingReceiptsMessage(anchorsPath: string): string {
+  return [
+    `No timestamp receipts were found (looked for ${anchorsPath}).`,
+    `The chain alone proves nothing was edited or reordered inside this file. It cannot show that the ending was cut off,`,
+    `or that the whole file was re-sealed. Only the timestamp receipts can.`,
+    ``,
+    `  - Put anchors.jsonl beside the evidence file, or pass  --anchors <anchors.jsonl>`,
+    `  - Or ask for an evidence bundle (witness export-bundle), which carries both in one file`,
+    `  - Or, knowing it proves less, check the chain only with  --chain-only`,
+  ].join("\n");
 }
 
 /**
@@ -323,7 +318,9 @@ EXAMPLES:
   witness serve --policy ./policy.json --proxy-port 8080 --upstream https://api.anthropic.com
   witness proxy --port 8080 --upstream https://api.openai.com --store ./data/audit.jsonl
   witness watch ./src --agent "gemini-developer"
-  witness verify ./data/audit.jsonl
+  witness verify ./data/audit.jsonl          (needs anchors.jsonl beside it, or --anchors; --chain-only checks less)
+  witness export-bundle ./data/audit.jsonl   (evidence and timestamp receipts in ONE file)
+  witness research-export ./bundle.json      (counts and event types only, nothing private)
   witness anchor ./data/audit.jsonl --batch q4_fintech_01
   witness export-report ./data/demo/commercial_credit_evidence.jsonl --out ./reports/audit.html
 `);
@@ -339,6 +336,37 @@ EXAMPLES:
 
     console.log(`\n[PegBit Witness] Auditing cryptographic evidence chain: ${filePath}...`);
     try {
+      // A bundle is the evidence and its timestamp receipts in one file.
+      const head = fs.existsSync(filePath) ? fs.readFileSync(filePath, { encoding: "utf-8", flag: "r" }).slice(0, 400) : "";
+      if (looksLikeBundle(head)) {
+        const verdict = await verifyBundle(JSON.parse(fs.readFileSync(filePath, "utf-8")));
+        if (!verdict.ok) {
+          console.error(`\n\x1b[31m✖ VERIFICATION FAILED\x1b[0m`);
+          for (const p of verdict.problems) console.error(`  - ${p}`);
+          console.error("");
+          process.exit(1);
+        }
+        console.log(`\n\x1b[32m✔ BUNDLE INTACT\x1b[0m`);
+        console.log(`Total Blocks Checked: ${verdict.chain.totalEntries}`);
+        console.log(`Sequence Span:        ${verdict.chain.firstSeq} to ${verdict.chain.lastSeq}`);
+        if (!verdict.anchors) {
+          if (!args.includes("--chain-only")) {
+            console.error(`\n\x1b[31m✖ NO TIMESTAMP RECEIPTS\x1b[0m in this bundle.\n${missingReceiptsMessage("(inside the bundle)")}\n`);
+            process.exit(3);
+          }
+          console.log(`Integrity Status:     No entry edited, removed or reordered`);
+          console.log(`\x1b[33m! CHAIN ONLY\x1b[0m: no timestamp receipts were checked, so a cut-off ending or a fully re-sealed copy cannot be ruled out.\n`);
+        } else {
+          const genuine = verdict.anchors.results.filter((r) => r.ok && r.timestamp?.trusted);
+          const devOnly = verdict.anchors.results.filter((r) => r.ok && r.timestamp && !r.timestamp.trusted).length;
+          console.log(`Timestamp receipts:   ${verdict.anchors.results.length} checked from inside the bundle`);
+          if (genuine.length) console.log(`Timestamp signatures: ${genuine.length} genuine (${[...new Set(genuine.map((g) => `${g.timestamp!.authority}, trusted root ${g.timestamp!.root}`))].join("; ")})`);
+          if (devOnly) console.log(`\x1b[33m! ${devOnly} receipt(s) from the local development timestamp\x1b[0m: unsigned, not proof to a third party`);
+          console.log(`Not yet timestamped:  ${verdict.anchors.unanchored} entr${verdict.anchors.unanchored === 1 ? "y" : "ies"} at the end`);
+          console.log(`Integrity Status:     Unaltered since sealing, and matches every timestamp receipt\n`);
+        }
+        process.exit(0);
+      }
       const report = await verifyStreamingEvidenceFile(filePath);
       // The chain alone cannot show a cut-off tail or a fully re-sealed copy; the timestamp receipts can.
       // The off-server copies (--copies) are the strongest source: the server's own operator cannot change them.
@@ -374,6 +402,10 @@ EXAMPLES:
           if (genuine.length) console.log(`Timestamp signatures: ${genuine.length} genuine (${[...new Set(genuine.map((g) => `${g.timestamp!.authority}, trusted root ${g.timestamp!.root}`))].join("; ")})`);
           if (devOnly) console.log(`\x1b[33m! ${devOnly} receipt(s) from the local development timestamp\x1b[0m: unsigned, not proof to a third party`);
           console.log(`Not yet timestamped:  ${anchors.unanchored} entr${anchors.unanchored === 1 ? "y" : "ies"} at the end`);
+          if (anchors.endsBeforeReceipts) {
+            console.error(`\n\x1b[31m✖ VERIFICATION FAILED\x1b[0m: ${cutOffMessage(anchors)}\n`);
+            process.exit(1);
+          }
           if (failed.length) {
             console.error(`\n\x1b[31m✖ VERIFICATION FAILED\x1b[0m: ${failed.length} timestamp receipt(s) do not match this file`);
             for (const f of failed.slice(0, 10)) console.error(`  ${f.batchId}: ${f.reason}`);
@@ -381,9 +413,13 @@ EXAMPLES:
             process.exit(1);
           }
           console.log(`Integrity Status:     Unaltered since sealing, and matches every timestamp receipt${copies ? " kept off the server" : ""}\n`);
-        } else {
+        } else if (args.includes("--chain-only")) {
           console.log(`Integrity Status:     No entry edited, removed or reordered`);
-          console.log(`\x1b[33m! No timestamp receipts checked\x1b[0m (pass --anchors <anchors.jsonl>). Without them a cut-off ending or a fully re-sealed copy cannot be ruled out.\n`);
+          console.log(`\x1b[33m! CHAIN ONLY\x1b[0m: no timestamp receipts were checked, so a cut-off ending or a fully re-sealed copy cannot be ruled out.\n`);
+        } else {
+          // Not a warning: an auditor who sees "intact" must be able to rely on it.
+          console.error(`\n\x1b[31m✖ NO TIMESTAMP RECEIPTS\x1b[0m\n${missingReceiptsMessage(anchorsPath)}\n`);
+          process.exit(3);
         }
       } else {
         console.error(`\n\x1b[31m✖ VERIFICATION FAILED\x1b[0m`);
@@ -395,6 +431,63 @@ EXAMPLES:
       console.error("Audit error:", err);
       process.exit(1);
     }
+  } else if (command === "export-bundle") {
+    const filePath = args[1];
+    if (!filePath) {
+      console.error("Usage: witness export-bundle <evidence.jsonl> [--anchors <anchors.jsonl>] [--out <file>] [--no-anchors]");
+      process.exit(1);
+    }
+    const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
+    const anchorsPath = opt("anchors") ?? path.join(path.dirname(filePath), "anchors.jsonl");
+    const noAnchors = args.includes("--no-anchors");
+    if (!noAnchors && !fs.existsSync(anchorsPath)) {
+      console.error(`\x1b[31m✖ NO TIMESTAMP RECEIPTS\x1b[0m\n${missingReceiptsMessage(anchorsPath)}\n\nTo export without them on purpose, pass --no-anchors (the bundle will say so).\n`);
+      process.exit(3);
+    }
+    const entries = await loadEntriesFromFile(filePath);
+    const anchors = noAnchors ? [] : readAnchorLines(anchorsPath);
+    const bundle = makeBundle({ entries, anchors, product: versionLabel(), ...(noAnchors ? { noAnchorsReason: "Exported with --no-anchors" } : {}) });
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+    const out = opt("out") ?? `witness-evidence-bundle-${stamp}.json`;
+    fs.writeFileSync(out, JSON.stringify(bundle));
+    console.log(`\n\x1b[32m✔ Bundle written\x1b[0m: ${out}`);
+    console.log(`Entries:   ${bundle.manifest.entries} (${bundle.manifest.firstSeq} to ${bundle.manifest.lastSeq})`);
+    console.log(`Receipts:  ${bundle.manifest.anchors}`);
+    console.log(`Check it:  witness verify ${out}\n`);
+  } else if (command === "research-export") {
+    const filePath = args[1];
+    if (!filePath) {
+      console.error("Usage: witness research-export <evidence.jsonl or bundle.json> [--anchors <anchors.jsonl>] [--out <file>] [--chain-only]");
+      process.exit(1);
+    }
+    const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
+    let entries: SealedEntry[];
+    let anchors: AnchorLine[] | null;
+    const head = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf-8").slice(0, 400) : "";
+    if (looksLikeBundle(head)) {
+      const b = JSON.parse(fs.readFileSync(filePath, "utf-8")) as { evidence: SealedEntry[]; anchors: AnchorLine[] };
+      entries = b.evidence;
+      anchors = b.anchors.length ? b.anchors : null;
+    } else {
+      const anchorsPath = opt("anchors") ?? path.join(path.dirname(filePath), "anchors.jsonl");
+      entries = await loadEntriesFromFile(filePath);
+      anchors = fs.existsSync(anchorsPath) ? readAnchorLines(anchorsPath) : null;
+      if (!anchors && !args.includes("--chain-only")) {
+        console.error(`\x1b[31m✖ NO TIMESTAMP RECEIPTS\x1b[0m\n${missingReceiptsMessage(anchorsPath)}\n`);
+        process.exit(3);
+      }
+    }
+    const result = await buildResearchExport({ entries, anchors, product: versionLabel() });
+    const text = JSON.stringify(result, null, 2) + "\n";
+    const out = opt("out");
+    if (out) {
+      fs.writeFileSync(out, text);
+      console.error(`Research export written: ${out} (no file names, paths, agent or tool names, summaries or content)`);
+    } else {
+      process.stdout.write(text);
+    }
+    // The numbers are written either way, but a chain that does not verify must not slip into a report quietly.
+    if (!result.verification.chainIntact || result.verification.problems.length) process.exit(1);
   } else if (command === "anchor") {
     const filePath = args[1];
     if (!filePath) {

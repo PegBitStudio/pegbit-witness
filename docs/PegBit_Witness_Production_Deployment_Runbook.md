@@ -598,7 +598,9 @@ Held actions wait 2 minutes for an answer (4 minutes for two-person approvals), 
 | Command | What it does |
 | --- | --- |
 | `witness version` | Shows the running version |
-| `witness verify <evidence.jsonl>` | Checks the chain and the receipts. Add `--copies <folder>` to check the write-once copies |
+| `witness verify <evidence.jsonl or bundle.json>` | Checks the chain and the receipts, and **fails (exit 3) if the receipts are missing**. Add `--copies <folder>` to check the write-once copies, or `--chain-only` to check the chain alone (proves less) |
+| `witness export-bundle <evidence.jsonl>` | One file with the evidence and its receipts, for an auditor (the console's **Export evidence** makes the same). See [EVIDENCE_EXPORT.md](EVIDENCE_EXPORT.md) |
+| `witness research-export <file>` | Counts and event types only, nothing private, for reporting |
 | `witness users add <email> --role <role> --name "<Name>"` | Makes a person's account (roles: auditor, approver, operator, admin) |
 | `witness users list` · `disable` · `enable` · `reset` · `remove` | Manages accounts |
 | `witness watchdog --every 60 …` | The outside alarm (run on another machine) |
