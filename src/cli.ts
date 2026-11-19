@@ -21,7 +21,11 @@ import { WitnessServer, type WitnessPolicyFile, type WorkspaceConfig, type Works
 import { destinationsFromEnv } from "./alerts.ts";
 import { mailConfigProblem, mailFromEnv, sendMail } from "./mail.ts";
 import type { SealedEntry } from "./contract.ts";
-import { versionLabel } from "./version.ts";
+import { versionLabel, WITNESS_VERSION } from "./version.ts";
+import { buildDeployment, generateKeys, starterIds } from "./init.ts";
+import { STARTERS } from "./starters.ts";
+import { buildNotice } from "./upgrade-notice.ts";
+import { fileURLToPath } from "node:url";
 import { readReceiptCopies, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { cutOffMessage, readAnchorLines, verifyAnchors, type AnchorLine } from "./anchor-check.ts";
 import { looksLikeBundle, makeBundle, verifyBundle } from "./evidence-bundle.ts";
@@ -245,6 +249,16 @@ COMMANDS:
     --server <url>      Witness server (default: WITNESS_URL or http://127.0.0.1:3001); key from WITNESS_API_KEY
     --workspace <id>    Workspace to import into (default: the first the key opens)
 
+  init <name>           Write a customer's deployment folder: live + staging, keys per role, starter policy (watch mode)
+    --industry <id>     model-only (default), customer-support, content-moderation, finance, healthcare, education, community
+    --domain <domain>   Their domain (console at witness.<domain>)    --out <folder>   Where to write (must be empty)
+    --provider <name>   anthropic (default) or openai    --apps-bring-key   Apps keep their own provider key
+    --generate-env      Also write .env with new random keys (keep it on the server only)    --list   Show the starters
+
+  upgrade-notice        Write the change notice for the owners of the apps, from the old and new settings (no keys shown)
+    --old <file> --new <file>   Old and new workspaces files   --old-env/--new-env <file>   Detect changed key values
+    --old-address/--new-address <url>   Gateway address   --when <text>   --out <file>
+
   serve                 Run the Witness server: dashboard, tool gateway, model gateway, alerts, anchoring
     --policy <path>     Agent and tool policy JSON (required)
     --data <dir>        Evidence directory (default: ./data/witness)
@@ -438,6 +452,46 @@ EXAMPLES:
       console.error("Audit error:", err);
       process.exit(1);
     }
+  } else if (command === "init") {
+    const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
+    if (args.includes("--list")) {
+      for (const s of STARTERS) console.log(`${s.id.padEnd(20)} ${s.forWho}`);
+      return;
+    }
+    const name = args[1] && !args[1].startsWith("--") ? args[1] : undefined;
+    if (!name) { console.error(`Usage: witness init <name> [--industry ${starterIds()}] [--domain example.org] [--provider anthropic|openai] [--apps-bring-key] [--out <folder>] [--generate-env]\n       witness init --list`); process.exit(1); }
+    const scriptPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "deploy", "update-witness.sh");
+    const provider = opt("provider");
+    if (provider && provider !== "anthropic" && provider !== "openai") { console.error(`--provider must be anthropic or openai`); process.exit(1); }
+    try {
+      const result = buildDeployment({
+        name, ...(opt("industry") ? { starter: opt("industry")! } : {}), ...(opt("domain") ? { domain: opt("domain")! } : {}),
+        ...(provider ? { provider: provider as "anthropic" | "openai" } : {}), ...(args.includes("--apps-bring-key") ? { appsBringKey: true } : {}),
+        version: opt("version") ?? WITNESS_VERSION, ...(fs.existsSync(scriptPath) ? { updateScript: fs.readFileSync(scriptPath, "utf-8") } : {}),
+      });
+      const out = path.resolve(opt("out") ?? `./${name}-witness`);
+      if (fs.existsSync(out) && fs.readdirSync(out).length) { console.error(`${out} already has files in it. Choose another folder with --out, so nothing is overwritten.`); process.exit(1); }
+      fs.mkdirSync(out, { recursive: true });
+      for (const [file, text] of Object.entries(result.files)) fs.writeFileSync(path.join(out, file), text, { mode: result.executable.includes(file) ? 0o755 : 0o644 });
+      if (args.includes("--generate-env")) {
+        const keys = generateKeys(result.keyVariables);
+        const lines = result.files[".env.example"]!.split("\n").map((l) => { const m = /^([A-Z0-9_]+)=$/.exec(l); return m && keys[m[1]!] ? `${m[1]}=${keys[m[1]!]}` : l; });
+        fs.writeFileSync(path.join(out, ".env"), lines.join("\n"), { mode: 0o600 });
+        console.log(`Wrote .env with new random keys. Fill in the AI provider key${provider === "openai" ? " (OpenAI)" : ""}, keep .env on the server only, and never send or commit it.`);
+      }
+      console.log(`\nWrote the deployment for "${name}" to ${out}\n  ${Object.keys(result.files).join("\n  ")}\n\nNext: read ${path.join(out, "README.md")}\n`);
+    } catch (err) { console.error(err instanceof Error ? err.message : String(err)); process.exit(1); }
+  } else if (command === "upgrade-notice") {
+    const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
+    const need = (n: string) => { const v = opt(n); if (!v) { console.error(`Usage: witness upgrade-notice --old <workspaces.json> --new <workspaces.json> [--old-env <file> --new-env <file>] [--old-address <url> --new-address <url>] [--when "date and time"] [--out <file>]`); process.exit(1); } return v!; };
+    const readJson = (f: string) => { try { return JSON.parse(fs.readFileSync(f, "utf-8")); } catch (e) { console.error(`Cannot read ${f}: ${(e as Error).message}`); process.exit(1); } };
+    const readEnv = (f?: string) => (f ? parseEnvFile(fs.readFileSync(f, "utf-8")) : undefined);
+    const notice = buildNotice({
+      oldConfig: readJson(need("old")), newConfig: readJson(need("new")),
+      ...(opt("old-env") ? { oldEnv: readEnv(opt("old-env"))! } : {}), ...(opt("new-env") ? { newEnv: readEnv(opt("new-env"))! } : {}),
+      ...(opt("old-address") ? { oldAddress: opt("old-address")! } : {}), ...(opt("new-address") ? { newAddress: opt("new-address")! } : {}), ...(opt("when") ? { when: opt("when")! } : {}),
+    });
+    if (opt("out")) { fs.writeFileSync(opt("out")!, notice.text); console.log(`Wrote the change notice (${notice.changes.length} change${notice.changes.length === 1 ? "" : "s"}) to ${opt("out")}`); } else console.log(notice.text);
   } else if (command === "check") {
     const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i > 0 ? args[i + 1] : undefined; };
     let env: NodeJS.ProcessEnv = { ...process.env };
@@ -450,7 +504,7 @@ EXAMPLES:
     const items = await checkSetup({
       ...(opt("config") ? { config: opt("config")! } : {}), ...(opt("policy") ? { policy: opt("policy")! } : {}),
       ...(opt("data") ? { data: opt("data")! } : {}), ...(opt("port") ? { port: Number(opt("port")) } : {}), ...(opt("host") ? { host: opt("host")! } : {}),
-      env, online: args.includes("--online"), skipPorts: args.includes("--skip-ports"), secureCookies: args.includes("--secure-cookies") || env.WITNESS_SECURE_COOKIES === "1", trustProxy: args.includes("--trust-proxy"),
+      env, online: args.includes("--online"), skipPorts: args.includes("--skip-ports"), containerPaths: args.includes("--container-paths"), secureCookies: args.includes("--secure-cookies") || env.WITNESS_SECURE_COOKIES === "1", trustProxy: args.includes("--trust-proxy"),
     });
     console.log(`
 [PegBit Witness] Checking the setup${opt("config") ? ` in ${opt("config")}` : ""} (nothing is started or changed)

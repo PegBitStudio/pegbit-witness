@@ -29,6 +29,7 @@ import { verifyStreamingEvidenceFile } from "./verifier.ts";
 import { applySuggestions, buildWatchReview, type FeedbackLabel, type WatchReview } from "./watch-review.ts";
 import { personalFingerprint } from "./personal-data.ts";
 import { receiptKey, type ReceiptCopyTarget } from "./receipt-copies.ts";
+import { ModelLimiter, validateModelLimits, type ModelLimits } from "./model-limits.ts";
 
 export interface WitnessPolicyFile {
   readonly tenantId: string;
@@ -51,6 +52,8 @@ export interface WitnessPolicyFile {
   readonly oversight?: { names?: string[]; modelHosts?: string[] };
   /** Patterns across several actions; the built-in ones apply when this is left out, [] turns them off. */
   readonly sequences?: SequenceRule[];
+  /** How often each AI feature (the x-system-id an app sends) may call the model. Calls only, not tokens or cost. "*" covers features not listed. */
+  readonly modelLimits?: ModelLimits;
 }
 
 /**
@@ -194,6 +197,7 @@ export function validatePolicy(p: unknown): string[] {
   }
   if (o.oversight !== undefined && (typeof o.oversight !== "object" || [o.oversight.names, o.oversight.modelHosts].some((l) => l !== undefined && (!Array.isArray(l) || l.some((x) => typeof x !== "string" || !x.trim()))))) errors.push("oversight.names and oversight.modelHosts must be lists of names");
   if (o.personalDataLocations !== undefined && (!Array.isArray(o.personalDataLocations) || o.personalDataLocations.some((l) => typeof l !== "string" || !l.trim()))) errors.push("personalDataLocations must be a list of paths or names");
+  errors.push(...validateModelLimits(o.modelLimits));
   if (o.untrustedSensitiveAction && !["review", "block"].includes(o.untrustedSensitiveAction)) errors.push("untrustedSensitiveAction must be review or block");
   if (o.mode !== undefined && !["enforce", "watch"].includes(o.mode)) errors.push("mode must be enforce or watch");
   for (const [name, a] of Object.entries(o.agents ?? {})) {
@@ -219,6 +223,7 @@ export class Workspace {
   readonly keys: readonly WorkspaceKey[];
   readonly proxyConfig?: { readonly port: number; readonly upstream: string };
   private policyNow: WitnessPolicyFile;
+  private readonly limiter = new ModelLimiter();
   private policyVersionNow = 0;
   private policyFileDiffersNow = false;
   private readonly config: WorkspaceConfig;
@@ -299,6 +304,8 @@ export class Workspace {
       this.guard.restoreEntry(e);
       if (e.security) this.lastSeen.set(e.subjectId, e.at);
       if (e.operation === "vendor_event" && e.payloadProof?.inputHash) this.importedHashes.add(e.payloadProof.inputHash);
+      // Calls from the last 24 hours count toward the limits after a restart.
+      if (e.operation === "model_request") { const at = Date.parse(e.at); if (Date.now() - at < 86_400_000) this.limiter.record(e.systemId ?? "", at); }
     });
     await this.resumePolicy();
 
@@ -317,6 +324,9 @@ export class Workspace {
         defaultSystemId: this.policyNow.systemId,
         onSealed: (e) => this.onSealed(e),
         onUpstreamKeyRejected: (status) => this.monitor.providerKeyRejected(status),
+        modelLimits: () => this.policyNow.modelLimits,
+        limitMode: () => this.policyNow.mode ?? "enforce",
+        limiter: this.limiter,
       });
       this.proxyPortNow = (await this.proxy.listen(this.config.proxy.port, this.rt.host)).port;
     }

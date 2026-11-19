@@ -16,6 +16,7 @@ import { canonical, record, sha256 } from "./audit.ts";
 import type { AuditSink } from "./audit.ts";
 import type { SealedEntry } from "./contract.ts";
 import { WitnessBlockedError, type WitnessGuard } from "./guard.ts";
+import { limitFor, ModelLimiter, type ModelLimits } from "./model-limits.ts";
 
 /**
  * Every answer from the gateway carries `x-witness-source`: "gateway" when Witness itself refused or failed
@@ -66,6 +67,12 @@ export interface WitnessProxyOptions {
    * them call the model directly, around Witness.
    */
   readonly upstreamKey?: string;
+  /** Per-feature call limits (read on every call, so a policy change applies at once). */
+  readonly modelLimits?: () => ModelLimits | undefined;
+  /** "watch" records a call that would have been refused and lets it through; "enforce" refuses it with 429. */
+  readonly limitMode?: () => "watch" | "enforce";
+  /** Shared with the workspace, which fills it from the evidence at start-up. */
+  readonly limiter?: ModelLimiter;
 }
 
 /** A tool call proposed by a model, extracted from an OpenAI or Anthropic response. */
@@ -220,9 +227,11 @@ export class WitnessProxy {
   private maxBodyBytes: number;
   private onSealed?: (entry: SealedEntry) => void;
   private options: WitnessProxyOptions;
+  private limiter: ModelLimiter;
 
   constructor(options: WitnessProxyOptions) {
     this.options = options;
+    this.limiter = options.limiter ?? new ModelLimiter();
     this.sink = options.sink;
     this.upstreamUrl = new URL(options.upstreamBaseUrl);
     this.defaultTenantId = options.defaultTenantId ?? "default_tenant";
@@ -476,6 +485,29 @@ export class WitnessProxy {
         this.onSealed?.(r);
       }
     }
+
+    // Per-feature call limits: counted before anything is sent. A refusal is itself sealed, so it can be shown later.
+    const limit = limitFor(this.options.modelLimits?.(), systemId ?? "");
+    const verdict = this.limiter.check(systemId ?? "", limit);
+    if (verdict) {
+      const enforcing = (this.options.limitMode?.() ?? "enforce") === "enforce";
+      const what = `${systemId ?? "A feature"} reached its limit of ${verdict.limit} calls per ${verdict.window} (${verdict.count} so far)`;
+      const refusal = await record(this.sink, {
+        traceId, at: new Date().toISOString(), subjectId, tenantId, ...(systemId ? { systemId } : {}),
+        operation: "model_limit_exceeded",
+        summary: enforcing ? `Refused: ${what}` : `Would have been refused (watch mode): ${what}`,
+        outcome: enforcing ? "failed" : "ok",
+        provider: this.upstreamUrl.hostname, model: modelName,
+        payloadProof: { inputHash, outputHash: "" },
+      });
+      this.onSealed?.(refusal);
+      if (enforcing) {
+        res.writeHead(429, { "Content-Type": "application/json", "Retry-After": String(verdict.retryAfterSec), [SOURCE_HEADER]: "gateway" });
+        res.end(JSON.stringify({ error: { type: "witness_rate_limited", message: `${what}. Try again in ${verdict.retryAfterSec} seconds.`, window: verdict.window, limit: verdict.limit, retryAfterSec: verdict.retryAfterSec } }));
+        return;
+      }
+    }
+    this.limiter.record(systemId ?? "");
 
     // Fail-closed: the request is on the record before it leaves.
     const intent = await record(this.sink, {

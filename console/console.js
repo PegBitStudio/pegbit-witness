@@ -128,7 +128,8 @@
     sample: false,
     authRequired: false,
     route: "overview",
-    filters: { q: "", kind: "all", agent: "", session: "" },
+    filters: { q: "", kind: "all", agent: "", session: "", feature: "" },
+    groupCalls: load("witness.groupCalls") !== "false",
     page: 0,
     selectedSeq: null,
     approver: load("witness.approver") || "",
@@ -225,8 +226,20 @@
           story: e.summary };
       case "model_request":
         return { ...base, icon: "message", title: `Request to ${e.model ?? "model"}`, story: `${agent} sent a request to ${e.model ?? "the model"}. Recorded before it left (fail-closed).` };
-      case "model_response":
+      case "model_limit_exceeded":
+        return { ...base, kind: "threat", level: e.outcome === "failed" ? "crit" : "warn", icon: e.outcome === "failed" ? "block" : "eye", title: `${e.systemId ?? "A feature"} over its call limit`, decision: e.outcome === "failed" ? "Refused" : "Watch-only",
+          story: `${e.summary}. The limit is set in the policy (modelLimits). It counts calls, not tokens or cost.` };
+      case "model_response": {
+        const call = callInfo().info.get(e.seal.seq);
+        if (state.groupCalls && call) {
+          const failed = e.outcome === "failed";
+          const tries = call.attempts > 1 ? ` · ${call.attempts} attempts` : "";
+          const feature = e.systemId ? `${e.systemId} · ` : "";
+          return { ...base, icon: "message", level: failed ? "warn" : "info", title: `${feature}Model call${tries}`,
+            story: `${e.summary}.${call.attempts > 1 ? ` The same call was tried ${call.attempts} times (entries ${call.seqs.map((s) => "#" + s).join(", ")}); this row shows the last answer.` : ""} The request was recorded before it left, and the answer after it came back.` };
+        }
         return { ...base, icon: "message", title: `Reply from ${e.model ?? "model"}`, story: e.summary };
+      }
       case "policy_changed": {
         const m = e.metadata ?? {};
         return { ...base, kind: "activity", level: "warn", icon: "policy", title: `Policy changed to version ${m.version ?? "?"}`, decision: "Policy",
@@ -240,6 +253,43 @@
     }
   }
   function lower(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+
+  /**
+   * One row per model call. A call is a request and its reply sealed as two entries; the same call tried again
+   * (same trace id) is one call with more than one attempt. The entries all stay in the evidence: this only
+   * decides which ones the table shows. Requests with no reply yet stay visible.
+   */
+  let callCache = { key: "", hidden: new Set(), info: new Map() };
+  function callInfo() {
+    const chain = state.chain;
+    const key = `${chain.length}:${chain[chain.length - 1]?.seal.seq ?? ""}`;
+    if (callCache.key === key) return callCache;
+    const byTrace = new Map();
+    for (const e of chain) {
+      if (e.operation !== "model_request" && e.operation !== "model_response") continue;
+      if (!byTrace.has(e.traceId)) byTrace.set(e.traceId, []);
+      byTrace.get(e.traceId).push(e);
+    }
+    const hidden = new Set(), info = new Map();
+    for (const list of byTrace.values()) {
+      const responses = list.filter((e) => e.operation === "model_response");
+      if (!responses.length) continue;
+      const answeredRequests = Math.min(responses.length, list.filter((e) => e.operation === "model_request").length);
+      // Pair each reply with the closest earlier request of the same trace.
+      const requests = list.filter((e) => e.operation === "model_request");
+      const seqs = [];
+      let used = 0;
+      for (const r of responses) {
+        const req = requests.slice(used).find((q) => q.seal.seq < r.seal.seq);
+        if (req) { hidden.add(req.seal.seq); used = requests.indexOf(req) + 1; seqs.push(req.seal.seq, r.seal.seq); } else seqs.push(r.seal.seq);
+      }
+      const last = responses[responses.length - 1];
+      for (const r of responses) if (r !== last) hidden.add(r.seal.seq);
+      info.set(last.seal.seq, { attempts: Math.max(1, answeredRequests), seqs });
+    }
+    callCache = { key, hidden, info };
+    return callCache;
+  }
 
   // ── Derived data ──────────────────────────────────────────────────────────
 
@@ -843,6 +893,7 @@
     if (p.defaultTool) out.defaultTool = p.defaultTool;
     if (p.customProtectedResources?.length) out.protectedResources = p.customProtectedResources;
     if (p.personalDataLocations?.length) out.personalDataLocations = p.personalDataLocations;
+    if (p.modelLimits && Object.keys(p.modelLimits).length) out.modelLimits = p.modelLimits;
     return out;
   }
 
@@ -1389,13 +1440,53 @@
       if (f.kind === "approvals" && d.kind !== "approval") return false;
       if (f.kind === "tools" && !e.operation.startsWith("tool_")) return false;
       if (f.agent && e.subjectId !== f.agent) return false;
+      if (f.feature && (e.systemId ?? "") !== f.feature) return false;
+      if (state.groupCalls && callInfo().hidden.has(e.seal.seq)) return false;
       if (f.session && e.traceId !== f.session) return false;
       if (q) {
-        const hay = `${d.title} ${e.summary} ${e.subjectId} ${d.tool ?? ""} ${e.operation} ${e.traceId} ${e.seal.hash} #${e.seal.seq}`.toLowerCase();
+        const hay = `${d.title} ${e.summary} ${e.subjectId} ${e.systemId ?? ""} ${d.tool ?? ""} ${e.operation} ${e.traceId} ${e.seal.hash} #${e.seal.seq}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     }).reverse();
+  }
+
+  /** The names AI features send in x-system-id. */
+  function featureNames() { return [...new Set(state.chain.map((e) => e.systemId).filter(Boolean))].sort(); }
+  /** The Feature column shows by default only when there is more than one feature to tell apart. */
+  function colOn(col) { return col === "feature" ? (state.columns.feature ?? featureNames().length > 1) : state.columns[col]; }
+
+  /** Calls per feature, from the entries this page holds. Calls only: token usage is not recorded. */
+  function featureUsage() {
+    const dayAgo = Date.now() - 86_400_000;
+    const limits = state.policy?.modelLimits ?? {};
+    const rows = new Map();
+    const row = (f) => { if (!rows.has(f)) rows.set(f, { feature: f, day: 0, total: 0, failed: 0, refused: 0, ms: 0, answered: 0 }); return rows.get(f); };
+    for (const e of state.chain) {
+      if (!e.systemId) continue;
+      if (e.operation === "model_request") { const r = row(e.systemId); r.total++; if (Date.parse(e.at) >= dayAgo) r.day++; }
+      else if (e.operation === "model_response") { const r = row(e.systemId); r.answered++; r.ms += e.latencyMs || 0; if (e.outcome === "failed") r.failed++; }
+      else if (e.operation === "model_limit_exceeded") row(e.systemId).refused++;
+    }
+    return [...rows.values()].sort((a, b) => b.day - a.day || b.total - a.total).map((r) => ({ ...r, limit: limits[r.feature] ?? limits["*"] }));
+  }
+
+  function featureCard() {
+    const rows = featureUsage();
+    if (!rows.length) return null;
+    const lim = (l) => l ? [l.perMinute ? `${nf.format(l.perMinute)}/min` : null, l.perDay ? `${nf.format(l.perDay)}/day` : null].filter(Boolean).join(" · ") : "none";
+    return h("section", { class: "card", style: "margin-bottom:16px" },
+      h("div", { class: "card-head" }, h("div", null, h("h2", { class: "card-title" }, "By feature"), h("div", { class: "card-sub" }, "Model calls from each feature, by the name it sends in x-system-id. Counts calls, not tokens or cost."))),
+      h("div", { class: "table-wrap" }, h("table", null,
+        h("thead", null, h("tr", null, ["Feature", "Calls, last 24 hours", "Calls loaded", "Failed", "Over limit", "Average reply", "Limit"].map((t, i) => h("th", { style: i ? "text-align:right" : "" }, t)))),
+        h("tbody", null, rows.map((r) => h("tr", { onclick: () => { state.filters.feature = r.feature; state.page = 0; render(); }, style: "cursor:pointer", title: "Show only this feature" },
+          h("td", null, h("span", { class: "chip outline mono" }, r.feature)),
+          h("td", { class: "num", style: "text-align:right" }, nf.format(r.day)),
+          h("td", { class: "num", style: "text-align:right" }, nf.format(r.total)),
+          h("td", { class: "num", style: "text-align:right" }, r.failed ? nf.format(r.failed) : "—"),
+          h("td", { class: "num", style: "text-align:right" }, r.refused ? nf.format(r.refused) : "—"),
+          h("td", { class: "num", style: "text-align:right" }, r.answered ? `${nf.format(Math.round(r.ms / r.answered))} ms` : "—"),
+          h("td", { class: "muted", style: "text-align:right" }, lim(r.limit))))))));
   }
 
   function columnPickerModal() {
@@ -1403,6 +1494,7 @@
       sev: "Severity indicator",
       event: "Event & summary",
       agent: "Agent name",
+      feature: "Feature (system id)",
       tool: "Tool name",
       decision: "Decision badge",
       time: "Timestamp",
@@ -1412,7 +1504,7 @@
     const scrim = h("div", { class: "scrim top" });
     const close = () => { scrim.remove(); box.remove(); };
     const items = Object.entries(colLabels).map(([col, label]) => {
-      const chk = h("input", { type: "checkbox", checked: state.columns[col] ? "checked" : null });
+      const chk = h("input", { type: "checkbox", checked: colOn(col) ? "checked" : null });
       chk.addEventListener("change", (ev) => {
         state.columns[col] = ev.target.checked;
         save("witness.columns", JSON.stringify(state.columns));
@@ -1444,6 +1536,7 @@
       pageHead("Activity", "Every request, tool call, decision and approval, in order. Each row is a sealed evidence entry.",
         [h("button", { class: "btn", onclick: exportEvidence, disabled: !state.chain.length }, icon("download"), "Export")]),
       olderNote(),
+      featureCard(),
       state.showActivityTimeline ? h("section", { class: "card", style: "margin-bottom:16px" },
         h("div", { class: "card-head" },
           h("div", null, h("h2", { class: "card-title" }, "Decision Timeline & Distribution"), h("div", { class: "card-sub" }, "Chronological distribution of allowed, approval-held, and blocked agent actions")),
@@ -1461,8 +1554,12 @@
           h("select", { class: "select", "aria-label": "Filter by agent", onchange: (ev) => { state.filters.agent = ev.target.value; state.page = 0; render(); } },
             h("option", { value: "" }, "All agents"),
             agents.map((a) => h("option", { value: a, selected: state.filters.agent === a }, a))),
+          featureNames().length ? h("select", { class: "select", "aria-label": "Filter by feature", onchange: (ev) => { state.filters.feature = ev.target.value; state.page = 0; render(); } },
+            h("option", { value: "" }, "All features"),
+            featureNames().map((f) => h("option", { value: f, selected: state.filters.feature === f }, f))) : null,
           state.filters.session ? h("button", { class: "chip outline", style: "cursor:pointer", onclick: () => { state.filters.session = ""; render(); } }, `Session ${state.filters.session.slice(0, 18)} ✕`) : null,
           h("div", { style: "display:flex;gap:6px;margin-left:auto" },
+            h("button", { class: `btn sm ${state.groupCalls ? "primary" : "ghost"}`, title: "Show a request, its reply and any retries as one row. Every entry stays in the evidence.", onclick: () => { state.groupCalls = !state.groupCalls; save("witness.groupCalls", String(state.groupCalls)); state.page = 0; render(); } }, icon("message"), state.groupCalls ? "One row per call" : "Every entry"),
             h("button", { class: `btn sm ${state.showActivityTimeline ? "primary" : "ghost"}`, onclick: () => { state.showActivityTimeline = !state.showActivityTimeline; save("witness.showActivityTimeline", String(state.showActivityTimeline)); render(); } }, icon("activity"), state.showActivityTimeline ? "Timeline on" : "Timeline off"),
             h("button", { class: "btn sm", onclick: columnPickerModal }, icon("settings"), "Columns ▾"))),
         rows.length ? h("div", { class: "table-wrap" },
@@ -1471,6 +1568,7 @@
               state.columns.sev ? h("th", { style: "width:20px;padding-right:0" }, "") : null,
               state.columns.event ? h("th", null, "Event") : null,
               state.columns.agent ? h("th", null, "Agent") : null,
+              colOn("feature") ? h("th", null, "Feature") : null,
               state.columns.tool ? h("th", null, "Tool") : null,
               state.columns.decision ? h("th", null, "Decision") : null,
               state.columns.time ? h("th", null, "Time") : null,
@@ -1482,6 +1580,7 @@
                 state.columns.sev ? h("td", { style: "width:20px;padding-right:0" }, h("span", { class: `sev ${d.level}` })) : null,
                 state.columns.event ? h("td", { class: "trunc" }, h("div", { style: "font-weight:550" }, d.title), h("div", { class: "muted", style: "font-size:12px;overflow:hidden;text-overflow:ellipsis" }, d.top ? d.top.description : e.summary)) : null,
                 state.columns.agent ? h("td", null, e.subjectId) : null,
+                colOn("feature") ? h("td", null, e.systemId ? h("span", { class: "chip outline mono" }, e.systemId) : h("span", { class: "muted" }, "—")) : null,
                 state.columns.tool ? h("td", null, d.tool ? h("span", { class: "chip outline mono" }, d.tool) : h("span", { class: "muted" }, "—")) : null,
                 state.columns.decision ? h("td", null, decisionChip(d) || h("span", { class: "muted" }, "Recorded")) : null,
                 state.columns.time ? h("td", { class: "num", title: fullTime(e.at), style: "white-space:nowrap" }, clock(e.at)) : null,
