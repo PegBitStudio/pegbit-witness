@@ -241,7 +241,8 @@ export async function checkSetup(o: CheckOptions): Promise<CheckItem[]> {
   // ── Accounts file ─────────────────────────────────────────────────────────
   if (env.WITNESS_API_KEY || workspaces.some((w) => Array.isArray(w.keys) && w.keys.length)) {
     const usersFile = env.WITNESS_USERS_FILE ?? path.join(path.resolve(base, String(workspaces[0]?.dataDir ?? "./data/witness")), "..", "users.json");
-    if (!writableTarget(usersFile)) problem(`Witness cannot save its accounts file (${path.resolve(usersFile)})`, "Inviting people will fail. Put it on a writable volume with WITNESS_USERS_FILE.");
+    if (o.containerPaths) info("The accounts file is inside the container", "Not tested from here.");
+    else if (!writableTarget(usersFile)) problem(`Witness cannot save its accounts file (${path.resolve(usersFile)})`, "Inviting people will fail. Put it on a writable volume with WITNESS_USERS_FILE.");
     else ok("The accounts file can be saved");
   }
 
