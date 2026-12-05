@@ -5,33 +5,33 @@
  */
 
 :root {
-  --bg: #0a0d12;
-  --bg-raised: #0f1319;
-  --surface: #131820;
-  --surface-2: #181e28;
-  --surface-hover: #1c2330;
-  --border: #222a36;
-  --border-strong: #2e3847;
-  --text: #e7ebf1;
-  --text-2: #a8b2c1;
-  --text-3: #6f7b8c;
-  --accent: #8b93ff;
-  --accent-strong: #6d76f7;
-  --accent-soft: rgba(139, 147, 255, 0.12);
-  --ok: #3ccf91;
-  --ok-soft: rgba(60, 207, 145, 0.12);
-  --warn: #f5b84d;
-  --warn-soft: rgba(245, 184, 77, 0.13);
-  --crit: #ff6b6b;
-  --crit-soft: rgba(255, 107, 107, 0.13);
-  --info: #6cb6ff;
-  --info-soft: rgba(108, 182, 255, 0.12);
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -12px rgba(0, 0, 0, 0.6);
-  --overlay: rgba(4, 6, 10, 0.62);
+  --bg: #0b0e0e;
+  --bg-raised: #101412;
+  --surface: #121716;
+  --surface-2: #1a201e;
+  --surface-hover: #202725;
+  --border: #303936;
+  --border-strong: #4a5751;
+  --text: #f2eee6;
+  --text-2: #b8b9ae;
+  --text-3: #858b82;
+  --accent: #e5a051;
+  --accent-strong: #c87937;
+  --accent-soft: rgba(229, 160, 81, 0.12);
+  --ok: #9acb8a;
+  --ok-soft: rgba(154, 203, 138, 0.12);
+  --warn: #efb76f;
+  --warn-soft: rgba(239, 183, 111, 0.13);
+  --crit: #ee8066;
+  --crit-soft: rgba(238, 128, 102, 0.13);
+  --info: #8db9c7;
+  --info-soft: rgba(141, 185, 199, 0.12);
+  --shadow: 0 1px 0 rgba(255, 249, 234, 0.025) inset, 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  --overlay: rgba(4, 5, 4, 0.68);
 
-  --font: "Inter var", "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --font-display: "Inter var", "Inter", "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
-  --mono: "JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace;
+  --font: "DM Sans", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
 
   --r-sm: 6px;
   --r: 10px;
@@ -42,29 +42,29 @@
 }
 
 :root[data-theme="light"] {
-  --bg: #f6f7f9;
-  --bg-raised: #ffffff;
-  --surface: #ffffff;
-  --surface-2: #f3f5f8;
-  --surface-hover: #eef1f6;
-  --border: #e3e7ee;
-  --border-strong: #cfd6e1;
-  --text: #0f1520;
-  --text-2: #4a5566;
-  --text-3: #7a8596;
-  --accent: #5a5ff0;
-  --accent-strong: #474ce0;
-  --accent-soft: rgba(90, 95, 240, 0.09);
-  --ok: #138a5a;
-  --ok-soft: rgba(19, 138, 90, 0.09);
-  --warn: #b26a00;
-  --warn-soft: rgba(214, 140, 0, 0.11);
-  --crit: #d23b3b;
-  --crit-soft: rgba(210, 59, 59, 0.08);
-  --info: #1f6fd1;
-  --info-soft: rgba(31, 111, 209, 0.08);
-  --shadow: 0 1px 2px rgba(15, 21, 32, 0.04), 0 8px 24px -12px rgba(15, 21, 32, 0.12);
-  --overlay: rgba(15, 21, 32, 0.32);
+  --bg: #f5f2eb;
+  --bg-raised: #fcfbf8;
+  --surface: #fffdfa;
+  --surface-2: #f2eee5;
+  --surface-hover: #ece7dc;
+  --border: #ddd7cb;
+  --border-strong: #c9bfae;
+  --text: #242620;
+  --text-2: #55594f;
+  --text-3: #73796f;
+  --accent: #a85e24;
+  --accent-strong: #8f4d1c;
+  --accent-soft: rgba(168, 94, 36, 0.09);
+  --ok: #47753f;
+  --ok-soft: rgba(71, 117, 63, 0.09);
+  --warn: #965d08;
+  --warn-soft: rgba(150, 93, 8, 0.11);
+  --crit: #ae4c39;
+  --crit-soft: rgba(174, 76, 57, 0.08);
+  --info: #4d7180;
+  --info-soft: rgba(77, 113, 128, 0.08);
+  --shadow: 0 1px 2px rgba(36, 38, 32, 0.04), 0 8px 24px -12px rgba(36, 38, 32, 0.12);
+  --overlay: rgba(36, 38, 32, 0.32);
   color-scheme: light;
 }
 
@@ -103,7 +103,7 @@ a:hover { text-decoration: underline; }
   width: 30px; height: 30px; border-radius: 8px;
   display: grid; place-items: center;
   background: linear-gradient(145deg, var(--accent), var(--accent-strong));
-  color: #fff; box-shadow: 0 6px 18px -6px var(--accent);
+  color: #21170e; box-shadow: 0 6px 18px -6px var(--accent);
 }
 .brand-name { font: 600 14.5px/1.1 var(--font-display); letter-spacing: -0.01em; }
 .brand-sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
@@ -193,7 +193,7 @@ kbd {
 .btn:hover { background: var(--surface-hover); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn svg { width: 15px; height: 15px; }
-.btn.primary { background: var(--accent-strong); border-color: transparent; color: #fff; }
+.btn.primary { background: var(--accent-strong); border-color: transparent; color: #17130e; }
 .btn.primary:hover { background: var(--accent); }
 .btn.ok { background: var(--ok); border-color: transparent; color: #04140d; }
 .btn.danger { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 45%, var(--border)); }
@@ -434,11 +434,11 @@ td.trunc { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-sp
 
 /* ── Sign-in page: the product on one side, the form on the other ──────── */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); background: var(--bg); }
-/* The brand panel keeps one look in both themes, so its colours are set here, not from the theme. */
+/* The brand panel keeps one warm Witness look in both themes. */
 .auth-brand {
   position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 32px;
-  padding: 40px clamp(24px, 5vw, 64px); color: #eef0ff;
-  background: radial-gradient(90% 70% at 0% 0%, #2b2f96 0%, transparent 62%), radial-gradient(70% 60% at 100% 100%, #173a63 0%, transparent 60%), #0c0f2e;
+  padding: 40px clamp(24px, 5vw, 64px); color: #f2eee6;
+  background: radial-gradient(90% 70% at 0% 0%, #473322 0%, transparent 62%), radial-gradient(70% 60% at 100% 100%, #26312d 0%, transparent 60%), #101412;
 }
 .auth-brand::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -447,11 +447,11 @@ td.trunc { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-sp
 }
 .auth-brand > * { position: relative; }
 .auth-brand .brand-name { color: #fff; font-size: 16px; }
-.auth-brand .brand-sub { color: rgba(238, 240, 255, 0.66); }
-.auth-brand .brand-mark { background: linear-gradient(145deg, #9aa1ff, #6d76f7); box-shadow: 0 8px 22px -8px #6d76f7; }
+.auth-brand .brand-sub { color: rgba(242, 238, 230, 0.66); }
+.auth-brand .brand-mark { background: linear-gradient(145deg, var(--accent), var(--accent-strong)); box-shadow: 0 8px 22px -8px var(--accent-strong); }
 .auth-pitch { margin-block: auto; max-width: 30rem; display: flex; flex-direction: column; gap: 18px; }
 .auth-pitch h1 { margin: 0; font: 650 clamp(28px, 3.4vw, 40px)/1.1 var(--font-display); letter-spacing: -0.03em; text-wrap: balance; color: #fff; }
-.auth-pitch p { margin: 0; font-size: 15px; line-height: 1.6; color: rgba(238, 240, 255, 0.8); }
+.auth-pitch p { margin: 0; font-size: 15px; line-height: 1.6; color: rgba(242, 238, 230, 0.8); }
 .auth-points { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .auth-points li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: start; }
 .auth-points b { display: block; font-weight: 600; font-size: 14px; color: #fff; }
