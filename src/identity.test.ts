@@ -93,7 +93,8 @@ describe("Named accounts: password and authenticator app", () => {
     assert.match(first.secret!, /^[A-Z2-7]{32}$/);
     const wrong = await fetch(`${base}/api/session`, { method: "POST", headers: json, body: JSON.stringify({ pending: first.pending, code: "000000" }) });
     assert.equal(wrong.status, 401);
-    const ok = await fetch(`${base}/api/session`, { method: "POST", headers: json, body: JSON.stringify({ pending: first.pending, code: code(first.secret!) }) });
+    const usedCode = code(first.secret!);
+    const ok = await fetch(`${base}/api/session`, { method: "POST", headers: json, body: JSON.stringify({ pending: first.pending, code: usedCode }) });
     assert.equal(ok.status, 200);
     assert.ok(cookieOf(ok));
     assert.ok(store.get("grace@altar.example")!.totpSecret, "the authenticator is saved");
@@ -101,7 +102,7 @@ describe("Named accounts: password and authenticator app", () => {
     const again = await signIn("grace@altar.example", "a long enough password");
     assert.equal(again.mfa, "code");
     assert.equal(again.secret, undefined, "the secret is never shown again");
-    const replay = await fetch(`${base}/api/session`, { method: "POST", headers: json, body: JSON.stringify({ pending: again.pending, code: code(first.secret!) }) });
+    const replay = await fetch(`${base}/api/session`, { method: "POST", headers: json, body: JSON.stringify({ pending: again.pending, code: usedCode }) });
     assert.equal(replay.status, 401, "a code already used cannot be used again");
     const next = await fetch(`${base}/api/session`, { method: "POST", headers: json, body: JSON.stringify({ pending: again.pending, code: code(first.secret!, 1) }) });
     assert.equal(next.status, 200);

@@ -1186,11 +1186,19 @@ export class WitnessServer {
 
   private async handleWorkspace(p: string, url: URL, req: http.IncomingMessage, res: http.ServerResponse, w: Workspace, scope: Scope): Promise<void> {
     const grant = this.grantFor(scope, w);
-    if (grant.role === "agent") throw new HttpError(403, "This is an agent key; it can only use the gateway, not read or change Witness");
+    const fallbackReport = p === "/api/provider-fallback" && req.method === "POST" && grant.role === "agent";
+    if (grant.role === "agent" && !fallbackReport) throw new HttpError(403, "This is an agent key; it can only use the gateway and report a direct-provider fallback");
     // A lookup is a read, sent as POST so the person searched for never appears in a URL or access log.
-    if (req.method !== "GET" && p !== "/api/personal-data/lookup") {
+    if (req.method !== "GET" && p !== "/api/personal-data/lookup" && !fallbackReport) {
       const approverAction = /^\/api\/approvals\/[^/]+$/.test(p) || /^\/api\/agents\/[^/]+\/freeze$/.test(p) || p === "/api/watch/feedback";
       this.requireRole(grant, approverAction ? "approver" : "operator", approverAction ? "approve, deny, freeze or review flagged actions" : "change this workspace");
+    }
+    if (req.method === "POST" && p === "/api/provider-fallback") {
+      if (grant.role !== "agent") throw new HttpError(403, "Only an agent key may report its own provider fallback");
+      const body = await this.body(req);
+      const evidence = await w.reportProviderFallback(body, grant.name ?? "agent_client");
+      this.json(res, 202, { ok: true, ...evidence });
+      return;
     }
     if (p === "/api/update" || p === "/api/update/check") {
       // Whether a newer Witness exists. Only people who can act on it (operators and administrators) see it.

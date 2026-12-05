@@ -39,6 +39,35 @@ When the gateway holds the provider key (`proxy.upstreamKeyEnv`), apps send no p
 
 A refusal that comes from the app's own key (when the gateway holds none) is not an alert about Witness: it is the app's.
 
+Provider responses with an error status are sealed with the HTTP status, a small diagnostic class, and any safe structured provider fields (`type`, `code`, `param`, request ID). The Activity view explains common cases such as invalid requests, authentication failures, rate limits and provider outages. In streaming mode, Witness inspects at most 8 KB of an error response to extract those fields; it still streams the response to the app and seals its hash. It does not store the response body or prompt. A 400 means the provider rejected the request, but the exact cause may still require the provider request ID and the app's request configuration.
+
+To alert on a burst, set `providerErrorAlerts` on a workspace. The default is 5 matching provider errors in 5 minutes, followed by a 15-minute cooldown; set it to `false` to disable, or set `threshold`, `windowSec` and `cooldownSec` to tune it. Alerts go to the workspace's configured destinations. The rolling count is restored from recent evidence at start-up.
+
+### Report a direct-provider fallback
+
+Witness cannot observe an app that calls the provider directly. After an app falls back because the gateway returned `x-witness-source: gateway`, it can report that fact to the Witness server using its agent key. This endpoint records only the provider/model, gateway status, an optional safe request ID and a reason; it never accepts prompts or provider response bodies:
+
+```js
+await fetch(`${WITNESS_SERVER_URL}/api/provider-fallback`, {
+  method: "POST",
+  headers: {
+    "content-type": "application/json",
+    "x-witness-key": WITNESS_AGENT_KEY,
+    "x-witness-workspace": "your-workspace"
+  },
+  body: JSON.stringify({
+    traceId,
+    provider: "anthropic",
+    model: "claude-haiku-5-5",
+    gatewayStatus: response.status,
+    gatewaySource: response.headers.get("x-witness-source"),
+    reason: "gateway_error"
+  })
+});
+```
+
+Report only after confirming the app actually made the direct fallback call. The entry is explicitly labeled as application-reported: Witness did not observe or control the direct call. Fallback reports also count toward the configured provider-error alert threshold.
+
 ## 4. Who answered: `x-witness-source`
 
 Every answer from the gateway carries a header:

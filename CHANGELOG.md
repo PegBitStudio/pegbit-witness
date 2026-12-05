@@ -10,12 +10,18 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-06
+
 ### Added
+- **Provider error diagnosis in Activity.** Model and proxy failures retain safe HTTP status, error type/code/field and provider request ID. The console explains common error classes without recording prompts or response bodies; bounded parsing also handles compressed provider errors.
+- **Provider error spike alerts.** Workspaces alert after five matching provider errors in five minutes by default, with a 15-minute cooldown. `providerErrorAlerts` makes the threshold, window and cooldown configurable or can disable these alerts.
+- **Direct-provider fallback reports.** Agent keys can submit a narrow `/api/provider-fallback` report after a gateway refusal. Witness seals the report and labels it as application-reported because the direct provider call is outside its view.
+- **Activity interaction and failure summaries.** Retries link to their sealed request/response entries; Activity groups repeated provider errors and fallback reports so operators can filter to the evidence.
 - **`witness init <name>`** writes a customer's whole deployment folder: live and staging services with their own volumes, a different key per role, the gateway holding the provider key, an alert and silence limit, ports bound to the machine, a Caddy snippet, a starter policy in watch mode, and a README with the order to do things in. It never overwrites a folder that has files in it; `--generate-env` writes a `.env` with fresh random keys. See `docs/NEW_CUSTOMER.md`.
 - **Starter policies by industry** (`witness init --industry …`, `witness init --list`): model-only, customer-support, content-moderation, finance, healthcare, education, community. Starting points that watch first, not compliance mappings.
 - **`witness upgrade-notice`** compares old and new settings and writes the change notice for the owners of the apps (address, port, workspace, key and provider-key changes, with what each app must do). Key values are compared, never printed.
 - **Features are first-class in the console.** A Feature column and filter (from the `x-system-id` an app sends), a **By feature** table (calls in 24 hours, failures, over-limit, average reply, limit), and **One row per call**: a request, its reply and retries with the same trace id show as one row (nothing is removed from the evidence; switch off to see every entry).
-- **Per-feature call limits** (`modelLimits` in the policy, per minute and per day, `*` for every feature not listed) for apps that only call a model. Watch mode seals "would have been refused" and lets the call through; enforce mode answers `429` with `x-witness-source: gateway` and `Retry-After`. Counts calls only, not tokens or cost, and are rebuilt from the last 24 hours of evidence after a restart.
+- **Per-feature call limits** (`modelLimits` in the policy, per minute and per day, covering all other features by default) for apps that only call a model. Watch mode seals "would have been refused" and lets the call through; enforce mode answers `429` with `x-witness-source: gateway` and `Retry-After`. Counts calls only, not tokens or cost, and are rebuilt from the last 24 hours of evidence after a restart.
 - `witness check --container-paths` for settings files that describe paths inside a container.
 - **Silence alert.** `WITNESS_SILENCE_ALERT=60@23-6,360` (or `silenceAlert` per workspace) tells people when records from your apps stop arriving (60 minutes between 23:00 and 06:00 UTC, 360 otherwise), and again when they resume. It exists because an app that goes around Witness, for example by falling back to calling the AI directly, is otherwise invisible. The console shows a banner, and `/api/status` has a `silence` section.
 - **Email alerts** (`WITNESS_ALERT_EMAIL`, using the same mail settings as invitations), for the server and for `witness watchdog`.
