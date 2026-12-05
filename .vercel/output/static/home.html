@@ -6,7 +6,7 @@
 <title>PegBit Witness™ — Evidence and Control for AI Agents</title>
 <meta name="description" content="PegBit Witness sits between AI agents and their tools. It decides each tool call before it runs, stops unsafe actions, keeps people in control, and records everything in a tamper-evident log anyone can check offline. In pilot now.">
 <link rel="canonical" href="https://witness.pegbitstudio.com/">
-<meta name="theme-color" content="#07090e">
+<meta name="theme-color" content="#0b0e0e">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PegBit Witness">
 <meta property="og:title" content="PegBit Witness — Evidence and Control for AI Agents">
@@ -17,10 +17,10 @@
 <meta name="twitter:title" content="PegBit Witness — Evidence and Control for AI Agents">
 <meta name="twitter:description" content="PegBit Witness sits between AI agents and their tools. It decides each tool call before it runs, stops unsafe actions, keeps people in control, and records everything in a tamper-evident log anyone can check offline. In pilot now.">
 <meta name="twitter:image" content="https://witness.pegbitstudio.com/assets/og-image.jpg">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d76f7'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23e5a051'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%230b0e0e' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #07090e;
@@ -658,6 +658,107 @@
     nav.header-nav { display: none; }
   }
 
+  /* Landing page refresh */
+  :root {
+    --bg: #080b12;
+    --bg-card: #0e1420;
+    --bg-card-hover: #141d2b;
+    --surface: #172132;
+    --border: #202d40;
+    --border-strong: #34445b;
+    --accent: #91a4ff;
+    --accent-strong: #6379f5;
+    --accent-glow: rgba(115, 137, 255, 0.2);
+  }
+  body { background: #080b12; }
+  .glow-mesh {
+    top: -260px; left: 73%; width: 900px; height: 720px;
+    background: radial-gradient(ellipse at 52% 42%, rgba(90, 113, 235, .22), rgba(39, 177, 142, .055) 48%, transparent 72%);
+    filter: blur(74px);
+  }
+  .wrap { max-width: 1240px; }
+  header.site-header { padding: 17px 0; }
+  .hero {
+    display: grid; grid-template-columns: minmax(0, .96fr) minmax(420px, 1.04fr);
+    align-items: center; gap: clamp(36px, 6vw, 82px); max-width: none;
+    padding: clamp(64px, 8vw, 108px) 0 54px; text-align: left;
+  }
+  .hero-copy { max-width: 610px; }
+  .hero-tag { margin-bottom: 24px; font-size: 11px; letter-spacing: .09em; }
+  .hero h1 { max-width: 680px; font-size: clamp(42px, 5.7vw, 68px); line-height: 1.035; letter-spacing: -.052em; margin-bottom: 22px; }
+  .hero h1 .gradient-text { background-image: linear-gradient(110deg, #aab8ff 4%, #7d92ff 54%, #57d7ae 100%); }
+  .hero p.lead { max-width: 570px; margin: 0 0 28px; font-size: 17px; line-height: 1.72; }
+  .hero-actions { justify-content: flex-start; gap: 11px; margin-bottom: 18px; }
+  .hero-actions .btn { min-height: 48px; padding: 12px 17px; }
+  .hero-actions .btn.primary { background: linear-gradient(135deg, #7185fa, #5369df); }
+  .hero-note { max-width: 570px; color: #a7b5cb; font-size: 13px; line-height: 1.7; }
+  .hero-note strong { color: #e8eef8; }
+  .hero-preview {
+    position: relative; margin: 0; padding: 12px; overflow: hidden;
+    border: 1px solid rgba(153, 171, 207, .2); border-radius: 20px;
+    background: linear-gradient(145deg, rgba(23, 33, 50, .94), rgba(10, 15, 24, .98));
+    box-shadow: 0 32px 100px rgba(0, 0, 0, .42), 0 0 0 7px rgba(255,255,255,.018);
+    transform: perspective(1200px) rotateY(-3deg) rotateX(1deg);
+  }
+  .hero-preview-top { display:flex; align-items:center; justify-content:space-between; gap:12px; padding: 4px 4px 12px; }
+  .hero-preview-brand { display:flex; align-items:center; gap:9px; color:#eef2fb; font-size:12px; font-weight:700; }
+  .hero-preview-brand svg { width:20px; height:20px; }
+  .sample-label { display:inline-flex; align-items:center; gap:7px; padding:6px 9px; border:1px solid rgba(245,184,77,.28); border-radius:999px; color:#ffd88d; background:rgba(245,184,77,.08); font:600 9px var(--mono); letter-spacing:.045em; }
+  .sample-label::before { content:""; width:6px; height:6px; border-radius:50%; background:#f5b84d; }
+  .hero-preview img { display:block; width:100%; height:auto; border:1px solid rgba(173,190,220,.13); border-radius:11px; }
+  .hero-preview-caption { display:flex; justify-content:space-between; gap:12px; padding:11px 4px 2px; color:#9eacc1; font-size:11px; line-height:1.5; }
+  .hero-preview-caption strong { color:#e6edf7; }
+  .environment-section { padding:30px 0 12px; }
+  .environment-card { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:36px; align-items:center; padding:clamp(24px,4vw,42px); border:1px solid #2b3a50; border-radius:18px; background:linear-gradient(120deg,rgba(17,26,40,.98),rgba(11,17,27,.98)); }
+  .environment-card .section-title { max-width:480px; margin:12px 0; text-align:left; }
+  .environment-card .section-desc { max-width:520px; margin:0; text-align:left; }
+  .environment-options { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .environment-option { min-height:190px; padding:19px; border:1px solid var(--border); border-radius:13px; background:rgba(7,11,18,.64); }
+  .environment-option h3 { margin:14px 0 7px; color:#f0f4fa; font-size:17px; }
+  .environment-option p { color:var(--text-2); font-size:13px; line-height:1.65; }
+  .environment-option a { display:inline-flex; margin-top:6px; color:#aab8ff; font-size:13px; font-weight:700; text-decoration:none; }
+  .live-label { display:inline-flex; padding:6px 9px; border:1px solid rgba(42,213,139,.25); border-radius:999px; color:#8de7c2; background:rgba(42,213,139,.07); font:600 9px var(--mono); letter-spacing:.045em; }
+  .metrics-ribbon { margin-top: 22px; margin-bottom: 62px; border-radius:14px; background:rgba(14,20,32,.86); }
+  .metric-item { padding:10px; }
+  .status-strip { justify-content:flex-start; text-align:left; margin-top:22px; padding:15px 18px; border-color:rgba(245,184,77,.2); background:linear-gradient(100deg, rgba(245,184,77,.055), rgba(14,20,32,.92) 48%); }
+  .status-strip strong { color:#ffd88d; }
+  .video-section, .features-section, .sandbox-section { padding-top:66px; }
+  .section-title { letter-spacing:-.04em; }
+  .step, .crosswalk-item { transition:transform .18s ease, border-color .18s ease, background .18s ease; }
+  .step:hover, .crosswalk-item:hover { transform:translateY(-3px); border-color:#465a78; background:#111a28; }
+  .showcase-container, .video-card, .interactive-deck, .arch-card { border-color:#293950; box-shadow:0 22px 70px rgba(0,0,0,.25); }
+  .cta-banner { background:radial-gradient(ellipse at 82% 0%, rgba(84,113,235,.24), transparent 57%), linear-gradient(140deg,#101a29,#0c111b 72%); border-color:#34445b; }
+  .btn:focus-visible, .deck-tab:focus-visible, .btn-sim:focus-visible, nav.header-nav a:focus-visible { outline:2px solid #9fb0ff; outline-offset:4px; }
+  @media (max-width: 900px) {
+    .hero { grid-template-columns:1fr; gap:34px; padding-top:66px; }
+    .hero-copy { max-width:760px; }
+    .hero-preview { width:min(100%,760px); margin:0 auto; transform:none; }
+    .hero h1 { max-width:740px; }
+    .environment-card { grid-template-columns:1fr; gap:22px; }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding-left:18px; padding-right:18px; }
+    header.site-header { flex-wrap:wrap; gap:10px; }
+    .badge-status { margin-left:auto; }
+    nav.header-nav { display:flex; flex-basis:100%; gap:16px; overflow-x:auto; padding:3px 0 7px; scrollbar-width:none; }
+    nav.header-nav::-webkit-scrollbar { display:none; }
+    nav.header-nav a { flex:none; font-size:12px; }
+    nav.header-nav .btn-nav { padding:7px 11px; }
+    .hero { padding:46px 0 30px; gap:26px; }
+    .hero-tag { align-items:flex-start; flex-wrap:wrap; font-size:9px; }
+    .hero h1 { font-size:clamp(41px, 12vw, 56px); }
+    .hero p.lead { font-size:15.5px; }
+    .hero-actions { align-items:stretch; }
+    .hero-actions .btn { justify-content:center; flex:1 1 100%; }
+    .hero-preview { padding:8px; border-radius:15px; }
+    .hero-preview-caption { font-size:10px; }
+    .environment-card { padding:22px 18px; }
+    .environment-options { grid-template-columns:1fr; }
+    .environment-option { min-height:0; }
+    .metrics-ribbon { margin:28px 0 42px; padding:12px; }
+    .status-strip { margin-top:12px; font-size:12.5px; }
+  }
+
   /* Sections added in the landing page rewrite */
   .status-strip { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; justify-content:center; margin:28px auto 0; padding:14px 20px; border:1px solid var(--border); border-radius:12px; background:var(--bg-card); color:var(--text-2); font-size:14px; line-height:1.6; text-align:center; }
   .status-strip strong { color:var(--warn); }
@@ -684,6 +785,66 @@
   .faq p { color:var(--text-2); font-size:14.5px; line-height:1.7; padding-bottom:16px; }
   @media (max-width: 900px) { .steps { grid-template-columns:1fr; } }
   @media (max-width: 600px) { #console-shot .showcase-header { flex-wrap:wrap; gap:6px 12px; } #console-shot .showcase-dots { display:none; } }
+  .status-strip { justify-content:flex-start; text-align:left; margin-top:22px; padding:15px 18px; border-color:rgba(245,184,77,.2); background:linear-gradient(100deg, rgba(245,184,77,.055), rgba(14,20,32,.92) 48%); }
+  .status-strip strong { color:#ffd88d; }
+  @media (max-width: 600px) { .status-strip { margin-top:12px; } }
+
+  /* Editorial industrial art direction */
+  :root {
+    --bg:#0b0e0e; --bg-card:#121716; --bg-card-hover:#1a201e; --surface:#202725;
+    --border:#303936; --border-strong:#4a5751; --text:#f2eee6; --text-2:#b8b9ae; --text-3:#858b82;
+    --accent:#e5a051; --accent-strong:#c87937; --accent-glow:rgba(229,160,81,.12);
+    --ok:#9acb8a; --warn:#e5a051; --crit:#ee8066; --info:#8db9c7;
+    --font:"DM Sans",Arial,sans-serif; --mono:"IBM Plex Mono",Consolas,monospace; --display:"Fraunces",Georgia,serif;
+  }
+  body { background:#0b0e0e; font-family:var(--font); }
+  .glow-mesh { display:none; }
+  header.site-header { background:#0b0e0e; border-bottom-color:#303936; backdrop-filter:none; }
+  .brand { letter-spacing:-.035em; }
+  .brand svg { filter:none; }
+  .badge-status { border-radius:3px; color:#efb76f; background:transparent; border-color:rgba(229,160,81,.35); font-size:10px; letter-spacing:.08em; }
+  .badge-status .dot { background:#e5a051; box-shadow:none; }
+  nav.header-nav .btn-nav { background:#e5a051; border:0; border-radius:4px; box-shadow:none; color:#17130e; }
+  nav.header-nav .btn-nav:hover { background:#f0b36e; filter:none; }
+  .hero-tag, .section-tag { border:0; border-left:2px solid #e5a051; border-radius:0; background:transparent; color:#efb76f; padding:3px 0 3px 10px; letter-spacing:.11em; }
+  .hero h1, .section-title, .cta-banner h2, .environment-card .section-title { font-family:var(--display); font-weight:600; letter-spacing:-.035em; }
+  .hero h1 { line-height:1.02; }
+  .hero h1 .gradient-text { background:none; -webkit-background-clip:initial; -webkit-text-fill-color:#e5a051; color:#e5a051; }
+  .hero-actions .btn.primary, .btn.primary { background:#e5a051; border:1px solid #efb76f; border-radius:5px; color:#17130e; box-shadow:none; }
+  .hero-actions .btn.primary:hover, .btn.primary:hover { background:#f0b36e; box-shadow:none; filter:none; transform:translateY(-1px); }
+  .btn.secondary { border-radius:5px; background:#121716; border-color:#4a5751; }
+  .btn.secondary:hover { background:#1a201e; border-color:#e5a051; }
+  .hero-preview { border-radius:8px; border-color:#3a4540; background:#121716; box-shadow:0 18px 48px rgba(0,0,0,.34); transform:none; }
+  .hero-preview img { border-radius:4px; }
+  .sample-label { border-radius:3px; border-color:rgba(229,160,81,.45); color:#efb76f; background:rgba(229,160,81,.08); }
+  .sample-label::before { border-radius:1px; background:#e5a051; }
+  .live-label { border-radius:3px; color:#a9d799; }
+  .hero-preview-caption { color:#9da49a; }
+  .metrics-ribbon { border-radius:6px; background:#111615; box-shadow:none; }
+  .metric-item { border-color:#303936; }
+  .metric-num { color:#efb76f; }
+  .status-strip { border-radius:5px; border-color:#3a4039; background:#111615; color:#c5c4b9; }
+  .status-strip strong { color:#efb76f; }
+  .environment-card { border-radius:7px; border-color:#3a4540; background:#111615; }
+  .environment-option, .step, .crosswalk-item, .faq details { border-radius:5px; background:#0e1211; }
+  .step:hover, .crosswalk-item:hover { background:#161c19; border-color:#697264; transform:translateY(-2px); }
+  .feature-card, .arch-card, .code-container, .quickstart-section, .works-with { border-color:#303936; border-radius:6px; background:#111615; box-shadow:none; }
+  .feature-pill, .deck-tab, .btn-sim, .code-tab-btn, .copy-btn { border-radius:3px; }
+  .deck-tab.active { background:#222823; border-color:#68715f; box-shadow:none; }
+  .feature-card:hover { transform:translateY(-2px); border-color:#59635b; }
+  .video-card, .interactive-deck, .arch-card, .showcase-container { border-radius:7px; border-color:#303936; box-shadow:none; }
+  .showcase-header { background:#151a18; }
+  .section-title { color:#f2eee6; }
+  .cta-banner { border-radius:8px; border-color:#3a4540; background:#121716; box-shadow:none; }
+  .cta-banner h2 { font-size:clamp(32px,4vw,46px); }
+  .site-footer { border-top-color:#303936; }
+  .hero-note strong { color:#f2eee6; }
+  a:focus-visible, button:focus-visible, summary:focus-visible, textarea:focus-visible { outline:2px solid #e5a051; outline-offset:3px; }
+  @media (max-width:600px) {
+    .hero-preview-caption { display:block; }
+    .hero-preview-caption span { display:block; }
+    .hero-preview-caption span + span { margin-top:4px; }
+  }
 </style>
 </head>
 <body>
@@ -694,7 +855,7 @@
   <!-- Top Navigation -->
   <header class="site-header">
     <a href="/" class="brand">
-      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6d76f7"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5" fill="#e5a051"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#17130e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>PegBit Witness™</span>
     </a>
     <div class="badge-status">
@@ -713,33 +874,39 @@
 
   <!-- Hero Section -->
   <section class="hero">
+    <div class="hero-copy">
     <div class="hero-tag">
       <span>🛡️ AI Action Assurance</span>
       <span style="opacity:0.4;">·</span>
-      <span>Evidence and control for AI agents</span>
+      <span>For teams running AI agents</span>
     </div>
     <h1>
-      See What Your AI Agents Do.<br>
-      Stop What They Shouldn't.<br>
-      <span class="gradient-text">Check The Proof Yourself.</span>
+      Control AI actions.<br>
+      <span class="gradient-text">Keep the evidence.</span>
     </h1>
     <p class="lead">
-      Witness sits between your AI agents and their tools. It decides each tool call before it runs, stops unsafe actions, lets people approve or deny sensitive ones, and records everything in a tamper-evident SHA-256 hash chain that anyone can check offline.
+      Route agents through Witness to review tool calls against your policy, pause sensitive actions for approval, and seal decisions into a tamper-evident record you can verify offline.
     </p>
     <div class="hero-actions">
       <a class="btn primary" href="/console/">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></svg>
-        Open the Console (Sample Data)
+        Explore the sample console
       </a>
-      <a class="btn secondary" href="#video">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        Watch the 2-Minute Demo
-      </a>
-      <a class="btn secondary" href="/brief">
-        Read Executive Brief
+      <a class="btn secondary" href="mailto:info@pegbitstudio.com?subject=Witness%20pilot">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        Talk about a pilot
       </a>
     </div>
-    <p class="hero-note">In pilot now · Sample data, no login needed · Verification runs in your browser</p>
+    <p class="hero-note"><strong>Demo data is fictional.</strong> The public console is a sample workspace. To see your real activity, sign in to Witness running in your own environment.</p>
+    </div>
+    <figure class="hero-preview" aria-label="Preview of the public sample console">
+      <div class="hero-preview-top">
+        <div class="hero-preview-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5" fill="#e5a051"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#17130e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Witness Console</div>
+        <span class="sample-label">PUBLIC DEMO · SAMPLE DATA</span>
+      </div>
+      <img src="/assets/witness-overview.jpg" width="1600" height="900" fetchpriority="high" alt="Sample Witness console overview, showing fictional evidence and activity for demonstration">
+      <figcaption class="hero-preview-caption"><span><strong>Explore the workflow</strong> with example records</span><span>Real activity stays in your environment</span></figcaption>
+    </figure>
   </section>
 
   <!-- Metrics Ribbon -->
@@ -767,22 +934,23 @@
   </div>
 
   <div class="status-strip">
-    <span><strong>In pilot.</strong> The core product is built and being piloted. Other modules are early prototypes.</span>
-    <span>Watch-only mode records what Witness would block, without stopping your agents, until you switch enforcement on.</span>
+    <span><strong>In pilot.</strong> The core record, guard, approvals, and verifier are being piloted. Other modules are early prototypes.</span>
+    <span><strong>Start in watch-only mode.</strong> Review and tune policy before enabling enforcement.</span>
+    <span><strong>Your environment, your activity.</strong> The public console uses sample records; real events require signing in to your own deployment.</span>
   </div>
 
   <!-- Demo video -->
   <section class="video-section" id="video">
     <span class="section-tag">2-Minute Demo</span>
     <h2 class="section-title">See It Work</h2>
-    <p class="section-desc">Recorded from the real console, using its built-in sample evidence.</p>
+    <p class="section-desc">A walkthrough of the console using sample evidence. No customer activity is shown.</p>
     <div class="video-card">
       <video controls preload="metadata" playsinline poster="/assets/witness-demo-poster.jpg">
         <source src="/assets/witness-demo.mp4" type="video/mp4">
         Your browser can't play this video. <a href="/assets/witness-demo.mp4">Download it</a>.
       </video>
     </div>
-    <p class="video-note">1 min 52 s · narrated, with captions on screen · sample evidence</p>
+    <p class="video-note">1 min 52 s · narrated, with captions on screen · fictional sample evidence</p>
   </section>
 
   <!-- How it works -->
@@ -808,27 +976,37 @@
     </div>
   </section>
 
-  <!-- Real console screenshot -->
-  <div class="showcase-container" id="console-shot">
-    <div class="showcase-header">
-      <div class="showcase-dots">
-        <span class="d-red"></span>
-        <span class="d-yel"></span>
-        <span class="d-grn"></span>
+  <!-- Make the sample and signed-in experiences unambiguous -->
+  <section class="environment-section" id="environments">
+    <div class="environment-card">
+      <div>
+        <span class="section-tag">Demo And Deployment</span>
+        <h2 class="section-title">The public demo is separate from your live environment.</h2>
+        <p class="section-desc">Use the public site to explore example workflows. To see real agent activity, open the Witness URL for your deployment and sign in with your account.</p>
       </div>
-      <div class="showcase-title">Witness Console · sample evidence</div>
-      <a href="/console/" class="showcase-action">Open the console ↗</a>
+      <div class="environment-options">
+        <article class="environment-option">
+          <span class="sample-label">PUBLIC DEMO</span>
+          <h3>Explore sample evidence</h3>
+          <p>Fictional records demonstrate the console. They are not connected to your agents or any customer workspace.</p>
+          <a href="/console/">Open the sample console →</a>
+        </article>
+        <article class="environment-option">
+          <span class="live-label">YOUR DEPLOYMENT</span>
+          <h3>Sign in to your environment</h3>
+          <p>Your workspace shows the events captured by your own Witness deployment, subject to your account role.</p>
+          <span style="color:#9eacc1;font-size:12px;line-height:1.6;">Use the deployment URL provided by your administrator.</span>
+        </article>
+      </div>
     </div>
-    <img src="/assets/witness-overview.jpg" width="1600" height="900" loading="lazy" style="display:block;width:100%;height:auto;" alt="The Witness console overview with sample data: 49 actions recorded, 7 threats stopped, 3 agents frozen, and the evidence chain verified.">
-  </div>
-  <p class="video-note">A screenshot of the real console running on its built-in sample evidence.</p>
+  </section>
 
   <!-- Interactive Sandbox & Playground Section -->
   <section class="sandbox-section" id="sandbox">
     <span class="section-tag">Scripted Simulator</span>
     <h2 class="section-title">Try The Controls In Your Browser</h2>
     <p class="section-desc">
-      These are scripted examples that run in your browser. They show how Witness behaves and are not connected to a live system. For the real product screens, open the console with sample data.
+      These scripted examples run in your browser. They are not connected to any live agent or customer environment. The public console also uses sample data.
     </p>
 
     <div class="interactive-deck">
@@ -974,76 +1152,70 @@
 
       <svg viewBox="0 0 1000 300" width="100%" style="display:block;margin-top:20px;height:auto;" aria-label="Split-Plane Gateway Architecture Diagram">
         <!-- VPC Boundary -->
-        <rect x="20" y="20" width="620" height="260" rx="14" fill="#0c121d" stroke="#2c3c54" stroke-dasharray="4 4" stroke-width="1.5"/>
-        <text x="40" y="48" fill="#62748e" font-family="'JetBrains Mono',monospace" font-size="11" font-weight="700">ENTERPRISE CUSTOMER VPC / PRIVATE CLOUD</text>
+        <rect x="20" y="20" width="620" height="260" rx="6" fill="#0f1311" stroke="#3a4540" stroke-dasharray="4 4" stroke-width="1.5"/>
+        <text x="40" y="48" fill="#92988d" font-family="'IBM Plex Mono',monospace" font-size="11" font-weight="600">ENTERPRISE CUSTOMER VPC / PRIVATE CLOUD</text>
 
         <!-- AI Agent -->
-        <rect x="50" y="80" width="140" height="150" rx="10" fill="#141c2b" stroke="#1f2a3c" stroke-width="1.5"/>
-        <text x="70" y="112" fill="#fff" font-family="'Plus Jakarta Sans',sans-serif" font-weight="700" font-size="14">AI Agent</text>
-        <text x="70" y="132" fill="#9fb0c8" font-family="'Plus Jakarta Sans',sans-serif" font-size="11">LangChain, AutoGen,</text>
-        <text x="70" y="148" fill="#9fb0c8" font-family="'Plus Jakarta Sans',sans-serif" font-size="11">CrewAI, or Custom</text>
-        <rect x="68" y="172" width="104" height="24" rx="4" fill="#6d76f7" opacity="0.2"/>
-        <text x="76" y="188" fill="#7b85ff" font-family="monospace" font-size="10.5" font-weight="600">Tool Calls Out</text>
+        <rect x="50" y="80" width="140" height="150" rx="6" fill="#151a17" stroke="#303936" stroke-width="1.5"/>
+        <text x="70" y="112" fill="#f2eee6" font-family="'DM Sans',sans-serif" font-weight="700" font-size="14">AI Agent</text>
+        <text x="70" y="132" fill="#b8b9ae" font-family="'DM Sans',sans-serif" font-size="11">LangChain, AutoGen,</text>
+        <text x="70" y="148" fill="#b8b9ae" font-family="'DM Sans',sans-serif" font-size="11">CrewAI, or Custom</text>
+        <rect x="68" y="172" width="104" height="24" rx="3" fill="#e5a051" opacity="0.15"/>
+        <text x="76" y="188" fill="#efb76f" font-family="'IBM Plex Mono',monospace" font-size="10.5" font-weight="600">Tool Calls Out</text>
 
         <!-- Arrow Agent -> Proxy -->
-        <line x1="190" y1="155" x2="250" y2="155" stroke="#7b85ff" stroke-width="2" stroke-linecap="round"/>
-        <polygon points="250,155 242,150 242,160" fill="#7b85ff"/>
+        <line x1="190" y1="155" x2="250" y2="155" stroke="#e5a051" stroke-width="2" stroke-linecap="round"/>
+        <polygon points="250,155 242,150 242,160" fill="#e5a051"/>
 
         <!-- Witness Gateway (Central) -->
-        <rect x="250" y="60" width="180" height="190" rx="12" fill="url(#gateGrad)" stroke="#6d76f7" stroke-width="2"/>
-        <defs>
-          <linearGradient id="gateGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#192338"/>
-            <stop offset="100%" stop-color="#0f1624"/>
-          </linearGradient>
-        </defs>
-        <circle cx="280" cy="92" r="14" fill="#6d76f7" opacity="0.2"/>
-        <path d="M276 92 l3 3 L285 88" stroke="#7b85ff" stroke-width="2" fill="none" stroke-linecap="round"/>
-        <text x="302" y="96" fill="#fff" font-family="'Plus Jakarta Sans',sans-serif" font-weight="800" font-size="15">Witness Gateway</text>
+        <rect x="250" y="60" width="180" height="190" rx="6" fill="#171b18" stroke="#e5a051" stroke-width="1.5"/>
+        <circle cx="280" cy="92" r="14" fill="#e5a051" opacity="0.15"/>
+        <path d="M276 92 l3 3 L285 88" stroke="#efb76f" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <text x="302" y="96" fill="#f2eee6" font-family="'DM Sans',sans-serif" font-weight="700" font-size="15">Witness Gateway</text>
         
         <!-- Filter pills inside gateway -->
-        <rect x="266" y="120" width="148" height="22" rx="4" fill="#141c2b" stroke="#2c3c54"/>
-        <text x="274" y="135" fill="#2ad58b" font-family="monospace" font-size="9.5">1. Injection Scanner</text>
+        <rect x="266" y="120" width="148" height="22" rx="3" fill="#101412" stroke="#303936"/>
+        <text x="274" y="135" fill="#9acb8a" font-family="'IBM Plex Mono',monospace" font-size="9.5">1. Injection Scanner</text>
 
-        <rect x="266" y="148" width="148" height="22" rx="4" fill="#141c2b" stroke="#2c3c54"/>
-        <text x="274" y="163" fill="#ff5c5c" font-family="monospace" font-size="9.5">2. Rogue Kill-Switch</text>
+        <rect x="266" y="148" width="148" height="22" rx="3" fill="#101412" stroke="#303936"/>
+        <text x="274" y="163" fill="#ee8066" font-family="'IBM Plex Mono',monospace" font-size="9.5">2. Rogue Kill-Switch</text>
 
-        <rect x="266" y="176" width="148" height="22" rx="4" fill="#141c2b" stroke="#2c3c54"/>
-        <text x="274" y="191" fill="#f5b84d" font-family="monospace" font-size="9.5">3. Human Approval</text>
+        <rect x="266" y="176" width="148" height="22" rx="3" fill="#101412" stroke="#303936"/>
+        <text x="274" y="191" fill="#efb76f" font-family="'IBM Plex Mono',monospace" font-size="9.5">3. Human Approval</text>
 
-        <rect x="266" y="204" width="148" height="22" rx="4" fill="#141c2b" stroke="#2c3c54"/>
-        <text x="274" y="219" fill="#7b85ff" font-family="monospace" font-size="9.5">4. SHA-256 Chainer</text>
+        <rect x="266" y="204" width="148" height="22" rx="3" fill="#101412" stroke="#303936"/>
+        <text x="274" y="219" fill="#efb76f" font-family="'IBM Plex Mono',monospace" font-size="9.5">4. SHA-256 Chainer</text>
 
         <!-- Arrow Gateway -> Enterprise Tools -->
         <line x1="430" y1="155" x2="490" y2="155" stroke="#2ad58b" stroke-width="2" stroke-linecap="round"/>
         <polygon points="490,155 482,150 482,160" fill="#2ad58b"/>
 
         <!-- Enterprise Tools -->
-        <rect x="490" y="80" width="130" height="150" rx="10" fill="#141c2b" stroke="#1f2a3c" stroke-width="1.5"/>
-        <text x="506" y="112" fill="#fff" font-family="'Plus Jakarta Sans',sans-serif" font-weight="700" font-size="14">Enterprise Tools</text>
-        <text x="506" y="132" fill="#9fb0c8" font-family="'Plus Jakarta Sans',sans-serif" font-size="11">Database, ERP,</text>
-        <text x="506" y="148" fill="#9fb0c8" font-family="'Plus Jakarta Sans',sans-serif" font-size="11">Stripe, APIs,</text>
-        <text x="506" y="164" fill="#9fb0c8" font-family="'Plus Jakarta Sans',sans-serif" font-size="11">Filesystem, Shell</text>
-        <rect x="506" y="184" width="98" height="22" rx="4" fill="#2ad58b" opacity="0.15"/>
-        <text x="514" y="199" fill="#2ad58b" font-family="monospace" font-size="10" font-weight="600">Action Allowed</text>
+        <rect x="490" y="80" width="130" height="150" rx="6" fill="#151a17" stroke="#303936" stroke-width="1.5"/>
+        <text x="506" y="112" fill="#f2eee6" font-family="'DM Sans',sans-serif" font-weight="700" font-size="14">Enterprise Tools</text>
+        <text x="506" y="132" fill="#b8b9ae" font-family="'DM Sans',sans-serif" font-size="11">Database, ERP,</text>
+        <text x="506" y="148" fill="#b8b9ae" font-family="'DM Sans',sans-serif" font-size="11">Stripe, APIs,</text>
+        <text x="506" y="164" fill="#b8b9ae" font-family="'DM Sans',sans-serif" font-size="11">Filesystem, Shell</text>
+        <rect x="506" y="184" width="98" height="22" rx="3" fill="#9acb8a" opacity="0.12"/>
+        <text x="514" y="199" fill="#9acb8a" font-family="'IBM Plex Mono',monospace" font-size="10" font-weight="600">Action Allowed</text>
 
         <!-- Public Cloud / External Plane -->
-        <rect x="690" y="20" width="280" height="260" rx="14" fill="#090d14" stroke="#1f2a3c" stroke-width="1.5"/>
-        <text x="710" y="48" fill="#62748e" font-family="'JetBrains Mono',monospace" font-size="11" font-weight="700">EXTERNAL PUBLIC NOTARIZATION</text>
+        <rect x="690" y="20" width="280" height="260" rx="6" fill="#0f1311" stroke="#3a4540" stroke-width="1.5"/>
+        <text x="710" y="48" fill="#92988d" font-family="'IBM Plex Mono',monospace" font-size="11" font-weight="600">EXTERNAL PUBLIC NOTARIZATION</text>
 
-        <rect x="710" y="80" width="240" height="74" rx="8" fill="#121824" stroke="#1f2a3c"/>
-        <text x="726" y="104" fill="#fff" font-family="'Plus Jakarta Sans',sans-serif" font-weight="700" font-size="13">RFC 3161 Public TSA</text>
-        <text x="726" y="122" fill="#62748e" font-family="'Plus Jakarta Sans',sans-serif" font-size="11">Independent timestamp authority</text>
-        <text x="726" y="140" fill="#2ad58b" font-family="monospace" font-size="10">Anchors Merkle roots (hashes only)</text>
+        <rect x="710" y="80" width="240" height="74" rx="4" fill="#151a17" stroke="#303936"/>
+        <text x="726" y="104" fill="#f2eee6" font-family="'DM Sans',sans-serif" font-weight="700" font-size="13">RFC 3161 Public TSA</text>
+        <text x="726" y="122" fill="#b8b9ae" font-family="'DM Sans',sans-serif" font-size="11">Independent timestamp authority</text>
+        <text x="726" y="140" fill="#9acb8a" font-family="'IBM Plex Mono',monospace" font-size="10">Anchors Merkle roots (hashes only)</text>
 
-        <rect x="710" y="166" width="240" height="90" rx="8" fill="#121824" stroke="#1f2a3c"/>
-        <text x="726" y="190" fill="#fff" font-family="'Plus Jakarta Sans',sans-serif" font-weight="700" font-size="13">Enterprise SIEM Stack</text>
-        <text x="726" y="208" fill="#62748e" font-family="'Plus Jakarta Sans',sans-serif" font-size="11">Microsoft Sentinel (CEF over syslog)</text>
-        <text x="726" y="224" fill="#62748e" font-family="'Plus Jakarta Sans',sans-serif" font-size="11">Splunk HEC, Slack, Teams</text>
+        <rect x="710" y="166" width="240" height="90" rx="4" fill="#151a17" stroke="#303936"/>
+        <text x="726" y="190" fill="#f2eee6" font-family="'DM Sans',sans-serif" font-weight="700" font-size="13">Enterprise SIEM Stack</text>
+        <text x="726" y="208" fill="#b8b9ae" font-family="'DM Sans',sans-serif" font-size="11">Microsoft Sentinel (CEF over syslog)</text>
+        <text x="726" y="224" fill="#b8b9ae" font-family="'DM Sans',sans-serif" font-size="11">Splunk HEC, Slack, Teams</text>
 
         <!-- Arrow Gateway -> Public Anchor -->
-        <path d="M430,120 C540,120 600,117 710,117" fill="none" stroke="#6d76f7" stroke-width="1.5" stroke-dasharray="4 4"/>
-        <polygon points="710,117 702,112 702,122" fill="#6d76f7"/>
+        <path d="M430,120 C540,120 600,117 710,117" fill="none" stroke="#e5a051" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <polygon points="710,117 702,112 702,122" fill="#e5a051"/>
 
         <!-- Arrow Gateway -> SIEM -->
         <path d="M430,210 C540,210 600,211 710,211" fill="none" stroke="#f5b84d" stroke-width="1.5" stroke-dasharray="4 4"/>
@@ -1220,7 +1392,7 @@ curl https://witness.yourdomain.com/api/verify -H "Authorization: Bearer $WITNES
       </details>
       <details>
         <summary>Can I try it?</summary>
-        <p>Yes. Open the console with sample data. No sign-in is needed. To try it on your own agents, ask about a pilot.</p>
+        <p>Yes. The public console is a no-login demo with fictional sample data. To see your own activity, sign in to Witness running in your environment. To try it with your agents, ask about a pilot.</p>
       </details>
     </div>
   </section>
@@ -1229,7 +1401,7 @@ curl https://witness.yourdomain.com/api/verify -H "Authorization: Bearer $WITNES
   <section class="cta-banner">
     <h2>Ready To See It On Your Agents?</h2>
     <p>
-      Open the console with sample data, watch the demo, or ask about a pilot.
+      Explore the sample console or talk with us about running Witness in your environment. Your real activity stays behind your own sign-in.
     </p>
     <div style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap;">
       <a class="btn primary" href="/console/">Open the Console (Sample Data) →</a>
@@ -1243,7 +1415,7 @@ curl https://witness.yourdomain.com/api/verify -H "Authorization: Bearer $WITNES
     <div class="footer-grid">
       <div class="footer-col">
         <div class="brand" style="margin-bottom:12px;">
-          <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6d76f7"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5" fill="#e5a051"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#17130e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span style="font-size:16px;">PegBit Witness™</span>
         </div>
         <p style="color:var(--text-3);max-width:320px;font-size:13px;line-height:1.5;">

@@ -2,6 +2,22 @@
   "generated": "from CHANGELOG.md",
   "releases": [
     {
+      "version": "1.5.0",
+      "date": "2026-12-06",
+      "notes": [
+        "Provider error diagnosis in Activity. Model and proxy failures retain safe HTTP status, error type/code/field and provider request ID.",
+        "Provider error spike alerts. Workspaces alert after five matching provider errors in five minutes by default, with a 15-minute cooldown.",
+        "Direct-provider fallback reports. Agent keys can submit a narrow /api/provider-fallback report after a gateway refusal.",
+        "Activity interaction and failure summaries.",
+        "witness init <name> writes a customer's whole deployment folder: live and staging services with their own volumes, a different key per role, the gateway holding the provider key, an alert and silence…",
+        "Starter policies by industry (witness init --industry …, witness init --list): model-only, customer-support, content-moderation, finance, healthcare, education, community.",
+        "witness upgrade-notice compares old and new settings and writes the change notice for the owners of the apps (address, port, workspace, key and provider-key changes, with what each app must do).",
+        "Features are first-class in the console. A Feature column and filter (from the x-system-id an app sends), a By feature table (calls in 24 hours, failures, over-limit, average reply, limit), and One…",
+        "Per-feature call limits (modelLimits in the policy, per minute and per day, covering all other features by default) for apps that only call a model.",
+        "witness check --container-paths for settings files that describe paths inside a container."
+      ]
+    },
+    {
       "version": "1.4.0",
       "date": "2026-11-13",
       "upgrade": "Upgrading from 1.3.0: nothing to change. The update notice is off until you set WITNESS_UPDATE_CHECK=1. Evidence, receipts, policy history and accounts carry over.",

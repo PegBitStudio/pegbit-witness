@@ -230,15 +230,32 @@
         return { ...base, kind: "threat", level: e.outcome === "failed" ? "crit" : "warn", icon: e.outcome === "failed" ? "block" : "eye", title: `${e.systemId ?? "A feature"} over its call limit`, decision: e.outcome === "failed" ? "Refused" : "Watch-only",
           story: `${e.summary}. The limit is set in the policy (modelLimits). It counts calls, not tokens or cost.` };
       case "model_response": {
+        const errorMeta = e.metadata ?? {};
+        const errorStatus = Number(errorMeta.providerStatus);
+        const providerError = e.outcome === "failed" ? providerFailureStory(errorMeta, errorStatus) : "";
         const call = callInfo().info.get(e.seal.seq);
         if (state.groupCalls && call) {
           const failed = e.outcome === "failed";
           const tries = call.attempts > 1 ? ` · ${call.attempts} attempts` : "";
           const feature = e.systemId ? `${e.systemId} · ` : "";
+          const failures = call.results.filter((r) => r.outcome === "failed");
+          const retryStory = call.attempts > 1 ? ` The interaction contains ${call.attempts} request/response attempts${failures.length ? `; ${failures.length} failed${failures.some((r) => r.status) ? ` (HTTP ${failures.filter((r) => r.status).map((r) => r.status).join(", ")})` : ""}` : ""}. Related entries: ${call.seqs.map((s) => "#" + s).join(", ")}.` : "";
           return { ...base, icon: "message", level: failed ? "warn" : "info", title: `${feature}Model call${tries}`,
-            story: `${e.summary}.${call.attempts > 1 ? ` The same call was tried ${call.attempts} times (entries ${call.seqs.map((s) => "#" + s).join(", ")}); this row shows the last answer.` : ""} The request was recorded before it left, and the answer after it came back.` };
+            story: `${e.summary}.${providerError ? ` ${providerError}` : ""}${retryStory} The request was recorded before it left, and the answer after it came back.` };
         }
-        return { ...base, icon: "message", title: `Reply from ${e.model ?? "model"}`, story: e.summary };
+        return { ...base, icon: "message", level: providerError ? "warn" : base.level, title: providerError ? `Provider error · HTTP ${errorStatus || "?"}` : `Reply from ${e.model ?? "model"}`, story: providerError ? `${e.summary}. ${providerError}` : e.summary };
+      }
+      case "proxy_stream": {
+        const m = e.metadata ?? {};
+        const status = Number(m.providerStatus);
+        return { ...base, icon: "message", level: e.outcome === "failed" ? "warn" : "info",
+          title: e.outcome === "failed" ? `Provider error · HTTP ${status || "?"}` : "Model request",
+          story: e.outcome === "failed" ? `${e.summary}. ${providerFailureStory(m, status)}` : e.summary };
+      }
+      case "provider_fallback": {
+        const status = Number(e.metadata?.providerStatus);
+        return { ...base, icon: "message", level: "warn", title: "Direct provider fallback reported",
+          story: `${e.subjectId} reported a direct call to ${e.provider ?? "the provider"} after Witness returned HTTP ${status || "error"} from the gateway. Witness sealed this report from the application; it did not observe or control the direct provider call.` };
       }
       case "policy_changed": {
         const m = e.metadata ?? {};
@@ -253,6 +270,16 @@
     }
   }
   function lower(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+
+  function providerFailureStory(metadata, status) {
+    const param = typeof metadata.providerErrorParam === "string" ? ` The provider identified the field “${metadata.providerErrorParam}”.` : "";
+    if (status === 400) return `The provider rejected this request as invalid (HTTP 400). Check the model name, request format, and supported parameters.${param} Witness forwarded the request; this status alone does not identify the exact cause.`;
+    if (status === 401 || status === 403) return `The provider refused the request (HTTP ${status}). Check the provider credential and its permissions. Witness recorded the provider's response.`;
+    if (status === 408 || status === 504) return `The request timed out (HTTP ${status}). Check provider latency and gateway timeouts before retrying.`;
+    if (status === 429) return "The provider rate-limited the request (HTTP 429). Check quota, rate limits, and retry timing.";
+    if (status >= 500) return `The provider returned a server error (HTTP ${status}). Check provider status and retry policy.`;
+    return `The provider returned HTTP ${status || "error"}. Witness recorded the response; inspect the structured error fields for more detail.`;
+  }
 
   /**
    * One row per model call. A call is a request and its reply sealed as two entries; the same call tried again
@@ -278,14 +305,16 @@
       // Pair each reply with the closest earlier request of the same trace.
       const requests = list.filter((e) => e.operation === "model_request");
       const seqs = [];
+      const results = [];
       let used = 0;
       for (const r of responses) {
         const req = requests.slice(used).find((q) => q.seal.seq < r.seal.seq);
         if (req) { hidden.add(req.seal.seq); used = requests.indexOf(req) + 1; seqs.push(req.seal.seq, r.seal.seq); } else seqs.push(r.seal.seq);
+        results.push({ seq: r.seal.seq, status: r.metadata?.providerStatus, outcome: r.outcome });
       }
       const last = responses[responses.length - 1];
       for (const r of responses) if (r !== last) hidden.add(r.seal.seq);
-      info.set(last.seal.seq, { attempts: Math.max(1, answeredRequests), seqs });
+      info.set(last.seal.seq, { attempts: Math.max(1, answeredRequests), seqs, results });
     }
     callCache = { key, hidden, info };
     return callCache;
@@ -1444,7 +1473,8 @@
       if (state.groupCalls && callInfo().hidden.has(e.seal.seq)) return false;
       if (f.session && e.traceId !== f.session) return false;
       if (q) {
-        const hay = `${d.title} ${e.summary} ${e.subjectId} ${e.systemId ?? ""} ${d.tool ?? ""} ${e.operation} ${e.traceId} ${e.seal.hash} #${e.seal.seq}`.toLowerCase();
+        const interactionText = callInfo().info.get(e.seal.seq)?.results.map((r) => `HTTP ${r.status ?? ""} ${r.outcome}`).join(" ") ?? "";
+        const hay = `${d.title} ${e.summary} ${interactionText} ${e.subjectId} ${e.systemId ?? ""} ${d.tool ?? ""} ${e.operation} ${e.traceId} ${e.seal.hash} #${e.seal.seq}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1487,6 +1517,44 @@
           h("td", { class: "num", style: "text-align:right" }, r.refused ? nf.format(r.refused) : "—"),
           h("td", { class: "num", style: "text-align:right" }, r.answered ? `${nf.format(Math.round(r.ms / r.answered))} ms` : "—"),
           h("td", { class: "muted", style: "text-align:right" }, lim(r.limit))))))));
+  }
+
+  /** Repeated provider failures in the evidence currently loaded by this console. */
+  function providerFailurePatterns() {
+    const groups = new Map();
+    const since = Date.now() - 86_400_000;
+    for (const e of state.chain) {
+      const m = e.metadata ?? {};
+      const status = Number(m.providerStatus);
+      if (!(status >= 400)) continue;
+      const key = [e.provider ?? "provider", e.model ?? "unknown model", status, m.providerErrorType ?? "", m.providerErrorCode ?? "", m.providerErrorParam ?? ""].join("|");
+      if (!groups.has(key)) groups.set(key, { provider: e.provider ?? "provider", model: e.model ?? "unknown model", status, type: m.providerErrorType, code: m.providerErrorCode, param: m.providerErrorParam, count: 0, day: 0, latest: e });
+      const group = groups.get(key);
+      group.count++;
+      if (Date.parse(e.at) >= since) group.day++;
+      if (Date.parse(e.at) > Date.parse(group.latest.at)) group.latest = e;
+    }
+    return [...groups.values()].filter((g) => g.count > 1).sort((a, b) => b.day - a.day || b.count - a.count).slice(0, 5);
+  }
+
+  function providerFailureCard() {
+    const patterns = providerFailurePatterns();
+    if (!patterns.length) return null;
+    return h("section", { class: "card", style: "margin-bottom:16px" },
+      h("div", { class: "card-head" }, h("div", null,
+        h("h2", { class: "card-title" }, "Recurring provider failures and fallbacks"),
+        h("div", { class: "card-sub" }, "Matching status and error fields in the evidence loaded here; this is a pattern, not proof of a shared root cause."))),
+      h("div", { class: "feed" }, patterns.map((p) => h("button", {
+        class: "event warn",
+        title: "Filter Activity to this HTTP status",
+        onclick: () => { state.filters.q = `HTTP ${p.status}`; state.page = 0; render(); }
+      },
+        h("span", { class: "stripe" }),
+        h("span", { class: "ev-icon" }, icon("alert")),
+        h("span", { style: "min-width:0;flex:1" },
+          h("span", { style: "display:block;font-weight:550" }, `${p.count} × HTTP ${p.status} · ${p.model}`),
+          h("span", { class: "muted", style: "font-size:12px" }, `${p.provider}${p.code ? ` · ${p.code}` : p.type ? ` · ${p.type}` : ""}${p.param ? ` · field ${p.param}` : ""} · ${p.day} in last 24h · latest ${ago(p.latest.at)}`)),
+        h("span", { class: "ev-side" }, h("span", { class: "chip outline" }, "View"))))));
   }
 
   function columnPickerModal() {
@@ -1536,6 +1604,7 @@
       pageHead("Activity", "Every request, tool call, decision and approval, in order. Each row is a sealed evidence entry.",
         [h("button", { class: "btn", onclick: exportEvidence, disabled: !state.chain.length }, icon("download"), "Export")]),
       olderNote(),
+      providerFailureCard(),
       featureCard(),
       state.showActivityTimeline ? h("section", { class: "card", style: "margin-bottom:16px" },
         h("div", { class: "card-head" },
@@ -1612,6 +1681,7 @@
     const e = state.bySeq.get(state.selectedSeq);
     if (!e) return;
     const d = describe(e);
+    const interaction = callInfo().info.get(e.seal.seq);
     const anchor = anchorFor(e.seal.seq);
     const verifyOut = h("span", { class: "muted", style: "font-size:12.5px" });
     const raw = h("pre", { class: "codebox", hidden: true }, JSON.stringify(e, null, 2));
@@ -1627,6 +1697,12 @@
         h("button", { class: "icon-btn", "aria-label": "Close", onclick: closeDetail }, icon("close"))),
       h("div", { class: "drawer-body" },
         h("section", null, h("h3", { class: "section-label" }, "What happened"), h("p", { class: "story" }, d.story || e.summary)),
+        interaction?.seqs?.length > 1 ? h("section", null,
+          h("h3", { class: "section-label" }, `Related interaction entries (${interaction.seqs.length})`),
+          h("div", { style: "display:flex;flex-wrap:wrap;gap:6px" }, interaction.seqs.map((seq) => {
+            const related = state.bySeq.get(seq);
+            return related ? h("button", { class: `btn sm ${seq === e.seal.seq ? "primary" : "ghost"}`, onclick: () => openDetail(seq), title: related.summary }, `#${seq} · ${related.operation.replaceAll("_", " ")}`) : null;
+          }))) : null,
 
         d.findings.length ? h("section", null,
           h("h3", { class: "section-label" }, `Findings (${d.findings.length})`),
@@ -1649,6 +1725,12 @@
             e.security?.capabilities?.length ? [h("dt", null, "Capabilities"), h("dd", null, h("div", { class: "tags" }, e.security.capabilities.map((c) => h("span", { class: "chip outline" }, c))))] : null,
             e.actionMetadata?.humanApproval ? [h("dt", null, "Approved by"), h("dd", null, `${e.actionMetadata.humanApproval.approverId} at ${fullTime(e.actionMetadata.humanApproval.approvedAt)}`)] : null,
             e.model ? [h("dt", null, "Model"), h("dd", null, e.model)] : null,
+            e.metadata?.providerStatus != null ? [h("dt", null, "Provider status"), h("dd", null, String(e.metadata.providerStatus))] : null,
+            e.metadata?.diagnosticClass ? [h("dt", null, "Diagnosis"), h("dd", null, String(e.metadata.diagnosticClass).replaceAll("_", " "))] : null,
+            e.metadata?.providerErrorType ? [h("dt", null, "Provider error type"), h("dd", { class: "mono" }, String(e.metadata.providerErrorType))] : null,
+            e.metadata?.providerErrorCode ? [h("dt", null, "Provider error code"), h("dd", { class: "mono" }, String(e.metadata.providerErrorCode))] : null,
+            e.metadata?.providerErrorParam ? [h("dt", null, "Provider field"), h("dd", { class: "mono" }, String(e.metadata.providerErrorParam))] : null,
+            e.metadata?.providerRequestId ? [h("dt", null, "Provider request ID"), h("dd", { class: "mono" }, String(e.metadata.providerRequestId))] : null,
             e.sources?.length ? [h("dt", null, "Source"), h("dd", null, `${e.sources[0].label} · ${e.sources[0].documentId}`)] : null,
             h("dt", null, "Session"), h("dd", null, h("button", { class: "btn sm ghost", style: "padding:0;height:auto", onclick: () => { closeDetail(); go("activity", { session: e.traceId, q: "", kind: "all" }); render(); } }, e.traceId)),
             h("dt", null, "Tenant"), h("dd", null, `${e.tenantId}${e.systemId ? ` · ${e.systemId}` : ""}`))),

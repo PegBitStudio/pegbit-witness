@@ -18,7 +18,7 @@ import path from "node:path";
 import readline from "node:readline";
 import nodeCrypto from "node:crypto";
 import { canonical, record, sha256 } from "./audit.ts";
-import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig } from "./alerts.ts";
+import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig, type WitnessAlert } from "./alerts.ts";
 import { OperationalMonitor, parseSilenceRules } from "./monitor.ts";
 import { anchorBatch, HttpRFC3161Client, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt, type TimestampAuthorityClient } from "./anchor.ts";
 import type { SealedEntry } from "./contract.ts";
@@ -90,6 +90,8 @@ export interface WorkspaceConfig {
   /** upstreamKey: the provider key, held by Witness so agents never have it (see WitnessProxyOptions). */
   readonly proxy?: { readonly port: number; readonly upstream: string; readonly upstreamKey?: string; /** "anthropic" or "openai", when the address does not make it obvious. Used to check the key. */ readonly provider?: string };
   readonly alerts?: readonly AlertDestinationConfig[];
+  /** Alert after this many provider errors for the same provider/model/class within the window. Defaults to 5 in 5 minutes, with a 15 minute cooldown. Set false to disable. */
+  readonly providerErrorAlerts?: false | { readonly threshold?: number; readonly windowSec?: number; readonly cooldownSec?: number };
   /** Tell people when records stop arriving: "60@23-6,360" is 60 minutes between 23:00 and 06:00 UTC, 360 the rest of the day. */
   readonly silenceAlert?: string;
   /** Load `policy` as a new version even when edited versions exist. Default false: edits survive restarts. */
@@ -241,11 +243,17 @@ export class Workspace {
   private readonly lastSeen = new Map<string, string>();
   /** Per off-server target: receipts confirmed copied (by record hash), and the last failure. */
   private readonly copyState = new Map<string, { copied: Set<string>; lastError: string | null; lastAt: string | null }>();
+  private readonly providerFailureTimes = new Map<string, number[]>();
+  private readonly providerFailureAlertedAt = new Map<string, number>();
 
   constructor(config: WorkspaceConfig, runtime: WorkspaceRuntime) {
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(config.id)) throw new Error(`Workspace id "${config.id}" may use letters, numbers, _ and - only`);
     const errors = validatePolicy(config.policy);
     if (errors.length) throw new Error(`Policy for workspace ${config.id} is invalid: ${errors.join("; ")}`);
+    const providerErrorAlerts = config.providerErrorAlerts;
+    if (providerErrorAlerts && [providerErrorAlerts.threshold, providerErrorAlerts.windowSec, providerErrorAlerts.cooldownSec].some((n) => n !== undefined && (!Number.isInteger(n) || n < 1))) {
+      throw new Error(`Workspace ${config.id}: providerErrorAlerts threshold, windowSec and cooldownSec must be whole numbers above 0`);
+    }
     this.config = config;
     this.rt = runtime;
     this.id = config.id;
@@ -301,6 +309,7 @@ export class Workspace {
     await this.store.init((e) => {
       this.tipNow = { seq: e.seal.seq, hash: e.seal.hash };
       this.monitor.seed(e);
+      this.trackProviderFailure(e, false);
       this.guard.restoreEntry(e);
       if (e.security) this.lastSeen.set(e.subjectId, e.at);
       if (e.operation === "vendor_event" && e.payloadProof?.inputHash) this.importedHashes.add(e.payloadProof.inputHash);
@@ -500,6 +509,43 @@ export class Workspace {
       outcome: "ok",
       provider: "witness_console",
       metadata: { seq, label, ...(note.trim() ? { note: note.trim().slice(0, 500) } : {}), rules: [...new Set(item.findings.map((f) => f.rule))] },
+    });
+    this.onSealed(sealed);
+    return { seq: sealed.seal.seq, hash: sealed.seal.hash };
+  }
+
+  /** Seal a minimal, caller-reported direct-provider fallback without storing prompts or provider error bodies. */
+  async reportProviderFallback(input: unknown, agentId: string): Promise<{ seq: number; hash: string }> {
+    const b = input as Record<string, unknown> | null;
+    const text = (value: unknown, pattern: RegExp, max: number) => typeof value === "string" && value.length <= max && pattern.test(value);
+    if (!b || typeof b !== "object" || Array.isArray(b)) throw Object.assign(new Error("Send a JSON object describing the fallback"), { status: 400 });
+    if (!text(b.traceId, /^[\w.:/-]{1,128}$/, 128)) throw Object.assign(new Error("traceId must be 1–128 safe characters"), { status: 400 });
+    if (!text(b.provider, /^[\w.-]{1,80}$/, 80)) throw Object.assign(new Error("provider must be a short provider name"), { status: 400 });
+    if (!text(b.model, /^[\w.-]{1,120}$/, 120)) throw Object.assign(new Error("model must be a short model name"), { status: 400 });
+    if (!Number.isInteger(b.gatewayStatus) || Number(b.gatewayStatus) < 400 || Number(b.gatewayStatus) > 599) throw Object.assign(new Error("gatewayStatus must be an HTTP error status from 400 to 599"), { status: 400 });
+    if (b.gatewaySource !== "gateway") throw Object.assign(new Error("Direct fallback should only be reported for x-witness-source: gateway"), { status: 400 });
+    if (b.reason !== undefined && !["gateway_error", "timeout", "network_error"].includes(String(b.reason))) throw Object.assign(new Error("reason must be gateway_error, timeout or network_error"), { status: 400 });
+    if (b.requestId !== undefined && !text(b.requestId, /^[\w.:/-]{1,160}$/, 160)) throw Object.assign(new Error("requestId must contain only safe identifier characters"), { status: 400 });
+    const status = Number(b.gatewayStatus);
+    const metadata = {
+      providerStatus: status,
+      diagnosticClass: "gateway_fallback",
+      gatewaySource: "gateway",
+      ...(b.reason ? { fallbackReason: String(b.reason) } : {}),
+      ...(b.requestId ? { gatewayRequestId: String(b.requestId) } : {}),
+    };
+    const sealed = await record(this.store, {
+      traceId: String(b.traceId),
+      at: new Date().toISOString(),
+      subjectId: agentId,
+      tenantId: this.policyNow.tenantId,
+      ...(this.policyNow.systemId ? { systemId: this.policyNow.systemId } : {}),
+      operation: "provider_fallback",
+      summary: `Application reported direct provider fallback after Witness gateway HTTP ${status} (${String(b.provider)} · ${String(b.model)})`,
+      outcome: "ok",
+      provider: String(b.provider),
+      model: String(b.model),
+      metadata,
     });
     this.onSealed(sealed);
     return { seq: sealed.seal.seq, hash: sealed.seal.hash };
@@ -918,11 +964,60 @@ export class Workspace {
     this.emitted.add(entry.seal.hash);
     this.tipNow = { seq: entry.seal.seq, hash: entry.seal.hash };
     this.monitor.onSealed(entry);
+    this.trackProviderFailure(entry, true);
     if (entry.security) this.lastSeen.set(entry.subjectId, entry.at);
     if (this.emitted.size > 2000) this.emitted.delete(this.emitted.values().next().value!);
     this.broadcast({ type: "append", block: entry });
     // Fire and forget: the decision is already sealed; delivery must not delay it.
     if (this.alerts.size > 0) void this.alerts.dispatchEntry(entry);
+  }
+
+  /** Track provider failures per provider/model/class and alert on configured spikes. */
+  private trackProviderFailure(entry: SealedEntry, allowAlert: boolean): void {
+    const fallbackReport = entry.operation === "provider_fallback";
+    if (!(["model_response", "proxy_stream"].includes(entry.operation)) && !fallbackReport) return;
+    if (!fallbackReport && entry.outcome !== "failed") return;
+    const metadata = entry.metadata ?? {};
+    const status = Number(metadata.providerStatus);
+    if (!(status >= 400)) return;
+    const provider = entry.provider ?? "unknown_provider";
+    const model = entry.model ?? "unknown_model";
+    const diagnosticClass = String(metadata.diagnosticClass ?? `http_${status}`);
+    const key = `${provider}|${model}|${diagnosticClass}`;
+    const now = Date.now();
+    const configuredSettings = this.config.providerErrorAlerts;
+    const settings = configuredSettings === false ? undefined : configuredSettings;
+    const windowMs = (settings?.windowSec ?? 300) * 1000;
+    const times = (this.providerFailureTimes.get(key) ?? []).filter((at) => now - at <= windowMs);
+    times.push(Date.parse(entry.at) || now);
+    this.providerFailureTimes.set(key, times);
+    if (!allowAlert || configuredSettings === false) return;
+    const threshold = settings?.threshold ?? 5;
+    const cooldownMs = (settings?.cooldownSec ?? 900) * 1000;
+    const lastAlert = this.providerFailureAlertedAt.get(key) ?? 0;
+    if (times.length < threshold || now - lastAlert < cooldownMs) return;
+    this.providerFailureAlertedAt.set(key, now);
+    const fallbackSpike = diagnosticClass === "gateway_fallback";
+    const alert: WitnessAlert = {
+      id: `provider-error-spike:${entry.seal.hash}`,
+      at: entry.at,
+      severity: "warning",
+      title: `${times.length} ${fallbackSpike ? "direct fallbacks" : "provider errors"} for ${model} in ${settings?.windowSec ?? 300}s`,
+      detail: fallbackSpike
+        ? `The application reported ${times.length} direct-provider fallbacks after Witness gateway HTTP ${status} in the last ${settings?.windowSec ?? 300} seconds. Check Activity for the related reports. Witness did not observe the direct calls.`
+        : `${provider} returned HTTP ${status} (${diagnosticClass}) ${times.length} times in the last ${settings?.windowSec ?? 300} seconds. Check the Activity view for request IDs and structured error fields. This alert reports a spike; it does not establish a root cause.`,
+      operation: "provider_error_spike",
+      agentId: entry.subjectId,
+      sessionId: entry.traceId,
+      tenantId: entry.tenantId,
+      ...(entry.systemId ? { systemId: entry.systemId } : {}),
+      riskScore: 0,
+      findings: [],
+      evidence: { seq: entry.seal.seq, hash: entry.seal.hash },
+      ...(this.rt.dashboardUrl ? { dashboardUrl: this.rt.dashboardUrl } : {}),
+    };
+    if (this.alerts.size > 0) void this.alerts.send(alert);
+    else this.rt.log(`[${this.id}] Provider error spike: ${alert.detail}`);
   }
 
   private broadcast(data: unknown): void {

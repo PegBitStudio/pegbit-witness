@@ -11,6 +11,7 @@
 import http from "node:http";
 import https from "node:https";
 import nodeCrypto from "node:crypto";
+import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
 import { URL } from "node:url";
 import { canonical, record, sha256 } from "./audit.ts";
 import type { AuditSink } from "./audit.ts";
@@ -25,6 +26,32 @@ import { limitFor, ModelLimiter, type ModelLimits } from "./model-limits.ts";
  * only. A provider's own 401 (a wrong key) is not a gateway problem, and treating it as one hides it.
  */
 export const SOURCE_HEADER = "x-witness-source";
+
+/** Keep provider diagnostics useful without putting prompts or arbitrary response bodies in evidence. */
+function providerErrorDetails(status: number, headers: http.IncomingHttpHeaders, body: Buffer): Record<string, string | number> {
+  let parsed: any;
+  try {
+    const encoding = String(headers["content-encoding"] ?? "").toLowerCase();
+    const decoded = encoding === "gzip" ? gunzipSync(body, { maxOutputLength: 8192 })
+      : encoding === "deflate" ? inflateSync(body, { maxOutputLength: 8192 })
+      : encoding === "br" ? brotliDecompressSync(body, { maxOutputLength: 8192 }) : body;
+    parsed = JSON.parse(decoded.toString("utf-8"));
+  } catch { parsed = undefined; }
+  const err = parsed?.error ?? parsed;
+  const safe = (value: unknown, max = 160): string | undefined =>
+    typeof value === "string" && /^[\w .:/\[\]-]+$/.test(value) ? value.slice(0, max) : undefined;
+  const metadata: Record<string, string | number> = { providerStatus: status };
+  const errorType = safe(err?.type);
+  const errorCode = safe(err?.code);
+  const errorParam = safe(err?.param);
+  const requestId = safe(headers["request-id"] ?? headers["x-request-id"] ?? headers["anthropic-request-id"]);
+  if (errorType) metadata.providerErrorType = errorType;
+  if (errorCode) metadata.providerErrorCode = errorCode;
+  if (errorParam) metadata.providerErrorParam = errorParam;
+  if (requestId) metadata.providerRequestId = requestId;
+  metadata.diagnosticClass = status === 400 ? "invalid_request" : status === 401 || status === 403 ? "provider_auth" : status === 408 || status === 504 ? "timeout" : status === 429 ? "rate_limit" : status >= 500 ? "provider_failure" : "provider_rejection";
+  return metadata;
+}
 
 export interface WitnessProxyOptions {
   readonly sink: AuditSink;
@@ -335,11 +362,16 @@ export class WitnessProxy {
 
         const outputHasher = nodeCrypto.createHash("sha256");
         let responseBytes = 0;
+        const statusCode = upstreamRes.statusCode ?? 500;
+        let errorPreview = Buffer.alloc(0);
 
         // Stream response directly to client with zero memory accumulation
         upstreamRes.on("data", (chunk: Buffer) => {
           responseBytes += chunk.length;
           outputHasher.update(chunk);
+          if (statusCode >= 400 && errorPreview.length < 8192) {
+            errorPreview = Buffer.concat([errorPreview, chunk.subarray(0, 8192 - errorPreview.length)]);
+          }
           res.write(chunk);
         });
 
@@ -349,8 +381,8 @@ export class WitnessProxy {
           const inputHash = inputHasher.digest("hex");
           const outputHash = outputHasher.digest("hex");
 
-          const statusCode = upstreamRes.statusCode ?? 500;
           const outcome = statusCode >= 200 && statusCode < 400 ? "ok" : "failed";
+          const metadata = statusCode >= 400 ? providerErrorDetails(statusCode, upstreamRes.headers, errorPreview) : undefined;
 
           // Asynchronous fail-open sealing onto AuditSink
           try {
@@ -370,6 +402,7 @@ export class WitnessProxy {
                 inputHash,
                 outputHash,
               },
+              ...(metadata ? { metadata } : {}),
             });
 
             if (this.onSealed) {
@@ -556,6 +589,7 @@ export class WitnessProxy {
     // The model that actually answered, which can differ from the one requested (fallbacks, routing).
     const answeredBy = /"(?:model|modelVersion)"\s*:\s*"([^"]+)"/.exec(responseText.slice(0, 4096))?.[1] ?? modelName;
     const outputHash = nodeCrypto.createHash("sha256").update(upstream.body).digest("hex");
+    const responseMetadata = upstream.status >= 400 ? providerErrorDetails(upstream.status, upstream.headers, upstream.body) : undefined;
 
     const sealedResponse = await record(this.sink, {
       traceId,
@@ -570,6 +604,7 @@ export class WitnessProxy {
       model: answeredBy,
       latencyMs: Date.now() - startTime,
       payloadProof: { inputHash, outputHash },
+      ...(responseMetadata ? { metadata: responseMetadata } : {}),
     });
     this.onSealed?.(sealedResponse);
 
@@ -600,7 +635,6 @@ export class WitnessProxy {
     const outHeaders = { ...upstream.headers };
     delete outHeaders["content-length"];
     delete outHeaders["transfer-encoding"];
-    delete outHeaders["content-encoding"];
     res.writeHead(upstream.status, { ...outHeaders, "content-length": String(upstream.body.length), [SOURCE_HEADER]: "provider" });
     this.noteUpstreamStatus(upstream.status);
     res.end(upstream.body);
