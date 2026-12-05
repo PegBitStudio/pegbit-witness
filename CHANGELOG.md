@@ -8,6 +8,11 @@ All notable changes to PegBit Witness. Versions follow [semantic versioning](htt
 
 Evidence, timestamp receipts, policy history and accounts always carry over between versions.
 
+## [1.5.1] - 2026-12-06
+
+### Changed
+- **Console visual theme.** The console now shares the landing page's warm charcoal, copper and sage palette, with matching display typography and updated sign-in branding.
+
 ## [Unreleased]
 
 ## [1.5.0] - 2026-12-06

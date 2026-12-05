@@ -2,6 +2,13 @@
   "generated": "from CHANGELOG.md",
   "releases": [
     {
+      "version": "1.5.1",
+      "date": "2026-12-06",
+      "notes": [
+        "Console visual theme. The console now shares the landing page's warm charcoal, copper and sage palette, with matching display typography and updated sign-in branding."
+      ]
+    },
+    {
       "version": "1.5.0",
       "date": "2026-12-06",
       "notes": [
