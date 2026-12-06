@@ -34,10 +34,10 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-              # Keep trust scoped to this repository while allowing the
-              # event-specific subject suffix used by GitHub Actions.
+              # GitHub's subject includes stable owner/repository IDs in this
+              # organization; keep trust scoped to this exact repository.
               StringLike:
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:*
+                token.actions.githubusercontent.com:sub: repo:PegBitStudio@280218924/pegbit-witness@1439024106:*
       Policies:
         - PolicyName: DeployWitnessStaticSite
           PolicyDocument:

@@ -50,18 +50,6 @@ jobs:
       - name: Build static site
         run: npm run build
 
-      - name: Inspect OIDC claims (temporary)
-        run: |
-          node <<'NODE'
-          const url = `${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com`;
-          const response = await fetch(url, {
-            headers: { authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }
-          });
-          const { value } = await response.json();
-          const claims = JSON.parse(Buffer.from(value.split('.')[1], 'base64url').toString());
-          console.log(JSON.stringify({ sub: claims.sub, aud: claims.aud, repository: claims.repository, ref: claims.ref }));
-          NODE
-
       - name: Assume the site deployment role
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
