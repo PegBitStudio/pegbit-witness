@@ -1,0 +1,18 @@
+[
+  {
+    "ReadWriteType": "All",
+    "IncludeManagementEvents": true,
+    "DataResources": [],
+    "ExcludeManagementEventSources": []
+  },
+  {
+    "ReadWriteType": "All",
+    "IncludeManagementEvents": false,
+    "DataResources": [
+      {
+        "Type": "AWS::S3::Object",
+        "Values": ["arn:aws:s3:::witness-site-046497227642/"]
+      }
+    ]
+  }
+]
