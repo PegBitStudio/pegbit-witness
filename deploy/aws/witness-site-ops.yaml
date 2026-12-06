@@ -34,8 +34,9 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                # Keep trust scoped to this repository while allowing the
-                # event-specific subject suffix used by GitHub Actions.
+              # Keep trust scoped to this repository while allowing the
+              # event-specific subject suffix used by GitHub Actions.
+              StringLike:
                 token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:*
       Policies:
         - PolicyName: DeployWitnessStaticSite
