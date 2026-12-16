@@ -11,6 +11,7 @@ on:
       - 'proposal/**'
       - 'privacy/**'
       - 'terms/**'
+      - 'open-source/**'
       - 'verifier/**'
       - 'data/demo/**'
       - 'scripts/build-static.js'
