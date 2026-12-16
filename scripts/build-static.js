@@ -91,6 +91,7 @@ const vercelConfig = {
     { src: "/brief", dest: "/brief.html" },
     { src: "/proposal", dest: "/proposal.html" },
     { src: "/privacy", dest: "/privacy.html" },
+    { src: "/open-source", dest: "/open-source.html" },
     { handle: "filesystem" },
     // Anything else is a mistyped address: say so instead of showing the classic dashboard.
     { src: "/(.*)", status: 404, dest: "/404.html" }
