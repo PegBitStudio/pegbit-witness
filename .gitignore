@@ -64,3 +64,6 @@ docs/PegBit_Witness_Executive_One_Pager.html
 docs/PegBit_Witness_Day1_Onboarding_Checklist.md
 docs/partners/
 .kiro/
+
+# Compiled npm package output
+lib/

@@ -85,7 +85,7 @@ jobs:
             org.opencontainers.image.title=PegBit Witness
             org.opencontainers.image.description=Records, guards and proves AI agent actions
             org.opencontainers.image.vendor=PegBit Technologies LTD
-            org.opencontainers.image.licenses=LicenseRef-PegBit-Enterprise-Evaluation
+            org.opencontainers.image.licenses=Apache-2.0
 
       - name: Build and publish (with software bill of materials and provenance)
         id: build
@@ -127,3 +127,45 @@ jobs:
           flags=""
           [ "$PRERELEASE" = "true" ] && flags="--prerelease"
           gh release create "$GITHUB_REF_NAME" --title "PegBit Witness $VERSION" --notes-file notes.md $flags
+
+  # Package publishing. Each job runs only when switched on with a repository
+  # variable, so a release never fails because a registry is not set up yet.
+  publish-npm:
+    needs: release
+    if: ${{ vars.PUBLISH_NPM == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci --ignore-scripts
+      - run: npm run build:lib
+      - name: Publish @pegbit/witness
+        run: |
+          case "$(node -p "require('./package.json').version")" in *-*) TAG="--tag next" ;; *) TAG="" ;; esac
+          npm publish --access public --provenance $TAG
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  publish-pypi:
+    needs: release
+    if: ${{ vars.PUBLISH_PYPI == 'true' }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write   # PyPI trusted publishing: no password or token stored
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build && python -m build python
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist/

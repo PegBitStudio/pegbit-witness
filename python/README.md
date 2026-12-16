@@ -4,11 +4,11 @@ The tamper-evident evidence and control layer for enterprise AI.
 
 ## Installation
 
-> **Status:** not yet published to PyPI. Until it is, install from this repository:
+> Install from PyPI, or from this repository with `pip install ./python`.
 > `pip install ./python`
 
 ```bash
-pip install pegbit-witness   # once published
+pip install pegbit-witness
 ```
 
 ## Quickstart

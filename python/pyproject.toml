@@ -4,11 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pegbit-witness"
-version = "1.0.0"
+version = "1.5.1"
 description = "The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI"
 readme = "README.md"
-authors = [{ name = "PegBit Technologies Ltd.", email = "support@pegbit.com" }]
+authors = [{ name = "PegBit Technologies LTD (PegBit Studio)", email = "info@pegbitstudio.com" }]
 license = "Apache-2.0"
+license-files = ["LICENSE"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
@@ -19,4 +20,6 @@ requires-python = ">=3.9"
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/pegbit/witness"
+Homepage = "https://witness.pegbitstudio.com/open-source"
+Source = "https://github.com/PegBitStudio/pegbit-witness"
+Issues = "https://github.com/PegBitStudio/pegbit-witness/issues"
