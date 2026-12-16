@@ -44,7 +44,7 @@
     "rfc3161"
   ],
   "author": "PegBit Technologies LTD",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "Apache-2.0",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.5.0"
