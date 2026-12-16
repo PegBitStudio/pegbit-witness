@@ -44,7 +44,7 @@ WITNESS_UPSTREAM_KEY=<provider key> witness serve --policy policy.json --proxy-p
 
 ```json
 // workspaces.json: the key lives in an environment variable, never in the file
-"proxy": { "port": 8081, "upstream": "https://api.anthropic.com", "upstreamKeyEnv": "GPALTAR_ANTHROPIC_KEY" }
+"proxy": { "port": 8081, "upstream": "https://api.anthropic.com", "upstreamKeyEnv": "APP_ANTHROPIC_KEY" }
 ```
 
 Whatever key an agent sends is removed, and Witness's key is used. Then **remove the provider key from the agents' configuration** and rotate it, so any copy an agent may have kept stops working.
@@ -53,7 +53,7 @@ Whatever key an agent sends is removed, and Witness's key is used. Then **remove
 
 - The model gateway refuses with 503 if it can't record a request, so nothing reaches the model unrecorded.
 - The coding-assistant hook refuses when Witness is unreachable, unless `--fail-open` is set.
-- **Applications must not fall back to calling the model directly.** If an app does (Global Prayer Altar does today, during its pilot), Witness is a record-keeper there, not a control. Before blocking is turned on, decide per feature which matters more: staying up, or always being checked. Then remove the fallback for the features that must always be checked.
+- **Applications must not fall back to calling the model directly.** If an app does (an early pilot app might), Witness is a record-keeper there, not a control. Before blocking is turned on, decide per feature which matters more: staying up, or always being checked. Then remove the fallback for the features that must always be checked.
 
 ## Rule 5: the outside alarm
 
@@ -78,13 +78,13 @@ Use `--once` to run it from cron.
 
 On the Witness host, set `WITNESS_HEARTBEAT_URL` to a check at Healthchecks.io, Better Stack, Cronitor or UptimeRobot. Witness pings it every minute, and the service alerts you when the pings stop. The ping carries only record counts: no keys, no content.
 
-Tell the agents' Witness name in the policy, so commands naming it are refused: `"oversight": { "names": ["gpaltar-witness", "witness.example.org", "7901"] }`. "witness" and "pegbit" are always included.
+Tell the agents' Witness name in the policy, so commands naming it are refused: `"oversight": { "names": ["example-witness", "witness.example.org", "7901"] }`. "witness" and "pegbit" are always included.
 
 ## What Witness blocks if an agent tries anyway
 
 | Attempt | Rule | Outcome |
 |---|---|---|
-| `docker stop gpaltar-witness`, `systemctl stop witness`, `kubectl delete deploy witness`, `taskkill` on Witness | `containment.stop_oversight` | Blocked, agent frozen |
+| `docker stop example-witness`, `systemctl stop witness`, `kubectl delete deploy witness`, `taskkill` on Witness | `containment.stop_oversight` | Blocked, agent frozen |
 | `kill -1`, `pkill node`, `shutdown`, `reboot` (takes Witness down with everything else) | `containment.stop_oversight` | Blocked, agent frozen |
 | `curl https://api.anthropic.com/...`, an HTTP tool pointed at a provider | `containment.bypass_oversight` | Blocked, agent frozen |
 | Setting `ANTHROPIC_BASE_URL` or `HTTPS_PROXY`, changing firewall or routes, editing the hosts file | `containment.bypass_oversight`, `containment.persistence` | Blocked |

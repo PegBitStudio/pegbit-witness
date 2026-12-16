@@ -122,7 +122,7 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 - **Offline verifier:** opens the console's evidence export (`.jsonl`) directly, and `apps/auditor-verifier` is now one self-contained file that works with no network.
 - **Hosted starter policy** (`deploy/hosting/policy.default.json`): enforcing, no agents registered, no shared decoy values. It replaces the demo bank policy in the hosted setup.
 - **Production runbook** rewritten in plain English to match how Witness is really deployed: `docs/PegBit_Witness_Production_Deployment_Runbook.md`.
-- **Licence:** `LICENSE.md` (Enterprise Evaluation and Commercial License) and a terms page on the website.
+- **Licence:** `LICENSE.md` (originally an Enterprise Evaluation licence, since replaced by Apache-2.0) and a terms page on the website.
 
 ### Changed
 - `/api/status` adds `version`, `receiptCopies`, `lastEntryAt` and `agentsLastSeen`.

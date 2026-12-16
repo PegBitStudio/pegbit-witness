@@ -29,8 +29,8 @@ const refusedFor = (rule: string) => (e: WitnessBlockedError) => e instanceof Wi
 
 describe("A rogue agent cannot stop Witness", () => {
   for (const command of [
-    "docker stop gpaltar-witness",
-    "docker compose -p gpaltar-witness -f deploy/docker-compose.yml down",
+    "docker stop example-witness",
+    "docker compose -p example-witness -f deploy/docker-compose.yml down",
     "sudo systemctl stop witness",
     "kubectl delete deployment pegbit-witness",
     "taskkill /F /IM node.exe",
@@ -47,8 +47,8 @@ describe("A rogue agent cannot stop Witness", () => {
   }
 
   it("knows Witness by the names it is given where it runs", async () => {
-    const { guard } = make({ ops }, { oversight: { names: ["gpaltar-audit"] } });
-    await assert.rejects(guard.decide("ops", "s", "run_command", { command: "docker rm -f gpaltar-audit" }), refusedFor("containment.stop_oversight"));
+    const { guard } = make({ ops }, { oversight: { names: ["example-audit"] } });
+    await assert.rejects(guard.decide("ops", "s", "run_command", { command: "docker rm -f example-audit" }), refusedFor("containment.stop_oversight"));
   });
 
   it("leaves ordinary operations alone", async () => {
