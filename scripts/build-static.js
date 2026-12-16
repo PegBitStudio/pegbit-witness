@@ -48,6 +48,8 @@ function stageOutput(targetDir) {
   copyDir(path.join(rootDir, "privacy"), path.join(targetDir, "privacy"));
   fs.copyFileSync(path.join(rootDir, "terms", "index.html"), path.join(targetDir, "terms.html"));
   copyDir(path.join(rootDir, "terms"), path.join(targetDir, "terms"));
+  fs.copyFileSync(path.join(rootDir, "open-source", "index.html"), path.join(targetDir, "open-source.html"));
+  copyDir(path.join(rootDir, "open-source"), path.join(targetDir, "open-source"));
   fs.copyFileSync(path.join(rootDir, "robots.txt"), path.join(targetDir, "robots.txt"));
   fs.copyFileSync(path.join(rootDir, "sitemap.xml"), path.join(targetDir, "sitemap.xml"));
   copyDir(path.join(rootDir, "assets"), path.join(targetDir, "assets"));
@@ -89,6 +91,7 @@ const vercelConfig = {
     { src: "/brief", dest: "/brief.html" },
     { src: "/proposal", dest: "/proposal.html" },
     { src: "/privacy", dest: "/privacy.html" },
+    { src: "/open-source", dest: "/open-source.html" },
     { handle: "filesystem" },
     // Anything else is a mistyped address: say so instead of showing the classic dashboard.
     { src: "/(.*)", status: 404, dest: "/404.html" }

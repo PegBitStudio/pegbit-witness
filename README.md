@@ -6,6 +6,26 @@
 
 PegBit Witness sits beside any enterprise AI deployment—whether built on OpenAI, Anthropic, Google, open-source models, or custom autonomous agents—to maintain a tamper-evident, cryptographically sealed record of every prompt, completion, tool call, and decision.
 
+> **Open source.** PegBit Witness is a PegBit Studio product, released under the [Apache License 2.0](LICENSE). Free to use, modify and share. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+### Quick start
+
+```bash
+git clone https://github.com/PegBitStudio/pegbit-witness.git
+cd pegbit-witness
+npm install
+npm test            # run the test suite
+npm run build       # build the static site
+```
+
+Run the demo and see the sections below for the server, policy files, Python SDK and the offline verifier. Put your own keys in a local `.env` file (never commit it; it is git-ignored). Copy `deploy/hosting/.env.example` as a starting point.
+
+## License
+
+Apache-2.0. Copyright 2026 PegBit Technologies LTD (PegBit Studio). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+---
+
 ---
 
 ## 1. Why PegBit Witness Exists
@@ -84,7 +104,6 @@ PegBit Witness sits beside any enterprise AI deployment—whether built on OpenA
     ├── PegBit_Witness_Executive_One_Pager.html     # Institutional executive fact sheet
     ├── PegBit_Witness_Outreach_Sequence.md        # Banking, Healthcare & Insurance sales outbound
     ├── PegBit_Witness_Day1_Onboarding_Checklist.md # Enterprise DevOps onboarding guide
-    ├── PegBit_Witness_Pilot_Playbook.md           # 30-day proof of value rollout playbook
     ├── PegBit_Witness_Enterprise_Proposal_v2.0.md  # Commercial client proposal
     ├── PegBit_Witness_Enterprise_Proposal_v2.0.html# Client presentation proposal
     └── PegBit_Witness_Strategy_v1.0.md             # Internal positioning strategy

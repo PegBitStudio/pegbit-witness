@@ -12,10 +12,10 @@ Parameters:
     AllowedPattern: '[A-Za-z0-9_.-]+'
   SiteBucketName:
     Type: String
-    Default: witness-site-046497227642
+    Default: YOUR-SITE-BUCKET
   CloudFrontDistributionId:
     Type: String
-    Default: E2JQWY9RDFGZ1M
+    Default: YOUR-CLOUDFRONT-DISTRIBUTION-ID
 
 Resources:
   GitHubSiteDeployRole:

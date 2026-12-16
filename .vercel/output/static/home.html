@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PegBit Witness™ — Evidence and Control for AI Agents</title>
-<meta name="description" content="PegBit Witness sits between AI agents and their tools. It decides each tool call before it runs, stops unsafe actions, keeps people in control, and records everything in a tamper-evident log anyone can check offline. In pilot now.">
+<meta name="description" content="PegBit Witness sits between AI agents and their tools. It decides each tool call before it runs, stops unsafe actions, keeps people in control, and records everything in a tamper-evident log anyone can check offline. Open source under Apache-2.0, from PegBit Studio.">
 <link rel="canonical" href="https://witness.pegbitstudio.com/">
 <meta name="theme-color" content="#0b0e0e">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PegBit Witness">
 <meta property="og:title" content="PegBit Witness — Evidence and Control for AI Agents">
-<meta property="og:description" content="PegBit Witness sits between AI agents and their tools. It decides each tool call before it runs, stops unsafe actions, keeps people in control, and records everything in a tamper-evident log anyone can check offline. In pilot now.">
+<meta property="og:description" content="PegBit Witness sits between AI agents and their tools. It decides each tool call before it runs, stops unsafe actions, keeps people in control, and records everything in a tamper-evident log anyone can check offline. Open source under Apache-2.0, from PegBit Studio.">
 <meta property="og:url" content="https://witness.pegbitstudio.com/">
 <meta property="og:image" content="https://witness.pegbitstudio.com/assets/og-image.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="PegBit Witness — Evidence and Control for AI Agents">
-<meta name="twitter:description" content="PegBit Witness sits between AI agents and their tools. It decides each tool call before it runs, stops unsafe actions, keeps people in control, and records everything in a tamper-evident log anyone can check offline. In pilot now.">
+<meta name="twitter:description" content="PegBit Witness sits between AI agents and their tools. It decides each tool call before it runs, stops unsafe actions, keeps people in control, and records everything in a tamper-evident log anyone can check offline. Open source under Apache-2.0, from PegBit Studio.">
 <meta name="twitter:image" content="https://witness.pegbitstudio.com/assets/og-image.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23e5a051'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%230b0e0e' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -860,7 +860,7 @@
     </a>
     <div class="badge-status">
       <span class="dot"></span>
-      <span>IN PILOT</span>
+      <span>OPEN SOURCE</span>
     </div>
     <nav class="header-nav">
       <a href="#features">Capabilities</a>
@@ -868,6 +868,7 @@
       <a href="#sandbox">Simulator</a>
       <a href="/brief">Executive Brief</a>
       <a href="/verifier">Offline Verifier</a>
+      <a href="/open-source">Open Source</a>
       <a href="/console/" class="btn-nav">Open Console →</a>
     </nav>
   </header>
@@ -894,7 +895,7 @@
       </a>
       <a class="btn secondary" href="mailto:info@pegbitstudio.com?subject=Witness%20pilot">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-        Talk about a pilot
+        Get in touch
       </a>
     </div>
     <p class="hero-note"><strong>Demo data is fictional.</strong> The public console is a sample workspace. To see your real activity, sign in to Witness running in your own environment.</p>
@@ -934,7 +935,7 @@
   </div>
 
   <div class="status-strip">
-    <span><strong>In pilot.</strong> The core record, guard, approvals, and verifier are being piloted. Other modules are early prototypes.</span>
+    <span><strong>Open source.</strong> The core record, guard, approvals, and verifier are built and free to use under Apache-2.0. Other modules are early prototypes.</span>
     <span><strong>Start in watch-only mode.</strong> Review and tune policy before enabling enforcement.</span>
     <span><strong>Your environment, your activity.</strong> The public console uses sample records; real events require signing in to your own deployment.</span>
   </div>
@@ -1299,7 +1300,7 @@
   <section class="quickstart-section">
     <span class="section-tag">How Agents Connect</span>
     <h2 class="section-title">Three Ways To Plug In</h2>
-    <p class="section-desc">Examples from the product. The SDKs and container images are not on public registries yet: pilot customers receive them with assisted set-up.</p>
+    <p class="section-desc">Examples from the product. Get the source on GitHub and follow the README to run it. Packages are not on public registries yet.</p>
     <div class="code-deck">
       <div class="code-bar">
         <div class="code-tabs">
@@ -1372,7 +1373,7 @@ curl https://witness.yourdomain.com/api/verify -H "Authorization: Bearer $WITNES
     <div class="faq">
       <details>
         <summary>Is Witness in production?</summary>
-        <p>Witness is in pilot. The core product (the sealed record, blocking, approvals and the offline verifier) is built and being piloted. Other modules, such as testing, grounding and routing, are early prototypes.</p>
+        <p>Witness is open source (Apache-2.0) and still early. The core product (the sealed record, blocking, approvals and the offline verifier) is built. Other modules, such as testing, grounding and routing, are early prototypes.</p>
       </details>
       <details>
         <summary>Where does my data go?</summary>
@@ -1392,7 +1393,7 @@ curl https://witness.yourdomain.com/api/verify -H "Authorization: Bearer $WITNES
       </details>
       <details>
         <summary>Can I try it?</summary>
-        <p>Yes. The public console is a no-login demo with fictional sample data. To see your own activity, sign in to Witness running in your environment. To try it with your agents, ask about a pilot.</p>
+        <p>Yes. The public console is a no-login demo with fictional sample data. To see your own activity, sign in to Witness running in your environment. To try it with your agents, clone the repo from GitHub and follow the README.</p>
       </details>
     </div>
   </section>
@@ -1405,7 +1406,7 @@ curl https://witness.yourdomain.com/api/verify -H "Authorization: Bearer $WITNES
     </p>
     <div style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap;">
       <a class="btn primary" href="/console/">Open the Console (Sample Data) →</a>
-      <a class="btn secondary" href="mailto:info@pegbitstudio.com?subject=Witness%20pilot">Ask About A Pilot</a>
+      <a class="btn secondary" href="mailto:info@pegbitstudio.com?subject=Witness%20pilot">Get in touch</a>
       <a class="btn secondary" href="/brief">Read The Brief</a>
     </div>
   </section>
@@ -1419,7 +1420,7 @@ curl https://witness.yourdomain.com/api/verify -H "Authorization: Bearer $WITNES
           <span style="font-size:16px;">PegBit Witness™</span>
         </div>
         <p style="color:var(--text-3);max-width:320px;font-size:13px;line-height:1.5;">
-          A tamper-evident evidence and control layer for AI agents, for security, risk and legal teams. In pilot now.
+          A tamper-evident evidence and control layer for AI agents, for security, risk and legal teams. Open source under Apache-2.0, from PegBit Studio.
         </p>
       </div>
       <div class="footer-col">
@@ -1444,15 +1445,16 @@ curl https://witness.yourdomain.com/api/verify -H "Authorization: Bearer $WITNES
         <h5>Company</h5>
         <ul>
           <li><a href="mailto:info@pegbitstudio.com">Contact</a></li>
-          <li><a href="mailto:info@pegbitstudio.com?subject=Witness%20pilot">Ask About A Pilot</a></li>
+          <li><a href="mailto:info@pegbitstudio.com?subject=Witness%20pilot">Get in touch</a></li>
+          <li><a href="/open-source">Open Source</a></li>
           <li><a href="/privacy">Privacy</a></li>
           <li><a href="/terms">Terms</a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 PegBit Technologies LTD · PegBit Witness™ · All Rights Reserved.</span>
-      <span>In pilot · Sample data only on this site</span>
+      <span>© 2026 PegBit Technologies LTD · PegBit Witness™ · Open source under Apache-2.0 · A PegBit Studio product</span>
+      <span>Sample data only on this site</span>
     </div>
   </footer>
 </div>

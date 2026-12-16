@@ -1,13 +1,13 @@
 {
   "name": "@pegbit/witness",
   "version": "1.5.1",
-  "description": "The Cryptographic Evidence & Non-Repudiation Layer for Enterprise AI",
+  "description": "Open source tamper-evident evidence and control layer for enterprise AI agents",
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
   "bin": {
-    "witness": "./src/cli.ts",
-    "witness-gate": "./src/ci-gate.ts",
+    "witness": "./lib/cli.js",
+    "witness-gate": "./lib/ci-gate.js",
     "witness-hook": "./hooks/witness-hook.mjs"
   },
   "scripts": {
@@ -31,7 +31,9 @@
     "demo:tamper": "node --env-file-if-exists=.env.local --experimental-strip-types examples/demo/tamper.ts",
     "serve:witness": "node --env-file-if-exists=.env.local --experimental-strip-types src/cli.ts serve",
     "docker:up": "docker compose -f deploy/docker-compose.yml up -d --build",
-    "docker:down": "docker compose -f deploy/docker-compose.yml down"
+    "docker:down": "docker compose -f deploy/docker-compose.yml down",
+    "build:lib": "tsc -p tsconfig.build.json && node -e \"require('fs').copyFileSync('src/detector-model.json','lib/detector-model.json')\"",
+    "prepublishOnly": "npm run typecheck && npm run build:lib"
   },
   "keywords": [
     "ai-governance",
@@ -43,13 +45,43 @@
     "merkle-tree",
     "rfc3161"
   ],
-  "author": "PegBit Technologies LTD",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "PegBit Technologies LTD (PegBit Studio)",
+  "license": "Apache-2.0",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.5.0"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/",
+    "hooks/",
+    "examples/coding-agents/",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PegBitStudio/pegbit-witness.git"
+  },
+  "homepage": "https://witness.pegbitstudio.com/open-source",
+  "bugs": {
+    "url": "https://github.com/PegBitStudio/pegbit-witness/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

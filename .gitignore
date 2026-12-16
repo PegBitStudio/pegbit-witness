@@ -53,3 +53,17 @@ data/users.json
 docs/*.mp4
 docs/*.mp3
 build_video_frames/
+
+# Private business documents (kept locally, not published)
+docs/PegBit_Witness_Strategy_v1.0.md
+docs/PegBit_Witness_Outreach_Sequence.md
+docs/PegBit_Witness_Pilot_Playbook.md
+docs/PegBit_Witness_Pitch_v1.0.html
+docs/PegBit_Witness_Enterprise_Proposal_v2.0.*
+docs/PegBit_Witness_Executive_One_Pager.html
+docs/PegBit_Witness_Day1_Onboarding_Checklist.md
+docs/partners/
+.kiro/
+
+# Compiled npm package output
+lib/

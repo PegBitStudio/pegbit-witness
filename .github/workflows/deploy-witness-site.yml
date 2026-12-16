@@ -11,6 +11,7 @@ on:
       - 'proposal/**'
       - 'privacy/**'
       - 'terms/**'
+      - 'open-source/**'
       - 'verifier/**'
       - 'data/demo/**'
       - 'scripts/build-static.js'
@@ -59,7 +60,7 @@ jobs:
           mask-aws-account-id: true
 
       - name: Sync site files to S3
-        run: aws s3 sync .vercel/output/static s3://witness-site-046497227642
+        run: aws s3 sync .vercel/output/static s3://${{ vars.WITNESS_SITE_BUCKET }}
 
       - name: Clear the CloudFront cache
-        run: aws cloudfront create-invalidation --distribution-id E2JQWY9RDFGZ1M --paths '/*'
+        run: aws cloudfront create-invalidation --distribution-id ${{ vars.WITNESS_SITE_DISTRIBUTION_ID }} --paths '/*'
