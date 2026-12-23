@@ -1,0 +1,39 @@
+# PegBit Witness — one command:
+#   docker compose -f deploy/docker-compose.yml up -d
+# Then open http://localhost:3001 and point your agents' model base URL at http://localhost:8080.
+# Uses the published image (WITNESS_VERSION, default the latest release). Add --build to build this checkout instead.
+services:
+  witness:
+    image: ghcr.io/pegbitstudio/witness:${WITNESS_VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: pegbit-witness
+    restart: unless-stopped
+    ports:
+      # Bound to this machine only. Put a TLS reverse proxy in front before exposing further.
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Required: the server refuses to start open to the network without a key.
+      - WITNESS_API_KEY=${WITNESS_API_KEY:?set WITNESS_API_KEY (16+ random characters) in deploy/.env}
+      - WITNESS_SLACK_WEBHOOK=${WITNESS_SLACK_WEBHOOK:-}
+      - WITNESS_TEAMS_WEBHOOK=${WITNESS_TEAMS_WEBHOOK:-}
+      - WITNESS_SPLUNK_HEC_URL=${WITNESS_SPLUNK_HEC_URL:-}
+      - WITNESS_SPLUNK_HEC_TOKEN=${WITNESS_SPLUNK_HEC_TOKEN:-}
+      - WITNESS_SYSLOG=${WITNESS_SYSLOG:-}
+      - WITNESS_ALERT_WEBHOOK=${WITNESS_ALERT_WEBHOOK:-}
+      - WITNESS_ALERT_FILE=/data/witness/alerts.jsonl
+      - WITNESS_DASHBOARD_URL=http://localhost:3001
+      # TRIAL ONLY: lets the server start with the demo policy (a fictional bank). Delete this line and mount your own policy for real use.
+      - WITNESS_TRIAL_POLICY=1
+    volumes:
+      - witness-evidence:/data/witness
+      # For anything real, mount your own policy and remove WITNESS_TRIAL_POLICY above:
+      # - ./policy.json:/etc/witness/policy.json:ro
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  witness-evidence:
+    name: pegbit-witness-evidence

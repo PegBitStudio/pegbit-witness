@@ -1,0 +1,171 @@
+name: Release
+
+# Push a tag like v1.1.0 to publish that version. The image is built once,
+# tested, signed and published; every server then downloads the same image.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write      # create the GitHub release
+  packages: write      # publish to ghcr.io
+  id-token: write      # keyless signing (Sigstore)
+  attestations: write
+
+# Docker and cosign require lowercase registry repository names
+env:
+  IMAGE: ghcr.io/pegbitstudio/witness
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: The tag must match package.json
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "Tag v$TAG does not match package.json version $PKG" >&2
+            exit 1
+          fi
+          grep -q "^## \[$PKG\]" CHANGELOG.md || { echo "CHANGELOG.md has no section for $PKG" >&2; exit 1; }
+          echo "VERSION=$PKG" >> "$GITHUB_ENV"
+          # Pre-releases (1.2.0-rc.1) are never tagged "latest".
+          case "$PKG" in *-*) echo "PRERELEASE=true" >> "$GITHUB_ENV" ;; *) echo "PRERELEASE=false" >> "$GITHUB_ENV" ;; esac
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests
+        env:
+          PYTHONPATH: python
+        run: npm run test:all
+
+      - name: Set up QEMU (for arm64)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Sign in to GitHub's container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ env.PRERELEASE == 'false' }}
+            type=raw,value=latest,enable=${{ env.PRERELEASE == 'false' }}
+          # Without these, the image shows the repository name, no description and no licence.
+          labels: |
+            org.opencontainers.image.title=PegBit Witness
+            org.opencontainers.image.description=Records, guards and proves AI agent actions
+            org.opencontainers.image.vendor=PegBit Technologies LTD
+            org.opencontainers.image.licenses=Apache-2.0
+
+      - name: Build and publish (with software bill of materials and provenance)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            WITNESS_VERSION=${{ env.VERSION }}
+            WITNESS_COMMIT=${{ github.sha }}
+          sbom: true
+          provenance: mode=max
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign the image
+        run: cosign sign --yes "${IMAGE}@${{ steps.build.outputs.digest }}"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # This version's section of CHANGELOG.md becomes the release notes.
+          awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          {
+            echo ""
+            echo "### Image"
+            echo '```'
+            echo "${IMAGE}:${VERSION}"
+            echo "${IMAGE}@${{ steps.build.outputs.digest }}"
+            echo '```'
+            echo "Check the signature before deploying: see docs/UPDATING.md."
+          } >> notes.md
+          flags=""
+          [ "$PRERELEASE" = "true" ] && flags="--prerelease"
+          gh release create "$GITHUB_REF_NAME" --title "PegBit Witness $VERSION" --notes-file notes.md $flags
+
+  # Package publishing. Each job runs only when switched on with a repository
+  # variable, so a release never fails because a registry is not set up yet.
+  publish-npm:
+    needs: release
+    if: ${{ vars.PUBLISH_NPM == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci --ignore-scripts
+      - run: npm run build:lib
+      - name: Publish @pegbit/witness
+        run: |
+          case "$(node -p "require('./package.json').version")" in *-*) TAG="--tag next" ;; *) TAG="" ;; esac
+          npm publish --access public --provenance $TAG
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  publish-pypi:
+    needs: release
+    if: ${{ vars.PUBLISH_PYPI == 'true' }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write   # PyPI trusted publishing: no password or token stored
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build && python -m build python
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist/

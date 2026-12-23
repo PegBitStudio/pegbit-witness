@@ -1,0 +1,74 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build Outputs
+build/
+*.egg-info/
+python/dist/
+python/build/
+python/*.egg-info/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# Cryptographic Keys & Secrets (Never commit private keys)
+keys/
+*.pem
+*.key
+.env
+.env.local
+.env.*.local
+# Demo decoy credentials (not real) are part of the demo
+!examples/demo/workspace/.env
+
+# Local Flight Recorder & Temporary Data
+.witness/
+data/test_*
+data/demo/live_tampered_attack.jsonl
+*.log
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Live demo evidence and outbox
+data/live/
+data/live_*/
+examples/demo/workspace/outbox/
+
+# Named accounts: password hashes and authenticator secrets
+data/users.json
+*.users.json
+
+# Media walkthroughs and audio
+docs/*.mp4
+docs/*.mp3
+build_video_frames/
+
+# Private business documents (kept locally, not published)
+docs/PegBit_Witness_Strategy_v1.0.md
+docs/PegBit_Witness_Outreach_Sequence.md
+docs/PegBit_Witness_Pilot_Playbook.md
+docs/PegBit_Witness_Pitch_v1.0.html
+docs/PegBit_Witness_Enterprise_Proposal_v2.0.*
+docs/PegBit_Witness_Executive_One_Pager.html
+docs/PegBit_Witness_Day1_Onboarding_Checklist.md
+docs/partners/
+.kiro/
+
+# Compiled npm package output
+lib/
+docs/PegBit_Witness_Technical_Briefing.html
+docs/witness-study-guide.html
+
+# Internal business files: kept on this computer only, never published
+private-docs/

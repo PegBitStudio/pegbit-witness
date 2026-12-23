@@ -1,0 +1,75 @@
+name: Deploy Witness static site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'home/**'
+      - 'console/**'
+      - 'assets/**'
+      - 'brief/**'
+      - 'proposal/**'
+      - 'privacy/**'
+      - 'terms/**'
+      - 'open-source/**'
+      - 'security/**'
+      - 'verifier/**'
+      - 'data/demo/**'
+      - 'scripts/build-static.js'
+      - 'scripts/release-feed.js'
+      - 'scripts/site-headers.js'
+      - 'CHANGELOG.md'
+      - '404.html'
+      - 'robots.txt'
+      - 'sitemap.xml'
+      - 'deploy/aws/witness-site-ops.yaml'
+      - '.github/workflows/deploy-witness-site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: witness-site-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Build static site
+        run: npm run build
+
+      - name: Assume the site deployment role
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.WITNESS_SITE_DEPLOY_ROLE_ARN }}
+          role-session-name: witness-site-${{ github.run_id }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Sync site files to S3
+        run: aws s3 sync .vercel/output/static s3://${{ vars.WITNESS_SITE_BUCKET }}
+
+      # CloudFront only maps the older pages (/brief, /terms ...) to their files. Publish these
+      # two under their short addresses as well, so links without a final slash also work.
+      - name: Publish short addresses
+        run: |
+          for page in open-source security; do
+            aws s3 cp ".vercel/output/static/$page.html" "s3://${{ vars.WITNESS_SITE_BUCKET }}/$page" --content-type "text/html; charset=utf-8"
+          done
+
+      - name: Clear the CloudFront cache
+        run: aws cloudfront create-invalidation --distribution-id ${{ vars.WITNESS_SITE_DISTRIBUTION_ID }} --paths '/*'

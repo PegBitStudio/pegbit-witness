@@ -1,0 +1,89 @@
+{
+  "version": 3,
+  "routes": [
+    {
+      "src": "/(.*)",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+        "X-Frame-Options": "DENY",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Cross-Origin-Opener-Policy": "same-origin"
+      },
+      "continue": true
+    },
+    {
+      "src": "/",
+      "dest": "/home.html"
+    },
+    {
+      "src": "/console",
+      "status": 308,
+      "headers": {
+        "Location": "/console/"
+      }
+    },
+    {
+      "src": "/dashboard",
+      "status": 308,
+      "headers": {
+        "Location": "/console/"
+      }
+    },
+    {
+      "src": "/demo",
+      "status": 308,
+      "headers": {
+        "Location": "/console/"
+      }
+    },
+    {
+      "src": "/classic",
+      "status": 308,
+      "headers": {
+        "Location": "/console/"
+      }
+    },
+    {
+      "src": "/verifier",
+      "dest": "/verifier.html"
+    },
+    {
+      "src": "/brief",
+      "dest": "/brief.html"
+    },
+    {
+      "src": "/proposal",
+      "status": 308,
+      "headers": {
+        "Location": "/open-source/"
+      }
+    },
+    {
+      "src": "/privacy",
+      "dest": "/privacy.html"
+    },
+    {
+      "src": "/open-source",
+      "dest": "/open-source.html"
+    },
+    {
+      "src": "/security",
+      "dest": "/security.html"
+    },
+    {
+      "src": "/terms",
+      "dest": "/terms.html"
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "status": 404,
+      "dest": "/404.html"
+    }
+  ]
+}

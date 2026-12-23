@@ -1,0 +1,37 @@
+# Console and API on 443; each workspace's model gateway on its own HTTPS port.
+(security) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Frame-Options DENY
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cross-Origin-Opener-Policy same-origin
+		-Server
+	}
+}
+
+{$WITNESS_DOMAIN} {
+	import security
+	reverse_proxy witness:3001 {
+		# Live event stream: send events as they happen.
+		flush_interval -1
+	}
+}
+
+# Model gateway for workspace "acme": agents use https://{$WITNESS_DOMAIN}:8443 as their model base URL.
+{$WITNESS_DOMAIN}:8443 {
+	import security
+	reverse_proxy witness:8081 {
+		flush_interval -1
+	}
+}
+
+# Model gateway for workspace "globex".
+{$WITNESS_DOMAIN}:8444 {
+	import security
+	reverse_proxy witness:8082 {
+		flush_interval -1
+	}
+}

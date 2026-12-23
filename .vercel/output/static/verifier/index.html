@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline Verifier — PegBit Witness™</title>
+<meta name="description" content="Check a PegBit Witness evidence export in your browser. Nothing is uploaded and no account is needed.">
+<link rel="canonical" href="https://witness.pegbitstudio.com/verifier">
+<meta name="theme-color" content="#07090e">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PegBit Witness">
+<meta property="og:title" content="Offline Verifier — PegBit Witness™">
+<meta property="og:description" content="Check a PegBit Witness evidence export in your browser. Nothing is uploaded and no account is needed.">
+<meta property="og:url" content="https://witness.pegbitstudio.com/verifier">
+<meta property="og:image" content="https://witness.pegbitstudio.com/assets/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d76f7'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<div class="glow-mesh"></div>
+<div class="wrap">
+  <header class="site-header">
+    <a href="/" class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6d76f7"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>PegBit Witness™</span>
+    </a>
+    <div class="badge-status"><span class="dot"></span><span>OPEN SOURCE</span></div>
+    <nav class="header-nav">
+      <a href="/#features">Capabilities</a>
+      <a href="/#video">Demo Video</a>
+      <a href="/brief">Brief</a>
+      <a href="/verifier" aria-current="page">Offline Verifier</a>
+      <a href="/console/" class="btn-nav">Open Console →</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="page-hero">
+      <span class="page-tag">Offline Verifier</span>
+      <h1>Check An Evidence Export</h1>
+      <p class="page-lead">Load an evidence export and this page recomputes every SHA-256 hash in your browser. Nothing is uploaded. No account and no Witness server.</p>
+    </section>
+
+    <div class="dropzone" id="dropzone">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+      <p>Drop your evidence export here (.jsonl or .json)</p>
+      <span>or click to browse your files</span>
+      <input type="file" id="fileInput" accept=".jsonl,.json,.txt" style="display:none">
+    </div>
+
+    <div class="btn-row">
+      <button id="verifyBtn">Verify Chain</button>
+      <button id="sampleBtn">Load Sample Chain</button>
+      <button id="tamperBtn">Change One Entry (Test)</button>
+      <button id="clearBtn">Clear</button>
+    </div>
+
+    <textarea id="rawJson" placeholder="Or paste the export here: one JSON entry per line, or a JSON array."></textarea>
+
+    <div class="verdict-box" id="verdictBox">
+      <div class="verdict-title" id="verdictTitle"></div>
+      <div class="verdict-meta" id="verdictMeta"></div>
+      <ul class="checks-list" id="checksList"></ul>
+    </div>
+
+    <p class="verifier-note">This page checks the hash chain: every link, every sequence number and every SHA-256 hash. It does not check timestamp receipts. It uses your browser's built-in Web Crypto and has no other dependencies, so you can save the page and use it with no network.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <div class="brand" style="margin-bottom:12px;">
+          <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6d76f7"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span style="font-size:16px;">PegBit Witness™</span>
+        </div>
+        <p style="color:var(--text-3);max-width:320px;font-size:13px;line-height:1.5;">
+          A tamper-evident evidence and control layer for AI agents, for security, risk and legal teams. Open source under Apache-2.0, from PegBit Studio.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h5>Product</h5>
+        <ul>
+          <li><a href="/console/">Console (sample data)</a></li>
+          <li><a href="/verifier">Offline Verifier</a></li>
+          <li><a href="/#video">Demo Video</a></li>
+          <li><a href="/#sandbox">Simulator</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Learn More</h5>
+        <ul>
+          <li><a href="/#how">How It Works</a></li>
+          <li><a href="/#faq">Questions</a></li>
+          <li><a href="/brief">Brief</a></li>
+          <li><a href="/security/">Security</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Project</h5>
+        <ul>
+          <li><a href="mailto:info@pegbitstudio.com">Contact</a></li>
+          <li><a href="https://github.com/PegBitStudio/pegbit-witness">GitHub</a></li>
+          <li><a href="/open-source/">Open Source</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/terms">Terms</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 PegBit Technologies LTD · PegBit Witness™ · Open source under Apache-2.0 · A PegBit Studio product</span>
+      <span>Sample data only on this site</span>
+    </div>
+  </footer>
+</div>
+<script>
+const GENESIS = "genesis";
+
+function canonical(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  const entries = Object.entries(value)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+}
+
+async function sha256(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function hashEntry(entry, seq, prevHash) {
+  return sha256(canonical({ entry, seq, prevHash }));
+}
+
+async function verifyChain(entries) {
+  const checks = [];
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return { ok: false, error: "Empty or invalid chain format.", checks };
+  }
+
+  let previous = null;
+
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (!e.seal) {
+      checks.push({ name: `Block #${i}: Seal present`, ok: false });
+      return { ok: false, error: `Block #${i} is missing a cryptographic seal.`, checks };
+    }
+
+    const expectedSeq = previous ? previous.seal.seq + 1 : 0;
+    const expectedPrev = previous ? previous.seal.hash : GENESIS;
+
+    // Sequence Check
+    if (e.seal.seq !== expectedSeq) {
+      checks.push({ name: `Block #${i}: Sequence Continuity (expected ${expectedSeq}, got ${e.seal.seq})`, ok: false });
+      return { ok: false, error: `Sequence gap detected at block #${i}! Chain is broken.`, checks };
+    }
+
+    // PrevHash Check
+    if (e.seal.prevHash !== expectedPrev) {
+      checks.push({ name: `Block #${i}: Chain Link Integrity`, ok: false });
+      return { ok: false, error: `Previous hash mismatch at block #${i}! Chain was severed or spliced.`, checks };
+    }
+
+    // Content Rehash Check
+    const { seal, ...content } = e;
+    const computedHash = await hashEntry(content, e.seal.seq, e.seal.prevHash);
+    if (computedHash !== e.seal.hash) {
+      checks.push({ name: `Block #${i}: Content Hash Recomputation (SHA-256)`, ok: false });
+      return { ok: false, error: `Content altered at block #${i} after sealing! Data tampering detected.`, checks };
+    }
+
+    previous = e;
+  }
+
+  checks.push({ name: `Genesis Block Anchored (seq 0 == 'genesis')`, ok: true });
+  checks.push({ name: `Sequence Continuity (0 to ${entries.length - 1})`, ok: true });
+  checks.push({ name: `Deterministic Canonical Hashes Recomputed (${entries.length} blocks)`, ok: true });
+  checks.push({ name: `Cryptographic Seals Verified Unbroken`, ok: true });
+
+  return { ok: true, count: entries.length, checks };
+}
+
+// An evidence export from the console is JSON Lines (one entry per line); a bundle is a JSON array.
+function parseEvidence(text) {
+  const s = text.trim();
+  try {
+    return JSON.parse(s);
+  } catch (err) {
+    const lines = s.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) throw err;
+    return lines.map((l) => JSON.parse(l));
+  }
+}
+
+// UI Handlers
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+const rawJson = document.getElementById("rawJson");
+const verifyBtn = document.getElementById("verifyBtn");
+const sampleBtn = document.getElementById("sampleBtn");
+const tamperBtn = document.getElementById("tamperBtn");
+const clearBtn = document.getElementById("clearBtn");
+const verdictBox = document.getElementById("verdictBox");
+const verdictTitle = document.getElementById("verdictTitle");
+const verdictMeta = document.getElementById("verdictMeta");
+const checksList = document.getElementById("checksList");
+
+dropzone.onclick = () => fileInput.click();
+fileInput.onchange = (e) => {
+  const file = e.target.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      rawJson.value = evt.target.result;
+      runVerification();
+    };
+    reader.readAsText(file);
+  }
+};
+
+dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add("dragover"); };
+dropzone.ondragleave = () => dropzone.classList.remove("dragover");
+dropzone.ondrop = (e) => {
+  e.preventDefault();
+  dropzone.classList.remove("dragover");
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      rawJson.value = evt.target.result;
+      runVerification();
+    };
+    reader.readAsText(file);
+  }
+};
+
+sampleBtn.onclick = async () => {
+  const chain = [];
+  for (let i = 0; i < 4; i++) {
+    const prev = chain.length > 0 ? chain[chain.length - 1] : null;
+    const seq = prev ? prev.seal.seq + 1 : 0;
+    const prevHash = prev ? prev.seal.hash : GENESIS;
+    const entry = {
+      traceId: `trace_audit_demo_${i}`,
+      at: new Date(Date.now() - (4 - i) * 60000).toISOString(),
+      subjectId: `loan_officer_${i}`,
+      tenantId: "first_national_bank",
+      operation: "credit_decision",
+      summary: `Applicant ${1000 + i} review`,
+      outcome: "ok",
+      provider: "openai",
+      model: "gpt-4o",
+      payloadProof: {
+        inputHash: await sha256(`Applicant financials ${i}`),
+        outputHash: await sha256(`Approved credit $${25000 * (i + 1)}`)
+      }
+    };
+    const hash = await hashEntry(entry, seq, prevHash);
+    chain.push({ ...entry, seal: { seq, prevHash, hash } });
+  }
+  rawJson.value = JSON.stringify(chain, null, 2);
+  runVerification();
+};
+
+tamperBtn.onclick = () => {
+  if (!rawJson.value) sampleBtn.click();
+  try {
+    const chain = parseEvidence(rawJson.value);
+    if (chain.length > 1) {
+      // Modify block 1 outcome
+      chain[1].outcome = "refusal";
+      chain[1].summary = "Tampered unauthorized loan rejection";
+      rawJson.value = JSON.stringify(chain, null, 2);
+      runVerification();
+    }
+  } catch (err) {
+    alert("Invalid JSON loaded.");
+  }
+};
+
+clearBtn.onclick = () => {
+  rawJson.value = "";
+  verdictBox.style.display = "none";
+};
+
+verifyBtn.onclick = runVerification;
+
+async function runVerification() {
+  verdictBox.style.display = "none";
+  checksList.innerHTML = "";
+  
+  let data;
+  try {
+    data = parseEvidence(rawJson.value);
+  } catch (err) {
+    showResult(false, "Could not read this file. Use an evidence export from the Witness console (.jsonl) or a JSON array.");
+    return;
+  }
+
+  // Handle either raw chain or manifest
+  const entries = Array.isArray(data) ? data : (data.items || []);
+  const result = await verifyChain(entries);
+
+  if (result.ok) {
+    showResult(true, `VERIFICATION SUCCESSFUL — ${result.count} Cryptographic Blocks Verified`, result.checks);
+  } else {
+    showResult(false, `VERIFICATION FAILED: ${result.error}`, result.checks);
+  }
+}
+
+function showResult(ok, message, checks = []) {
+  verdictBox.style.display = "block";
+  verdictBox.className = "verdict-box " + (ok ? "passed" : "failed");
+  // Plain text only: messages can carry values from the file being checked.
+  verdictTitle.textContent = ok ? `✓ ${message}` : `⚠ ${message}`;
+  verdictMeta.textContent = `Executed at: ${new Date().toISOString()} via Client Web Crypto`;
+
+  checksList.replaceChildren(...checks.map(c => {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = c.name;
+    const badge = document.createElement("span");
+    badge.className = `status-badge ${c.ok ? "status-ok" : "status-fail"}`;
+    badge.textContent = c.ok ? "PASSED" : "FAILED";
+    li.append(name, badge);
+    return li;
+  }));
+}
+</script>
+</body>
+</html>

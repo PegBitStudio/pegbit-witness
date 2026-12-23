@@ -1,0 +1,37 @@
+{
+  "id": "pkg_meridian_q4_audit",
+  "systemId": "sys_commercial_lending_v2",
+  "scopeFilters": {
+    "fromDate": "2026-10-01",
+    "toDate": "2026-10-31"
+  },
+  "exportedAt": "2026-10-29T13:37:39.673Z",
+  "exporter": "claire_vance_cro",
+  "frameworkMappings": [
+    {
+      "framework": "ISO/IEC 42001:2023",
+      "objectiveId": "A.6.2",
+      "claimId": "claim_iso_a6_2"
+    }
+  ],
+  "integrityVerificationResult": {
+    "verified": true,
+    "chainLength": 3,
+    "verifiedAt": "2026-10-29T13:37:39.673Z"
+  },
+  "items": [
+    {
+      "id": "ev_merkle_receipt_001",
+      "claimId": "claim_iso_a6_2",
+      "systemId": "sys_commercial_lending_v2",
+      "category": "cryptographic_proof",
+      "representation": "metadata_only",
+      "representationRationale": "Customer financial details retained in Meridian Bank VPC; cryptographic proofs exported.",
+      "hash": "a8d8576e4ea2c008dfef17aebb5bdcdcb6e410cc6b7027efd9765c831363c79d",
+      "createdAt": "2026-10-29T13:37:39.673Z",
+      "owner": "claire_vance_cro",
+      "integrityVerified": true
+    }
+  ],
+  "manifestHash": "ed07fc7f6ecf5abc3384833b1220ea26d80b6f2b2d5573930ba73a7c29b2c951"
+}

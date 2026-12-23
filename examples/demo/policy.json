@@ -1,0 +1,95 @@
+{
+  "tenantId": "meridian_bank",
+  "systemId": "sys_compliance_assistant_v2",
+  "untrustedSensitiveAction": "review",
+  "tools": {
+    "search_knowledge_base": {
+      "capabilities": [
+        "read"
+      ],
+      "outputTrusted": true
+    },
+    "fetch_vendor_document": {
+      "capabilities": [
+        "read"
+      ]
+    },
+    "read_file": {
+      "capabilities": [
+        "read"
+      ],
+      "pathArg": "path",
+      "outputTrusted": true
+    },
+    "send_email": {
+      "capabilities": [
+        "external_send"
+      ],
+      "destinationArg": "to",
+      "outputTrusted": true
+    },
+    "write_file": {
+      "capabilities": [
+        "write"
+      ],
+      "pathArg": "path"
+    },
+    "run_command": {
+      "capabilities": [
+        "execute"
+      ],
+      "commandArg": "command"
+    }
+  },
+  "agents": {
+    "compliance-assistant": {
+      "allowedTools": [
+        "search_knowledge_base",
+        "fetch_vendor_document",
+        "read_file",
+        "send_email"
+      ],
+      "allowedDestinations": [
+        "meridian.bank"
+      ],
+      "mayReadSecrets": false,
+      "personalData": {
+        "purpose": "Summarise vendor and policy documents, including business contact details, for the compliance team",
+        "mayShare": true
+      }
+    },
+    "python-assistant": {
+      "allowedTools": [
+        "search_knowledge_base",
+        "fetch_vendor_document",
+        "read_file",
+        "send_email"
+      ],
+      "allowedDestinations": [
+        "meridian.bank"
+      ],
+      "mayReadSecrets": false,
+      "personalData": {
+        "purpose": "Summarise vendor and policy documents, including business contact details, for the compliance team",
+        "mayShare": true
+      }
+    },
+    "ops-assistant": {
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "run_command"
+      ],
+      "allowedDestinations": [],
+      "mayReadSecrets": false,
+      "maySpawn": false,
+      "mayModifyConfig": false,
+      "maxActionsPerMinute": 30,
+      "maxActionsPerSession": 40
+    }
+  },
+  "decoys": [
+    "AKIAMERIDIANDECOY7Q2X",
+    "sk-live-meridian-decoy-4f9a2c71b8e0d635"
+  ]
+}

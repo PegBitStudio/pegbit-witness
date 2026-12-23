@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pegbit-witness"
+version = "1.6.0"
+description = "Open source tamper-evident evidence and control layer for AI agents"
+readme = "README.md"
+authors = [{ name = "PegBit Technologies LTD (PegBit Studio)", email = "info@pegbitstudio.com" }]
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Security :: Cryptography",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+requires-python = ">=3.9"
+dependencies = []
+
+[project.urls]
+Homepage = "https://witness.pegbitstudio.com/open-source/"
+Source = "https://github.com/PegBitStudio/pegbit-witness"
+Issues = "https://github.com/PegBitStudio/pegbit-witness/issues"

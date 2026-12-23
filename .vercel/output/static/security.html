@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security — PegBit Witness™</title>
+<meta name="description" content="What PegBit Witness stops, what it does not stop, and how to set it up safely when attackers can read the code.">
+<link rel="canonical" href="https://witness.pegbitstudio.com/security/">
+<meta name="theme-color" content="#07090e">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PegBit Witness">
+<meta property="og:title" content="Security — PegBit Witness™">
+<meta property="og:description" content="What PegBit Witness stops, what it does not stop, and how to set it up safely when attackers can read the code.">
+<meta property="og:url" content="https://witness.pegbitstudio.com/security/">
+<meta property="og:image" content="https://witness.pegbitstudio.com/assets/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d76f7'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<div class="glow-mesh"></div>
+<div class="wrap">
+  <header class="site-header">
+    <a href="/" class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6d76f7"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>PegBit Witness™</span>
+    </a>
+    <div class="badge-status"><span class="dot"></span><span>OPEN SOURCE</span></div>
+    <nav class="header-nav">
+      <a href="/#features">Capabilities</a>
+      <a href="/#video">Demo Video</a>
+      <a href="/brief">Brief</a>
+      <a href="/verifier">Offline Verifier</a>
+      <a href="/console/" class="btn-nav">Open Console →</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="page-hero">
+      <span class="page-tag">Security</span>
+      <h1>What Witness stops, and what it doesn't</h1>
+      <p class="page-lead">Witness is open source, so attackers and AI agents can read the code too. It is designed with that in mind. This page says plainly what protects you, what does not, and how to set it up safely.</p>
+    </section>
+
+    <h2 class="sec">If the code is public, can't attackers learn to get past it?</h2>
+    <p>They can study it, and some wording will get past the detection rules. No scanner catches every attack. That is why the main protections do not depend on secret code:</p>
+    <div class="card-grid">
+      <div class="card"><h3>Actions, not wording</h3><p>Once an agent has read outside content, sensitive actions need a person's approval or are blocked, however the attack was phrased.</p></div>
+      <div class="card"><h3>Separation</h3><p>Witness runs away from the agents and holds the real AI keys. Knowing the code does not give an agent access to either.</p></div>
+      <div class="card"><h3>Your settings are private</h3><p>Your keys, policy and decoys (planted fake credentials that raise an alert if used) are yours. They are not in the public code.</p></div>
+    </div>
+
+    <h2 class="sec">What it does and does not do</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Witness is built to</th><th>Witness does not</th></tr></thead>
+      <tbody>
+        <tr><td>Block or hold tool calls your policy does not allow, before they run</td><td>Control actions that never pass through it</td></tr>
+        <tr><td>Flag common prompt injection, and limit what an agent can do after reading outside content</td><td>Catch every prompt injection</td></tr>
+        <tr><td>Block known ways of stopping, changing or going around Witness</td><td>Contain an agent that has administrator rights on the machine Witness runs on</td></tr>
+        <tr><td>Make changes to the record detectable, using a hash chain and public timestamps</td><td>Prevent someone with access to the files from deleting them, unless you keep copies elsewhere</td></tr>
+        <tr><td>Freeze an agent, by rule or by hand</td><td>Make you compliant with a law or standard</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout warn"><strong>Still early.</strong> Witness has not had an independent security audit. Test it in your own environment before you rely on it.</div>
+
+    <h2 class="sec">Safe setup checklist</h2>
+    <ul>
+      <li><strong>Run Witness on its own machine or container,</strong> under its own account. Agents get no administrator rights there and no access to the Docker socket.</li>
+      <li><strong>Make Witness the only way to the AI model.</strong> Use a firewall rule so agents cannot call the provider directly.</li>
+      <li><strong>Let Witness hold the real AI key.</strong> Remove it from the agents, then replace it, so old copies stop working.</li>
+      <li><strong>Give each role its own key.</strong> An agent's key must never be able to approve its own actions.</li>
+      <li><strong>If Witness is down, agents stop.</strong> They must not fall back to calling the model directly.</li>
+      <li><strong>Plant your own decoys.</strong> Never use the example ones from the public code: attackers can read those.</li>
+      <li><strong>Start in watch-only mode,</strong> review what would have been blocked, then switch to enforce. Watch-only mode does not block.</li>
+      <li><strong>Keep copies of the timestamp receipts elsewhere,</strong> in write-once storage.</li>
+      <li><strong>Set an outside alarm</strong> on a different machine, so you hear about it if Witness goes quiet.</li>
+      <li><strong>Keep Witness up to date,</strong> and check the signature on each release image.</li>
+    </ul>
+    <p>Full instructions: <a href="https://github.com/PegBitStudio/pegbit-witness/blob/main/docs/SEPARATION.md">Keeping Witness out of an agent's reach</a>.</p>
+
+    <h2 class="sec">Found a way past it?</h2>
+    <p>Please tell us privately first, at <a href="mailto:info@pegbitstudio.com?subject=Security%20report">info@pegbitstudio.com</a>, and do not open a public issue. Include the steps to repeat it and the version you used.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <div class="brand" style="margin-bottom:12px;">
+          <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6d76f7"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span style="font-size:16px;">PegBit Witness™</span>
+        </div>
+        <p style="color:var(--text-3);max-width:320px;font-size:13px;line-height:1.5;">
+          A tamper-evident evidence and control layer for AI agents, for security, risk and legal teams. Open source under Apache-2.0, from PegBit Studio.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h5>Product</h5>
+        <ul>
+          <li><a href="/console/">Console (sample data)</a></li>
+          <li><a href="/verifier">Offline Verifier</a></li>
+          <li><a href="/#video">Demo Video</a></li>
+          <li><a href="/#sandbox">Simulator</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Learn More</h5>
+        <ul>
+          <li><a href="/#how">How It Works</a></li>
+          <li><a href="/#faq">Questions</a></li>
+          <li><a href="/brief">Brief</a></li>
+          <li><a href="/security/">Security</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Project</h5>
+        <ul>
+          <li><a href="mailto:info@pegbitstudio.com">Contact</a></li>
+          <li><a href="https://github.com/PegBitStudio/pegbit-witness">GitHub</a></li>
+          <li><a href="/open-source/">Open Source</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/terms">Terms</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 PegBit Technologies LTD · PegBit Witness™ · Open source under Apache-2.0 · A PegBit Studio product</span>
+      <span>Sample data only on this site</span>
+    </div>
+  </footer>
+</div>
+
+</body>
+</html>

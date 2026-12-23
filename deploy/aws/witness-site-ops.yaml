@@ -1,0 +1,157 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Least-privilege GitHub OIDC deploy role and private observability resources for the Witness static site.
+
+Parameters:
+  GitHubRepository:
+    Type: String
+    Default: PegBitStudio/pegbit-witness
+    AllowedPattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
+  GitHubBranch:
+    Type: String
+    Default: main
+    AllowedPattern: '[A-Za-z0-9_.-]+'
+  SiteBucketName:
+    Type: String
+    Default: YOUR-SITE-BUCKET
+  CloudFrontDistributionId:
+    Type: String
+    Default: YOUR-CLOUDFRONT-DISTRIBUTION-ID
+
+Resources:
+  GitHubSiteDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: GitHubWitnessSiteDeployRole
+      Description: Deploys the Witness static site from the main branch of pegbit-witness.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              # GitHub's subject includes stable owner/repository IDs in this
+              # organization; keep trust scoped to this exact repository.
+              StringLike:
+                token.actions.githubusercontent.com:sub: repo:PegBitStudio@280218924/pegbit-witness@1439024106:*
+      Policies:
+        - PolicyName: DeployWitnessStaticSite
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ListSiteBucket
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                Resource: !Sub arn:aws:s3:::${SiteBucketName}
+              - Sid: WriteSiteObjects
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::${SiteBucketName}/*
+              - Sid: InvalidateSiteDistribution
+                Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistributionId}
+      Tags:
+        - Key: Application
+          Value: PegBitWitness
+        - Key: Purpose
+          Value: StaticSiteDeployment
+
+  CloudFrontAccessLogsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub witness-site-cf-logs-${AWS::AccountId}
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireCloudFrontAccessLogsAfter90Days
+            Status: Enabled
+            Prefix: cloudfront/
+            ExpirationInDays: 90
+
+  CloudFrontAccessLogsDestination:
+    Type: AWS::Logs::DeliveryDestination
+    Properties:
+      Name: witness-site-access-logs
+      DeliveryDestinationType: S3
+      OutputFormat: json
+      DestinationResourceArn: !Sub arn:aws:s3:::witness-site-cf-logs-${AWS::AccountId}/cloudfront/
+
+  CloudFrontAccessLogsSource:
+    Type: AWS::Logs::DeliverySource
+    Properties:
+      Name: witness-site-cloudfront
+      LogType: ACCESS_LOGS
+      ResourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistributionId}
+
+  CloudFrontAccessLogsDelivery:
+    Type: AWS::Logs::Delivery
+    DependsOn:
+      - CloudFrontAccessLogsBucket
+    Properties:
+      DeliverySourceName: !Ref CloudFrontAccessLogsSource
+      DeliveryDestinationArn: !GetAtt CloudFrontAccessLogsDestination.Arn
+      RecordFields:
+        - date
+        - time
+        - x-edge-location
+        - sc-status
+        - sc-bytes
+        - cs-method
+        - cs(Host)
+        - cs-uri-stem
+        - x-edge-result-type
+        - x-edge-request-id
+        - x-edge-response-result-type
+        - x-edge-detailed-result-type
+      S3EnableHiveCompatiblePath: false
+
+  CloudFrontSite5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: witness-site-cloudfront-5xx-rate
+      AlarmDescription: CloudFront 5xx error rate has exceeded 1% for two consecutive 5-minute periods.
+      Namespace: AWS/CloudFront
+      MetricName: 5xxErrorRate
+      Dimensions:
+        - Name: DistributionId
+          Value: !Ref CloudFrontDistributionId
+        - Name: Region
+          Value: Global
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+Outputs:
+  GitHubSiteDeployRoleArn:
+    Description: Set as the WITNESS_SITE_DEPLOY_ROLE_ARN GitHub Actions repository variable.
+    Value: !GetAtt GitHubSiteDeployRole.Arn
+  CloudFrontAccessLogsBucketName:
+    Value: !Ref CloudFrontAccessLogsBucket
+  CloudFrontAccessLogsDeliveryId:
+    Value: !GetAtt CloudFrontAccessLogsDelivery.DeliveryId
+  CloudFrontSite5xxAlarmArn:
+    Value: !GetAtt CloudFrontSite5xxAlarm.Arn

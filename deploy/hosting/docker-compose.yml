@@ -1,0 +1,76 @@
+# PegBit Witness — hosted deployment with HTTPS and several workspaces.
+#
+#   1. Point a DNS name at this machine (e.g. witness.example.com).
+#   2. cp deploy/hosting/.env.example deploy/hosting/.env and fill it in.
+#   3. Edit deploy/hosting/workspaces.json (one entry per organisation or team).
+#   4. docker compose -f deploy/hosting/docker-compose.yml --env-file deploy/hosting/.env up -d
+#
+# Witness runs the published, signed image for the version in WITNESS_VERSION.
+# To update: change WITNESS_VERSION, then `docker compose pull && docker compose up -d`.
+# To roll back: set the previous version and do the same (docs/UPDATING.md).
+#
+# Caddy obtains and renews the TLS certificate automatically. Witness itself
+# is never published to the network; only Caddy is.
+services:
+  witness:
+    image: ghcr.io/pegbitstudio/witness:${WITNESS_VERSION:?set WITNESS_VERSION in .env, e.g. 1.3.0}
+    # Developers only: `up -d --build` builds from this checkout instead.
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    command: ["--config", "/etc/witness/workspaces.json", "--port", "3001", "--secure-cookies", "--trust-proxy"]
+    environment:
+      - WITNESS_API_KEY=${WITNESS_API_KEY:?set WITNESS_API_KEY in .env}
+      - ACME_AGENT_KEY=${ACME_AGENT_KEY:?set ACME_AGENT_KEY in .env}
+      - ACME_APPROVER_KEY=${ACME_APPROVER_KEY:?set ACME_APPROVER_KEY in .env}
+      - ACME_OPERATOR_KEY=${ACME_OPERATOR_KEY:?set ACME_OPERATOR_KEY in .env}
+      - ACME_AUDITOR_KEY=${ACME_AUDITOR_KEY:?set ACME_AUDITOR_KEY in .env}
+      - GLOBEX_AGENT_KEY=${GLOBEX_AGENT_KEY:?set GLOBEX_AGENT_KEY in .env}
+      - GLOBEX_OPERATOR_KEY=${GLOBEX_OPERATOR_KEY:?set GLOBEX_OPERATOR_KEY in .env}
+      - WITNESS_DASHBOARD_URL=https://${WITNESS_DOMAIN}/console/
+      - WITNESS_SECOND_OPINION=${WITNESS_SECOND_OPINION:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # Recommended for production (see docs/PegBit_Witness_Production_Deployment_Runbook.md).
+      # Leave empty to switch off.
+      - WITNESS_HEARTBEAT_URL=${WITNESS_HEARTBEAT_URL:-}
+      - WITNESS_RECEIPT_COPY_S3=${WITNESS_RECEIPT_COPY_S3:-}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+    volumes:
+      - witness-evidence:/data/witness
+      - ./workspaces.json:/etc/witness/workspaces.json:ro
+      # Starter policy: enforcing, no agents registered (so every call is blocked until you add yours).
+      # Never mount the demo policy here: it names a fictional bank and shared decoy values.
+      - ./policy.default.json:/etc/witness/policies/default.json:ro
+    expose: ["3001", "8081", "8082"]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    depends_on: [witness]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8443:8443"
+      - "8444:8444"
+    environment:
+      - WITNESS_DOMAIN=${WITNESS_DOMAIN:?set WITNESS_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  witness-evidence:
+    name: pegbit-witness-hosted-evidence
+  caddy-data:
+  caddy-config:
