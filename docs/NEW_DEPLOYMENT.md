@@ -1,5 +1,17 @@
 # Setting up a new deployment
 
+## Before you start: the `witness` command
+
+You only need Docker. Run this once in your terminal, then use `witness ...` from the folder you are working in:
+
+```bash
+alias witness='docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work --entrypoint node ghcr.io/pegbitstudio/witness:1.6.1 --experimental-strip-types /app/src/cli.ts'
+```
+
+The image is public, so there is no account or token to ask for.
+
+## Write the deployment
+
 One command writes a deployment that follows the rules we learned the hard way: live and staging side by side, a different key for each role, the gateway holding the AI provider key, an alert and a silence limit, ports bound to the machine, and a policy that **watches first and blocks nothing**.
 
 ```bash

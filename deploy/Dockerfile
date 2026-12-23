@@ -28,6 +28,8 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 COPY src/ ./src/
 COPY dist/ ./dist/
+# `witness init` puts this script in the folder it writes.
+COPY deploy/update-witness.sh ./deploy/update-witness.sh
 # The demo policy (a fictional bank) is kept OUT of the default path. It is used only when WITNESS_TRIAL_POLICY=1.
 # Real deployments mount their own policy at /etc/witness/policy.json; without one the server stops and says so.
 COPY examples/demo/policy.json /app/examples/demo/policy.json

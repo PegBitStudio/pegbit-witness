@@ -100,6 +100,10 @@ function composeFile(o: { stage: "LIVE" | "STAGING"; name: string; prefix: strin
   ].join("\n");
 }
 
+/** Runs `witness` from the published image, in the current folder, as the current user. */
+export const witnessAlias = (version: string): string =>
+  `alias witness='docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work --entrypoint node ghcr.io/pegbitstudio/witness:${version} --experimental-strip-types /app/src/cli.ts'`;
+
 export function buildDeployment(o: InitOptions): InitResult {
   const name = o.name;
   const policyLive = starterPolicy(o.starter ?? "model-only", name, `${name}-ai`);
@@ -184,10 +188,10 @@ export function buildDeployment(o: InitOptions): InitResult {
     ``,
     `## Steps, in this order`,
     ``,
-    `1. **Get the image.** \`docker login ghcr.io\` with the read-only token PegBit gave you.`,
-    `2. **Check it is genuine.** Use the check in \`UPDATING.md\`, or let \`./update-witness.sh\` do it.`,
+    `1. **Get the image.** \`docker pull ghcr.io/pegbitstudio/witness:${o.version}\`. It is public: no account or token is needed.`,
+    `2. **Check it is genuine.** Use the check in [UPDATING.md](https://github.com/PegBitStudio/pegbit-witness/blob/main/docs/UPDATING.md), or let \`./update-witness.sh\` do it.`,
     `3. **Make \`.env\`.** \`cp .env.example .env\`, \`chmod 600 .env\`, fill every empty line (\`openssl rand -hex 32\` for each key, a different one each time).${holdsKey ? ` Put the real ${provider === "openai" ? "OpenAI" : "Anthropic"} key on the PROVIDER_KEY lines.` : ""}`,
-    `4. **Check the setup before starting.** \`witness check --config workspaces.staging.json --env-file .env --container-paths --online\` (and the same for live). It lists every problem at once and prints no keys. (Notes about \`WITNESS_API_KEY\` and \`WITNESS_DASHBOARD_URL\` can be ignored here: the compose file sets them from the STAGING/LIVE lines in \`.env\`.)`,
+    `4. **Check the setup before starting.** If \`witness\` is not a command on this machine, add the shortcut under "The \`witness\` command" below first. \`witness check --config workspaces.staging.json --env-file .env --container-paths --online\` (and the same for live). It lists every problem at once and prints no keys. (Notes about \`WITNESS_API_KEY\` and \`WITNESS_DASHBOARD_URL\` can be ignored here: the compose file sets them from the STAGING/LIVE lines in \`.env\`.)`,
     `5. **Add the HTTPS entries** from \`Caddyfile.snippet\` to Caddy. Point DNS at this server.`,
     `6. **Start staging first:** \`docker compose -f docker-compose.staging.yml up -d\`, then \`curl -s http://127.0.0.1:${ports.staging.console}/api/health\` (should say ok).`,
     `7. **Sign in once with the admin key**, open **People**, and invite yourself as Administrator. Then invite the rest. Switch shared keys off when everyone has their own sign-in.`,
@@ -195,6 +199,13 @@ export function buildDeployment(o: InitOptions): InitResult {
     `9. **Get approval of what you tested**, then start live: \`docker compose -f docker-compose.live.yml up -d\`.`,
     `10. **Set up the outside alarm** (\`WITNESS_LIVE_HEARTBEAT_URL\`, and the silence alert) **before** you connect the live apps. An app that falls back to calling the AI directly will not tell anyone Witness is broken.`,
     `11. **Connect the live apps last**, with the live agent key and \`https://${liveHost}:8443\`. Send one real request and look at it in the console.`,
+    ``,
+    `## The \`witness\` command`,
+    `You only need Docker. Run this once in your terminal, then use \`witness ...\` from this folder:`,
+    ``,
+    "```bash",
+    witnessAlias(o.version),
+    "```",
     ``,
     `## Rules that keep this clean`,
     `- Never change addresses, ports, keys or workspace names without a **change notice** to whoever owns the apps (\`witness upgrade-notice\` writes one).`,

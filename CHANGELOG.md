@@ -8,6 +8,16 @@ All notable changes to PegBit Witness. Versions follow [semantic versioning](htt
 
 Evidence, timestamp receipts, policy history and accounts always carry over between versions.
 
+## [1.6.1] - 2026-12-23
+
+**Upgrading from 1.6.0:** nothing to change. Only setup instructions and packaging changed.
+
+### Fixed
+- **`witness init` setup guide.** It told people to sign in to the image registry with a token. The image is public, so no account or token is needed.
+- **`witness init` run from the container image** now includes `update-witness.sh`, which its guide refers to.
+- **The `witness` command.** The guides now show how to run it with only Docker installed.
+- **Update help in the console** and the production runbook no longer mention files or access that PegBit hands out.
+
 ## [1.6.0] - 2026-12-23
 
 **Upgrading from 1.5.x:** nothing to change. Evidence, policies, accounts and settings carry over.

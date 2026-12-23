@@ -2945,7 +2945,7 @@
           h("h3", { class: "section-label" }, "How to update"),
           h("ol", { class: "steps" },
             h("li", null, "Do staging first, then production once staging looks good. Tell your team before you start."),
-            h("li", null, "On the server, in the folder with your compose file, run the update script (update-witness.sh, from the deploy folder PegBit gave you). It backs up your evidence, checks PegBit's signature on the new version, restarts, checks health, and goes back by itself if anything is wrong:"),
+            h("li", null, "On the server, in the folder with your compose file, run the update script (update-witness.sh: `witness init` puts it there, and it is in the deploy folder of the Witness source code). It backs up your evidence, checks PegBit's signature on the new version, restarts, checks health, and goes back by itself if anything is wrong:"),
             cmd(`${UPDATE_SCRIPT_HELP} ${u.latest}`),
             h("li", null, "Check the script first with a dry run:"),
             cmd(`${UPDATE_SCRIPT_HELP} --dry-run ${u.latest}`),
