@@ -11,14 +11,14 @@
 #
 # Run it from the folder that holds your docker-compose file and .env.
 #
-#   ./update-witness.sh --dry-run 1.3.0        show what it would do, change nothing
-#   ./update-witness.sh 1.3.0                  update to 1.3.0
+#   ./update-witness.sh --dry-run 1.6.0        show what it would do, change nothing
+#   ./update-witness.sh 1.6.0                  update to 1.6.0
 #   ./update-witness.sh latest                 update to the newest version
 #   ./update-witness.sh --check                say whether a newer version exists
 #
 # Staging beside live (the usual two-service setup): do staging first.
 #   ./update-witness.sh --file docker-compose.staging.yml --service witness-staging \
-#       --var WITNESS_STAGING_DIGEST --pin digest --health http://127.0.0.1:7904/api/health 1.3.0
+#       --var WITNESS_STAGING_DIGEST --pin digest --health http://127.0.0.1:7904/api/health 1.6.0
 #
 # Exit codes: 0 updated (or nothing to do) | 1 tried, failed, and went back | 2 refused, nothing changed
 
@@ -159,8 +159,8 @@ if [ "$CHECK_ONLY" = 1 ] || [ "$TARGET" = "latest" ] || [ -z "$TARGET" ]; then
     TARGET="$LATEST"
   fi
 fi
-[ -n "$TARGET" ] || refuse "Say which version: $0 1.3.0   (or 'latest'). Run with --help for more."
-printf '%s' "$TARGET" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || refuse "'$TARGET' is not a version number like 1.3.0."
+[ -n "$TARGET" ] || refuse "Say which version: $0 1.6.0   (or 'latest'). Run with --help for more."
+printf '%s' "$TARGET" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || refuse "'$TARGET' is not a version number like 1.6.0."
 
 step "Plan"
 say "Service:      $SERVICE   ($COMPOSE_FILE)"
@@ -186,7 +186,7 @@ fi
 # ── 1. Pull the new version and find its fingerprint ────────────────────────
 step "Downloading $IMAGE:$TARGET"
 if ! docker pull "$IMAGE:$TARGET" >/dev/null 2>&1; then
-  refuse "I could not download $IMAGE:$TARGET. Either that version is not published yet, or your 'docker login ghcr.io' has expired."
+  refuse "I could not download $IMAGE:$TARGET. Either that version is not published yet (images start at 1.6.0), or this server cannot reach ghcr.io."
 fi
 REF="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TARGET" 2>/dev/null || true)"
 DIGEST="${REF#*@}"

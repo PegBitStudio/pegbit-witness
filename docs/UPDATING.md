@@ -1,12 +1,12 @@
 # Updating PegBit Witness
 
-> **Status:** releases are listed at https://github.com/PegBitStudio/pegbit-witness/releases. If pulling the image asks you to sign in, it has not been made public yet: build it from the code with `deploy/Dockerfile` instead.
+> **Status:** releases are listed at https://github.com/PegBitStudio/pegbit-witness/releases. The image is public, so no sign-in is needed. Images start at 1.6.0: the earlier ones were removed, so to run an older version, build it from its tag with `deploy/Dockerfile`.
 
 Witness is delivered as **versioned, signed container images**. Every server runs the same image, built once and tested by PegBit. Nobody builds Witness on a production server.
 
 ```
-ghcr.io/pegbitstudio/witness:1.3.0     a specific release (use this)
-ghcr.io/pegbitstudio/witness:1.3       the newest 1.3.x fix
+ghcr.io/pegbitstudio/witness:1.6.0     a specific release (use this)
+ghcr.io/pegbitstudio/witness:1.6       the newest 1.6.x fix
 ghcr.io/pegbitstudio/witness:latest    the newest release (trials only)
 ```
 
@@ -14,7 +14,7 @@ ghcr.io/pegbitstudio/witness:latest    the newest release (trials only)
 
 | Change | Example | Meaning |
 |---|---|---|
-| Patch | 1.3.0 → 1.3.1 | Fixes only. Safe to apply. |
+| Patch | 1.6.0 → 1.6.1 | Fixes only. Safe to apply. |
 | Minor | 1.1 → 1.2 | New features, switched off until you turn them on. Safe to apply. |
 | Major | 1.x → 2.0 | May need changes on your side. Read the release notes first. |
 
@@ -31,7 +31,7 @@ What changed in each version is in [CHANGELOG.md](../CHANGELOG.md) and on the Gi
 3. **Check the image is genuine.** It's signed by PegBit's release workflow:
 
 ```bash
-cosign verify ghcr.io/pegbitstudio/witness:1.3.0 \
+cosign verify ghcr.io/pegbitstudio/witness:1.6.0 \
   --certificate-identity-regexp '^https://github.com/PegBitStudio/pegbit-witness/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -42,7 +42,7 @@ An image that fails this check didn't come from PegBit's release process. Don't 
 
 ```bash
 # 1. In the staging folder: set the new version in .env
-WITNESS_VERSION=1.3.0
+WITNESS_VERSION=1.6.0
 # 2. Download and restart
 docker compose pull && docker compose up -d
 # 3. Check
@@ -64,8 +64,8 @@ Leave staging on the new version for a few days. Then do the same in production.
 
 ```bash
 ./update-witness.sh --check                 # is there a newer version?
-./update-witness.sh --dry-run 1.3.0         # show the plan, change nothing
-./update-witness.sh 1.3.0                   # update (asks you to type yes)
+./update-witness.sh --dry-run 1.6.0         # show the plan, change nothing
+./update-witness.sh 1.6.0                   # update (asks you to type yes)
 ./update-witness.sh latest                  # the newest version
 ```
 
@@ -81,12 +81,12 @@ What it does, in order:
 With staging beside live, update staging first and pin the exact fingerprint:
 
 ```bash
-./update-witness.sh --file docker-compose.staging.yml --service witness-staging   --var WITNESS_STAGING_DIGEST --pin digest --health http://127.0.0.1:7904/api/health 1.3.0
+./update-witness.sh --file docker-compose.staging.yml --service witness-staging   --var WITNESS_STAGING_DIGEST --pin digest --health http://127.0.0.1:7904/api/health 1.6.0
 ```
 
 Then repeat for live (`--file docker-compose.live.yml --service witness-live --var WITNESS_LIVE_DIGEST --health http://127.0.0.1:7901/api/health`).
 
-The script needs `docker`, `docker compose`, `curl` (or `wget`) and a signed-in `docker login ghcr.io`. Exit codes: `0` updated, `1` tried, failed and went back, `2` refused and nothing changed.
+The script needs `docker`, `docker compose`, and `curl` (or `wget`). No sign-in is needed: the image is public. Exit codes: `0` updated, `1` tried, failed and went back, `2` refused and nothing changed.
 
 ### The update notice in the console (optional)
 
@@ -101,7 +101,7 @@ Set `WITNESS_UPDATE_CHECK=1` and restart. Operators and administrators then see 
 Set the previous version and do the same:
 
 ```bash
-WITNESS_VERSION=1.1.0
+WITNESS_VERSION=1.6.0   # the version you ran before
 docker compose pull && docker compose up -d
 ```
 
@@ -113,7 +113,7 @@ Change the image tag in `deploy/k8s/deployment.yaml` (never `latest` in producti
 
 ## Automatic updates (optional)
 
-- **Staging** can follow `:1.1` (newest fixes) with an updater such as Watchtower.
+- **Staging** can follow `:1.6` (newest fixes) with an updater such as Watchtower.
 - **Production** should change version only on purpose, after staging, with the change recorded in your own change log.
 
 ## Making a release (maintainers)
@@ -123,7 +123,7 @@ Change the image tag in `deploy/k8s/deployment.yaml` (never `latest` in producti
 3. Tag the commit and push the tag:
 
 ```bash
-git tag v1.3.0 && git push origin v1.3.0
+git tag v1.6.0 && git push origin v1.6.0
 ```
 
 The **Release** workflow then:
@@ -134,16 +134,14 @@ The **Release** workflow then:
 - Signs it with Sigstore.
 - Creates the GitHub release from the change log.
 
-Pre-release versions (`1.3.0-rc.1`) are never tagged `latest`.
+Pre-release versions (`1.6.0-rc.1`) are never tagged `latest`.
 
 **Never move or re-use a release tag.** If the Release workflow fails after it has pushed the image (for example at the signing step), do not move the tag to a fixed commit. Fix the problem, then release the next patch version (`v1.1.1`). Then, in the package settings on GitHub, delete the version of the image the failed run left behind, because it was never signed.
 
 **After a release, check three things:**
 1. The run is green: `gh run list --workflow=release.yml --limit 1`.
 2. The signature verifies, with the `cosign verify` command under "Before you update".
-3. Who can pull the image is what you intend: GitHub, then your profile or organisation, then Packages, then `witness`, then Package settings. A new package is private by default.
-
-The first time, make the `witness` package public in its package settings on GitHub.
+3. Who can pull the image is what you intend: GitHub, then your profile or organisation, then Packages, then `witness`, then Package settings. The `witness` package is public.
 
 The Release workflow can also publish the npm and PyPI packages, once they are switched on. See [PUBLISHING.md](PUBLISHING.md).
 

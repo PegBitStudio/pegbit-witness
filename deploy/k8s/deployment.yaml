@@ -48,7 +48,7 @@ spec:
       containers:
         - name: witness
           # Pin a released version; never "latest" in production (docs/UPDATING.md).
-          image: ghcr.io/pegbitstudio/witness:1.3.0
+          image: ghcr.io/pegbitstudio/witness:1.6.0
           imagePullPolicy: IfNotPresent
           args: ["--policy", "/etc/witness/policy.json", "--port", "3001", "--proxy-port", "8080", "--upstream", "https://api.anthropic.com"]
           ports:

@@ -92,7 +92,7 @@ Tick every line before Step 1.
 - [ ] **Open ports in:** 80 and 443 (certificates and the console), and 8443 (the model gateway; one more port for each extra workspace). SSH only from your admin addresses. **Never open port 3001 or 8081.**
 - [ ] **Open ports out:** HTTPS to your AI provider, and HTTP to the timestamp authority (`timestamp.digicert.com`, port 80).
 - [ ] **A correct clock** on the server (use NTP). Timestamps and logs depend on it.
-- [ ] **The Witness software.** The code is open source at https://github.com/PegBitStudio/pegbit-witness. Build the image on the server with `--build` (Step 7). If the signed image `ghcr.io/pegbitstudio/witness` asks you to sign in, it has not been made public yet, so build it instead.
+- [ ] **The Witness software.** The code is open source at https://github.com/PegBitStudio/pegbit-witness. The signed image `ghcr.io/pegbitstudio/witness` is public (from 1.6.0 on), so the server can download it without signing in. You can also build it on the server with `--build` (Step 7).
 - [ ] **A secrets store** (a password manager or secret manager) for the keys in Step 2.
 - [ ] **A list of people** and the role each needs (see the table in Part 11).
 - [ ] **An alert destination** (Slack, Teams, Splunk, a syslog server, or a webhook).
@@ -544,7 +544,7 @@ docker run --rm -v pegbit-witness-hosted-evidence:/data:ro -v "$PWD":/backup alp
 Know these before you rely on Witness.
 
 - **Early software.** There is no SOC 2 report.
-- **No public packages.** Release 1.3.0 is published, but its container image is private (pull access on request). The Python and TypeScript packages are not on public registries.
+- **Python and TypeScript packages are not published yet.** Only the container image is public, from 1.6.0 on.
 - **One server per deployment, one writer per workspace.** There is no automatic failover. Plan backups and a restore.
 - **Sessions are in memory.** A restart signs everyone out.
 - **No metrics endpoint.** Use `/api/status`, the watchdog and the heartbeat.
