@@ -15,7 +15,7 @@ aws cloudformation deploy \
   --capabilities CAPABILITY_NAMED_IAM
 ```
 
-Copy the `GitHubSiteDeployRoleArn` stack output into the GitHub repository variable `WITNESS_SITE_DEPLOY_ROLE_ARN` (Settings → Secrets and variables → Actions → Variables). The role trust is limited to this repository's `main` branch.
+Copy the `GitHubSiteDeployRoleArn` stack output into the GitHub repository secret `WITNESS_SITE_DEPLOY_ROLE_ARN` (Settings → Secrets and variables → Actions → Secrets). The role trust is limited to this repository's `main` branch.
 
 CloudTrail data events for the site bucket are added to the existing `PegBitVaultAudit` trail with:
 

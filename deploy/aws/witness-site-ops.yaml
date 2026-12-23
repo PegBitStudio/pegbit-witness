@@ -37,7 +37,7 @@ Resources:
               # GitHub's subject includes stable owner/repository IDs in this
               # organization; keep trust scoped to this exact repository.
               StringLike:
-                token.actions.githubusercontent.com:sub: repo:PegBitStudio@280218924/pegbit-witness@1439024106:*
+                token.actions.githubusercontent.com:sub: repo:PegBitStudio@280218924/pegbit-witness@1509075537:*
       Policies:
         - PolicyName: DeployWitnessStaticSite
           PolicyDocument:
@@ -147,7 +147,7 @@ Resources:
 
 Outputs:
   GitHubSiteDeployRoleArn:
-    Description: Set as the WITNESS_SITE_DEPLOY_ROLE_ARN GitHub Actions repository variable.
+    Description: Set as the WITNESS_SITE_DEPLOY_ROLE_ARN GitHub Actions repository secret.
     Value: !GetAtt GitHubSiteDeployRole.Arn
   CloudFrontAccessLogsBucketName:
     Value: !Ref CloudFrontAccessLogsBucket
