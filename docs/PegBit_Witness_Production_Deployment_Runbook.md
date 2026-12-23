@@ -111,7 +111,7 @@ Run these on the Witness server. In every example, **`acme`** is the example wor
 ```bash
 git clone https://github.com/PegBitStudio/pegbit-witness.git pegbit-witness
 cd pegbit-witness
-git checkout <the release tag you chose, e.g. v1.6.0>
+git checkout <the release tag you chose, e.g. v1.6.1>
 ```
 
 For easier commands later, add this shortcut (it runs Witness commands inside the container):
@@ -290,7 +290,7 @@ Use a bucket with Object Lock in compliance mode, and keys that can only write t
 
 ### Step 7. Start it
 
-If you have pull access to the published image (see Part 4), first check its signature. The command is in [UPDATING.md](UPDATING.md) under "Before you update". Then:
+First check the signature of the published image. The command is in [UPDATING.md](UPDATING.md) under "Before you update". Then:
 
 ```bash
 docker compose -f deploy/hosting/docker-compose.yml --env-file deploy/hosting/.env up -d

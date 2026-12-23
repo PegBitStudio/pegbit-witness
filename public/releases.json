@@ -2,6 +2,17 @@
   "generated": "from CHANGELOG.md",
   "releases": [
     {
+      "version": "1.6.1",
+      "date": "2026-12-23",
+      "upgrade": "Upgrading from 1.6.0: nothing to change. Only setup instructions and packaging changed.",
+      "notes": [
+        "witness init setup guide. It told people to sign in to the image registry with a token.",
+        "witness init run from the container image now includes update-witness.sh, which its guide refers to.",
+        "The witness command. The guides now show how to run it with only Docker installed.",
+        "Update help in the console and the production runbook no longer mention files or access that PegBit hands out."
+      ]
+    },
+    {
       "version": "1.6.0",
       "date": "2026-12-23",
       "upgrade": "Upgrading from 1.5.x: nothing to change. Evidence, policies, accounts and settings carry over.",

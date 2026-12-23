@@ -30,6 +30,18 @@ describe("starter policies", () => {
 describe("witness init", () => {
   const make = (over: Partial<Parameters<typeof buildDeployment>[0]> = {}) => buildDeployment({ name: "acme-bank", version: "1.2.3", ...over });
 
+  it("tells people the image is public and how to run witness with only Docker", () => {
+    const readme = make().files["README.md"]!;
+    assert.doesNotMatch(readme, /token PegBit|docker login/);
+    assert.match(readme, /docker pull ghcr\.io\/pegbitstudio\/witness:1\.2\.3/);
+    assert.match(readme, /alias witness='docker run .*witness:1\.2\.3 /);
+  });
+
+  it("the image carries the update script that the guide mentions", () => {
+    const dockerfile = fs.readFileSync(new URL("../deploy/Dockerfile", import.meta.url), "utf-8");
+    assert.match(dockerfile, /^COPY deploy\/update-witness\.sh /m);
+  });
+
   it("writes live and staging as separate services with their own volumes and keys", () => {
     const r = make({ starter: "finance", domain: "acme.org" });
     const live = r.files["docker-compose.live.yml"]!;
