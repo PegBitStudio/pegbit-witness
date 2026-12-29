@@ -8,6 +8,22 @@ All notable changes to PegBit Witness. Versions follow [semantic versioning](htt
 
 Evidence, timestamp receipts, policy history and accounts always carry over between versions.
 
+## [1.7.0] - 2026-12-29
+
+**Upgrading from 1.6.x:** Witness now catches things that slipped through before (see Fixed), so expect some new refusals and alerts. If an agent rightly sends to several places, list each domain in its `allowedDestinations`. Strong protection and tying keys to agent names are off until you set them.
+
+### Fixed
+- **Every recipient is checked.** Only the last address in a message used to be compared with `allowedDestinations`, and lists of addresses were not compared at all. Now every address is: several in one line, lists, address objects, and `cc` and `bcc`. Anything Witness cannot read as an address is held for a person.
+- **Approved addresses inside a web link** (`https://elsewhere.example/?x=@approved.example`) no longer make the link look approved.
+- **Password files opened by command.** `cat .env` is now refused like opening the file directly, unless the agent has `mayReadSecrets`.
+- **Disguised commands.** Names hidden with wildcards, quotes, variables or base64 are read the way a shell would, so protected files stay protected. This covers the common tricks, not every possible one.
+
+### Added
+- **Risky actions are marked.** Mass deletion, encrypting files, running a downloaded program, uploads by command, clearing logs, opening a system to everyone, changing access, sharing publicly, and private text inside a web address. They are flagged on the record and raise an alert.
+- **Strong protection** (`"protection": "strong"` in the policy). A person must approve risky actions and payments. Witness also stops taking an agent's word that what it read is trusted, remembers an attack across sessions for an hour, and scans what users paste in. New policies from `witness init` and the hosting template start with it.
+- **Important files.** `protectedResources` accepts `"kind": "important"`: a person must approve changing or sending them.
+- **Agent keys tied to agent names.** Agents that share a key can use each other's names, so a frozen agent could carry on as another. List the names a key may use (`"agents": ["office-bot"]` on a key in `workspaces.json`, or `name[office-bot|ops-*]:key` in `WITNESS_AGENT_KEYS`). Any other name is refused on both gateways, sealed against the key that asked, and raises an alert. `witness check` points out keys with no names listed.
+
 ## [1.6.1] - 2026-12-23
 
 **Upgrading from 1.6.0:** nothing to change. Only setup instructions and packaging changed.

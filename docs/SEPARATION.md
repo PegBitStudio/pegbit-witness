@@ -49,6 +49,18 @@ WITNESS_UPSTREAM_KEY=<provider key> witness serve --policy policy.json --proxy-p
 
 Whatever key an agent sends is removed, and Witness's key is used. Then **remove the provider key from the agents' configuration** and rotate it, so any copy an agent may have kept stops working.
 
+**One key per agent, tied to its name.** Agents that share a key can use each other's names, so a frozen agent could carry on as a colleague. Give each agent its own key and list the name it may use:
+
+```json
+{ "role": "agent", "name": "office-key", "keyEnv": "OFFICE_AGENT_KEY", "agents": ["office-bot"] }
+```
+
+Single workspace: `WITNESS_AGENT_KEYS="office-key[office-bot]:<key>,ops-key[ops-*]:<key>"`. `ops-*` allows a family of names; a frozen member could still use another name in its own family, so prefer exact names. A key with no names listed may use any.
+
+## What Witness cannot see
+
+Witness judges what an agent asks for. An agent that holds its own passwords and tools can still go around it, describe one action and do another, or change an action after it was approved. The rules above are what prevent that: keep the passwords and tools somewhere the agent cannot reach, and let only your own code, after Witness says yes, carry the action out.
+
 ## Rule 4: fail-safe
 
 - The model gateway refuses with 503 if it can't record a request, so nothing reaches the model unrecorded.

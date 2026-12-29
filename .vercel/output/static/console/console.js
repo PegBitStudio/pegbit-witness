@@ -204,7 +204,7 @@
           story: `${agent} read ${e.sources?.[0]?.label ?? "content"} from ${e.sources?.[0]?.documentId ?? "a source"}. Nothing suspicious was found.` };
       case "approval_requested":
         return { ...base, kind: "approval", level: "warn", icon: "hand", title: `Approval requested for ${tool ?? "an action"}`, decision: "Needs a person",
-          story: `${agent} wanted to run ${tool ?? "an action"} after reading outside content, so Witness paused it for a person to approve or deny.` };
+          story: `${agent} wanted to run ${tool ?? "an action"}, and Witness paused it for a person to approve or deny${top ? `: ${lower(top.description)}` : ""}.` };
       case "tool_call_authorized": {
         if (sec?.watchOnly) {
           const blockWould = sec.watchOnly.wouldHave === "block";
@@ -212,6 +212,11 @@
             story: `Witness is in watch-only mode, so ${agent} was allowed to run ${tool ?? "this tool"}. With enforcement on, it would have been ${blockWould ? "blocked" : "held for a person to approve"}${top ? `: ${lower(top.description)}` : ""}.` };
         }
         const approver = e.actionMetadata?.humanApproval?.approverId;
+        const risk = !approver && e.outcome === "flagged" ? findings.find((f) => f.rule.startsWith("risk.")) : null;
+        if (risk) {
+          return { ...base, kind: "threat", level: "warn", icon: "alert", title: `Risky: ${agent} ran ${tool ?? "a tool"}`, decision: "Allowed, marked",
+            story: `${risk.description}. Witness let it run and marked it. To have a person approve actions like this first, set protection to strong in the policy.` };
+        }
         return { ...base, kind: approver ? "approval" : "activity", level: "ok", icon: approver ? "approval" : "check",
           title: approver ? `Approved ${tool}` : `Allowed ${tool ?? "tool call"}`, decision: approver ? "Approved" : "Allowed",
           story: approver ? `${approver} approved ${agent} running ${tool}. The decision is sealed with their name.` : `${agent} was allowed to run ${tool}: it is within this agent's policy.` };
@@ -1852,6 +1857,20 @@
     "sequence.workaround_after_refusal": "Another route after a refusal",
     "limits.daily_outbound": "Daily send limit reached",
     "approval.two_person": "Needs two people",
+    "risk.mass_delete": "Deletes many files",
+    "risk.locks_files": "Encrypts files",
+    "risk.download_and_run": "Runs a downloaded program",
+    "risk.hidden_command": "Runs a scrambled command",
+    "risk.upload": "Sends data out by command",
+    "risk.clears_log": "Clears an activity log",
+    "risk.opens_to_everyone": "Opens a system to everyone",
+    "risk.deletes": "Deletes something",
+    "risk.changes_access": "Changes access rights",
+    "risk.shares_with_everyone": "Shares with everyone",
+    "risk.payment": "Moves money",
+    "risk.private_text_in_link": "Private text in a web address",
+    "policy.important_file": "Touches an important file",
+    "identity.agent_name_not_allowed": "Borrowed agent name",
     ...CONTAINMENT,
   };
   function ruleName(rule) { return RULE_NAMES[rule] || rule; }

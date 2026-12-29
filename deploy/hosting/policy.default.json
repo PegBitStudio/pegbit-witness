@@ -2,6 +2,7 @@
   "tenantId": "your-organisation",
   "systemId": "your-ai-system",
   "mode": "enforce",
+  "protection": "strong",
   "untrustedSensitiveAction": "review",
   "tools": {
     "search_knowledge_base": {

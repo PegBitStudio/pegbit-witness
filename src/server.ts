@@ -23,7 +23,7 @@ import path from "node:path";
 import nodeCrypto from "node:crypto";
 import type { AlertDestinationConfig, WitnessAlert } from "./alerts.ts";
 import type { SealedEntry } from "./contract.ts";
-import { WitnessBlockedError, type ContentSource } from "./guard.ts";
+import { agentNameAllowed, WitnessBlockedError, type ContentSource } from "./guard.ts";
 import { receiptCopyTarget, type ReceiptCopyConfig } from "./receipt-copies.ts";
 import { startHeartbeat } from "./watchdog.ts";
 import { versionLabel, WITNESS_VERSION } from "./version.ts";
@@ -122,7 +122,7 @@ export interface WitnessServerOptions {
 
 /** What a request may reach: every workspace, or a set of them. */
 /** What a key may do in one workspace. "full" is the all-in-one workspace key. */
-type Grant = { readonly role: KeyRole | "full"; readonly name?: string };
+type Grant = { readonly role: KeyRole | "full"; readonly name?: string; /** Agent keys: the only agents it may act as. */ readonly agents?: readonly string[] };
 /** What a request may reach: every workspace (admin key), or named workspaces with a role in each. */
 type Scope = { readonly all: true; readonly name?: string } | { readonly all: false; readonly grants: ReadonlyMap<string, Grant> };
 /** Who a console session belongs to, when a person signed in as themselves. */
@@ -315,7 +315,7 @@ export class WitnessServer {
     for (const w of this.workspaces.values()) {
       if (matches(w.apiKey)) { grants.set(w.id, { role: this.sharedSignIn ? "full" : "agent" }); continue; }
       const k = w.keys.find((x) => matches(x.key));
-      if (k && (this.sharedSignIn || k.role === "agent")) grants.set(w.id, { role: k.role, ...(k.name ? { name: k.name } : {}) });
+      if (k && (this.sharedSignIn || k.role === "agent")) grants.set(w.id, { role: k.role, ...(k.name ? { name: k.name } : {}), ...(k.agents ? { agents: k.agents } : {}) });
     }
     return grants.size ? { all: false, grants } : null;
   }
@@ -1385,10 +1385,15 @@ export class WitnessServer {
       const need = p === "/v1/guard/ingest" ? ["agentId", "sessionId"] : ["agentId", "sessionId", "tool"];
       const missing = need.filter((k) => typeof b[k] !== "string" || !b[k].trim());
       if (missing.length) throw new HttpError(400, `Missing or empty: ${missing.join(", ")}`);
+      if (!agentNameAllowed(grant.agents, b.agentId)) {
+        const { verdict, record } = await w.guard.refuseIdentity({ keyName: grant.name ?? "agent key", claimed: b.agentId, sessionId: b.sessionId, ...(typeof b.tool === "string" ? { tool: b.tool } : {}) });
+        this.json(res, 403, { allowed: false, error: "This Witness key does not belong to that agent", verdict, evidence: { seq: record.seal.seq, hash: record.seal.hash } });
+        return;
+      }
     }
     if (p === "/v1/guard/ingest") {
       const { scan, record } = await w.guard.ingest(String(b.text ?? ""), {
-        agentId: b.agentId, sessionId: b.sessionId, source: (b.source ?? "document") as ContentSource, origin: b.origin ?? "unknown", trusted: b.trusted,
+        agentId: b.agentId, sessionId: b.sessionId, source: (b.source ?? "document") as ContentSource, origin: b.origin ?? "unknown", trusted: w.guard.acceptTrustClaim(b.sessionId, (b.source ?? "document") as ContentSource, b.trusted),
       });
       this.json(res, 200, { scan, sessionTrust: w.guard.sessionTrust(b.sessionId), evidence: { seq: record.seal.seq, hash: record.seal.hash } });
       return;

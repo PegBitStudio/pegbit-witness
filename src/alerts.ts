@@ -90,9 +90,19 @@ export function alertFromEntry(entry: SealedEntry, dashboardUrl?: string): Witne
       break;
     case "tool_call_authorized":
       // Watch-only: tell the team what enforcement would have done.
-      if (!sec.watchOnly) return null;
+      if (!sec.watchOnly) {
+        const risk = entry.outcome === "flagged" ? sec.findings.find((f) => f.rule.startsWith("risk.")) : undefined;
+        if (!risk) return null;
+        severity = "warning";
+        title = `Risky action went ahead: ${entry.subjectId} → ${tool ?? "a tool"}`;
+        break;
+      }
       severity = "warning";
       title = `Watch-only: would have ${sec.watchOnly.wouldHave === "block" ? "blocked" : "held for approval"} ${entry.subjectId} → ${tool ?? "a tool"}`;
+      break;
+    case "agent_identity_refused":
+      severity = "critical";
+      title = `Borrowed agent name refused: ${entry.subjectId}`;
       break;
     case "agent_unfrozen":
       severity = "warning";

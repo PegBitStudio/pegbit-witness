@@ -111,7 +111,7 @@ Run these on the Witness server. In every example, **`acme`** is the example wor
 ```bash
 git clone https://github.com/PegBitStudio/pegbit-witness.git pegbit-witness
 cd pegbit-witness
-git checkout <the release tag you chose, e.g. v1.6.1>
+git checkout <the release tag you chose, e.g. v1.7.0>
 ```
 
 For easier commands later, add this shortcut (it runs Witness commands inside the container):
@@ -223,6 +223,7 @@ Use this as your starting point. It starts in **watch mode** and registers one e
   "tenantId": "acme",
   "systemId": "claims-assistant",
   "mode": "watch",
+  "protection": "strong",
   "untrustedSensitiveAction": "review",
   "tools": {
     "search_knowledge_base": { "capabilities": ["read"], "outputTrusted": true },
@@ -247,6 +248,7 @@ Use this as your starting point. It starts in **watch mode** and registers one e
 | --- | --- |
 | `tenantId` | Your organisation's name. **It cannot be changed after the first start.** Set it now. |
 | `mode` | `watch` or `enforce`. The shipped starter is `enforce`. Use `watch` for the first week. |
+| `protection` | `strong`: a person approves risky actions and payments. `standard` (the default): they go ahead, marked, with an alert. |
 | `untrustedSensitiveAction` | What happens when an agent reads outside content, then tries something sensitive: `review` (a person decides) or `block`. |
 | `tools` | Every tool an agent may ever use. **A tool that is not listed is blocked.** Remove the ones you do not use. |
 | `capabilities` | What a tool does: `read`, `write`, `execute` or `external_send`. |

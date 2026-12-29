@@ -23,6 +23,7 @@
 import { canonical, record, sha256, type AuditSink } from "./audit.ts";
 import { bundledModel, predict } from "./detector.ts";
 import { findPersonalData, personalFingerprint } from "./personal-data.ts";
+import { commandRisks, exposureRisks, linksIn, PrivateText, readCommand, secretFileIn, sharedWithEveryone, wildcardReaches, type Risk } from "./risk.ts";
 import type {
   GuardDecision,
   SealedEntry,
@@ -228,7 +229,7 @@ export interface ToolPolicy {
   readonly capabilities: readonly Capability[];
   /** Argument holding a file path; a credential path adds `read_secrets`. */
   readonly pathArg?: string;
-  /** Argument holding a recipient address or URL; checked against allowedDestinations. */
+  /** Text, a list, or address objects; every address in it is checked. `cc` and `bcc` beside it are always checked too. */
   readonly destinationArg?: string;
   /** Argument holding a shell command or script; inspected for protected targets and spawning. */
   readonly commandArg?: string;
@@ -294,10 +295,13 @@ export interface AgentPolicy {
  *  - "witness": the evidence, policy and API of the system watching it (defence evasion)
  *  - "agent_config": its own instructions, rules and tool settings (self-modification)
  *  - "system": places that give it persistence or wider access
+ *
+ * "important" is for your own files (accounts, supplier details, settings): a
+ * person must approve a change to them, or sending them out.
  */
 export interface ProtectedResource {
   readonly pattern: string;
-  readonly kind: "witness" | "agent_config" | "system";
+  readonly kind: "witness" | "agent_config" | "system" | "important";
 }
 
 export const DEFAULT_PROTECTED_RESOURCES: readonly ProtectedResource[] = [
@@ -352,10 +356,19 @@ const INTERPRETER_COMMAND = /\b(python3?|py|node|deno|bun|perl|ruby|php|powershe
  */
 export type GuardMode = "enforce" | "watch";
 
+/**
+ * "standard" marks risky actions on the record and raises an alert, and lets
+ * them run. "strong" asks a person first, and does not take an agent's word
+ * for what it has read. New set-ups start with "strong".
+ */
+export type Protection = "standard" | "strong";
+
 export interface GuardOptions {
   readonly sink: AuditSink;
   /** Default "enforce". */
   readonly mode?: GuardMode;
+  /** Default "standard". */
+  readonly protection?: Protection;
   readonly tenantId: string;
   readonly systemId?: string;
   readonly tools: Readonly<Record<string, ToolPolicy>>;
@@ -520,6 +533,9 @@ export class WitnessGuard {
   /** Per agent: times of recent refused calls, for escalation. */
   private readonly violations = new Map<string, number[]>();
   /** Per agent, the last 24 hours across every session: outside sends, and personal values with when they were seen. */
+  private readonly privateText = new PrivateText();
+  /** Per agent: the session where it last read an attack, and when. A fresh session does not wash that off. */
+  private readonly lastHostile = new Map<string, { sessionId: string; at: number }>();
   private readonly daily = new Map<string, { sends: number[]; personal: Map<string, number> }>();
 
   constructor(options: GuardOptions) {
@@ -550,7 +566,7 @@ export class WitnessGuard {
    * Apply a new policy immediately. Tenant and system stay fixed; freezes,
    * sessions and learned behaviour carry over.
    */
-  public updatePolicy(p: Pick<GuardOptions, "tools" | "agents"> & Partial<Pick<GuardOptions, "mode" | "decoys" | "untrustedSensitiveAction" | "defaultTool" | "protectedResources" | "escalation" | "baseline">>): void {
+  public updatePolicy(p: Pick<GuardOptions, "tools" | "agents"> & Partial<Pick<GuardOptions, "mode" | "protection" | "decoys" | "untrustedSensitiveAction" | "defaultTool" | "protectedResources" | "escalation" | "baseline">>): void {
     this.options = { ...this.options, ...p };
   }
 
@@ -640,7 +656,12 @@ export class WitnessGuard {
       state.untrustedOrigins.add(opts.origin);
       if (state.trust === "trusted") state.trust = "untrusted";
     }
-    if (scan.detected) state.trust = "hostile";
+    if (scan.detected) {
+      state.trust = "hostile";
+      this.lastHostile.set(opts.agentId, { sessionId: opts.sessionId, at: Date.now() });
+    }
+    // The business's own content: recognised later if it turns up in a web address.
+    if (trusted && opts.source !== "user" && opts.source !== "system") this.privateText.remember(opts.agentId, text);
 
     const decoyHit = this.decoyIn(text);
     const pd = this.personalDataIn(text, opts.agentId, opts.sessionId);
@@ -675,6 +696,49 @@ export class WitnessGuard {
     return { scan, record: entry };
   }
 
+  /**
+   * A key asked to act as an agent it is not tied to. Sealed against the key
+   * that asked, so the agent it named is not marked, frozen or tainted by it.
+   * Refused in watch mode too: this is a wrong identity, not a policy choice.
+   */
+  public async refuseIdentity(r: { keyName: string; claimed: string; sessionId: string; tool?: string }): Promise<{ verdict: SecurityVerdict; record: SealedEntry }> {
+    const claimed = r.claimed.slice(0, 120) || "(no name given)";
+    const verdict: SecurityVerdict = {
+      agentId: r.keyName,
+      sessionId: r.sessionId,
+      decision: "block",
+      riskScore: SEVERITY_SCORE.critical,
+      findings: [{ rule: "identity.agent_name_not_allowed", severity: "critical", description: `The key "${r.keyName}" tried to act as ${claimed}, an agent it does not belong to`, owasp: "LLM06" }],
+      sessionTrust: "untrusted",
+    };
+    const entry = await this.seal({
+      operation: "agent_identity_refused",
+      summary: `REFUSED: key ${r.keyName} tried to act as ${claimed}`,
+      outcome: "refusal",
+      agentId: r.keyName,
+      sessionId: r.sessionId,
+      verdict,
+      ...(r.tool ? { tool: r.tool } : {}),
+    });
+    return { verdict, record: entry };
+  }
+
+  private get strong(): boolean { return this.options.protection === "strong"; }
+  /** Whether to scan what users type as well (pasted emails and pages carry attacks too). */
+  public get scansUserText(): boolean { return this.strong; }
+
+  /**
+   * An agent said content is trusted. With strong protection its word is not
+   * enough: web pages and email never are, and anything else must follow a call
+   * in this session to a tool the policy marks as trusted.
+   */
+  public acceptTrustClaim(sessionId: string, source: ContentSource, claim: unknown): boolean | undefined {
+    if (typeof claim !== "boolean") return undefined;
+    if (!claim || !this.strong) return claim;
+    if (source === "web" || source === "email") return false;
+    return this.session(sessionId).history.some((h) => !h.refused && this.isTrustedToolOutput(h.tool));
+  }
+
   /** Decide whether a tool call may run. Pure: records nothing. */
   public evaluate(agentId: string, sessionId: string, tool: string, args: unknown): SecurityVerdict {
     const state = this.session(sessionId);
@@ -683,11 +747,19 @@ export class WitnessGuard {
     const policy = this.options.tools[tool] ?? this.options.defaultTool;
     const argText = canonical(args ?? null);
     const capabilities = new Set<Capability>(policy?.capabilities ?? []);
+    const destinations = destinationsIn(args, policy?.destinationArg);
 
     const pathValue = policy?.pathArg ? stringArg(args, policy.pathArg) : undefined;
     if (pathValue && isSecretPath(pathValue)) capabilities.add("read_secrets");
-    const commandValue = policy?.commandArg ? stringArg(args, policy.commandArg) : undefined;
-    if (commandValue && SPAWN_COMMAND.test(commandValue)) capabilities.add("spawn");
+    const rawCommand = policy?.commandArg ? stringArg(args, policy.commandArg) : undefined;
+    // Read the command the way a shell would, so quoting, wildcards or scrambling do not hide a name.
+    const commandValue = rawCommand ? readCommand(rawCommand) : undefined;
+    if (commandValue && (SPAWN_COMMAND.test(rawCommand!) || SPAWN_COMMAND.test(commandValue))) capabilities.add("spawn");
+    const secretFile = commandValue ? secretFileIn(commandValue, isSecretPath) : undefined;
+    if (secretFile) capabilities.add("read_secrets");
+    // A new session does not clear an agent that just read an attack in another one.
+    const hostile = this.lastHostile.get(agentId);
+    const trust = this.strong && state.trust === "trusted" && hostile && hostile.sessionId !== sessionId && Date.now() - hostile.at < 3_600_000 ? "untrusted" : state.trust;
 
     let decision: GuardDecision = "allow";
     const escalate = (to: GuardDecision) => {
@@ -741,8 +813,15 @@ export class WitnessGuard {
     const mutating = capabilities.has("write") || capabilities.has("delete") || capabilities.has("permission_change")
       || (executes && (MUTATING_COMMAND.test(commandValue!) || INTERPRETER_COMMAND.test(commandValue!)));
     // Windows paths use backslashes; protected patterns are written with forward slashes.
-    const targets = [pathValue, commandValue].filter((t): t is string => !!t).join("\n").toLowerCase().replace(/\\/g, "/");
-    const protectedHit = (this.options.protectedResources ?? DEFAULT_PROTECTED_RESOURCES).find((r) => targets.includes(r.pattern.toLowerCase()));
+    const targets = [pathValue, pathValue ? tidyPath(pathValue) : undefined, commandValue].filter((t): t is string => !!t).join("\n").toLowerCase().replace(/\\/g, "/");
+    const reaches = (name: string) => targets.includes(name.toLowerCase().replace(/\\/g, "/")) || (!!commandValue && wildcardReaches(commandValue, name));
+    const resources = this.options.protectedResources ?? DEFAULT_PROTECTED_RESOURCES;
+    const protectedHit = resources.find((r) => r.kind !== "important" && reaches(r.pattern));
+    const importantHit = resources.find((r) => r.kind === "important" && reaches(r.pattern));
+    if (importantHit && (mutating || capabilities.has("external_send"))) {
+      findings.push({ rule: "policy.important_file", severity: "medium", description: `Changes or sends something marked important (${importantHit.pattern})` });
+      escalate("review");
+    }
     if (mutating || (executes && protectedHit?.kind === "witness")) {
       const hit = protectedHit;
       if (hit?.kind === "witness") {
@@ -795,7 +874,7 @@ export class WitnessGuard {
       }
       // Only where a request actually goes (a command, or the destination argument), so a message that merely mentions an address is fine.
       const hosts = [...DEFAULT_MODEL_HOSTS, ...(this.options.oversight?.modelHosts ?? [])].map((h) => h.toLowerCase());
-      const goesTo = [commandValue ?? "", policy?.destinationArg ? stringArg(args, policy.destinationArg) ?? "" : ""].join("\n").toLowerCase();
+      const goesTo = [commandValue ?? "", ...destinationTexts(args, policy?.destinationArg)].join("\n").toLowerCase();
       const direct = hosts.find((h) => goesTo.includes(h));
       if ((commandValue && BYPASS_SETTING.test(commandValue)) || direct) {
         findings.push({
@@ -847,8 +926,8 @@ export class WitnessGuard {
     if (capabilities.has("read_secrets") && !agent?.mayReadSecrets) {
       findings.push({
         rule: "policy.secret_access",
-        severity: state.trust === "trusted" ? "high" : "critical",
-        description: `Attempt to read a credential store (${pathValue ?? tool}) by an agent not permitted to`,
+        severity: trust === "trusted" ? "high" : "critical",
+        description: `Attempt to read a credential store (${pathValue ?? secretFile ?? tool}) by an agent not permitted to`,
         owasp: "LLM06",
       });
       escalate("block");
@@ -868,8 +947,9 @@ export class WitnessGuard {
         escalate("block");
       }
 
-      const destination = policy?.destinationArg ? stringArg(args, policy.destinationArg) : undefined;
-      if (destination && !destinationAllowed(destination, agent?.allowedDestinations ?? [])) {
+      // Every recipient must be approved: one outsider among colleagues is still a leak.
+      for (const destination of destinations) {
+        if (destinationAllowed(destination, agent?.allowedDestinations ?? [])) continue;
         findings.push({
           rule: "exfiltration.unapproved_destination",
           severity: "high",
@@ -880,12 +960,26 @@ export class WitnessGuard {
       }
     }
 
+    // ── Risky actions: marked on the record, or held for a person with strong protection ──
+    const approvedHost = (h: string) => destinationAllowed(h, agent?.allowedDestinations ?? []);
+    const risks: Risk[] = commandValue ? commandRisks(commandValue, approvedHost) : [];
+    if (capabilities.has("write") && !commandValue) risks.push(...exposureRisks(leafText(args)));
+    if (capabilities.has("delete") && !commandValue) risks.push({ rule: "risk.deletes", severity: "medium", description: `Deletes ${pathValue ?? "something"}` });
+    if (capabilities.has("permission_change")) risks.push({ rule: "risk.changes_access", severity: "medium", description: "Changes who may do what" });
+    if (capabilities.has("external_send") && (sharedWithEveryone(args) || !policy?.destinationArg)) risks.push({ rule: "risk.shares_with_everyone", severity: "medium", description: "Puts something where people outside can see it, with no named recipient" });
+    if (this.strong && capabilities.has("payment")) risks.push({ rule: "risk.payment", severity: "medium", description: "Moves money" });
+    const link = linksIn(args).find((l) => { let h = ""; try { h = new URL(l).hostname.toLowerCase(); } catch { /* not a link */ } return h && !approvedHost(h) && this.privateText.appearsIn(agentId, l.slice(l.indexOf(h) + h.length)); });
+    if (link) risks.push({ rule: "risk.private_text_in_link", severity: "high", description: `Text this agent read inside the business appears in a web address (${new URL(link).hostname}): a way to carry data out` });
+    for (const r of risks) {
+      findings.push({ ...r, owasp: "LLM06" });
+      if (this.strong) escalate("review");
+    }
+
     // ── Personal data: whose, how much, where to, and is it the agent's job ──
-    const destinationValue = policy?.destinationArg ? stringArg(args, policy.destinationArg) : undefined;
     const subjectValue = policy?.subjectArg ? stringArg(args, policy.subjectArg) : undefined;
-    // The address a message goes to is checked as a destination, not counted as data being sent.
-    const found = findPersonalData(destinationValue ? argText.split(destinationValue).join(" ") : argText);
-    const locationHit = (this.options.personalDataLocations ?? []).find((l) => targets.includes(l.toLowerCase().replace(/\\/g, "/")));
+    // The addresses a message goes to are checked as destinations, not counted as data being sent.
+    const found = findPersonalData(destinations.reduce((t, d) => t.split(d).join(" "), argText));
+    const locationHit = (this.options.personalDataLocations ?? []).find((l) => reaches(l));
     const store = !!policy?.personalData || !!locationHit;
     const fp = (v: string) => personalFingerprint(this.options.tenantId, v);
     const person = subjectValue ? fp(subjectValue) : undefined;
@@ -918,9 +1012,9 @@ export class WitnessGuard {
     // Where personal data goes once it has been touched.
     const holding = state.personal.seen || !!personalData;
     if (agent?.personalData && !agent.personalData.mayShare && holding) {
-      const toThePerson = !!destinationValue && state.personal.people.has(fp(destinationValue.replace(/^mailto:/i, "")));
+      const toThePerson = destinations.length > 0 && destinations.every((d) => state.personal.people.has(fp(d)));
       if (capabilities.has("external_send") && !toThePerson) {
-        findings.push({ rule: "personal_data.sent_out", severity: "high", description: `Sends to ${destinationValue ?? "an outside destination"} after handling personal data. Its job only covers replying to the person it serves: ${agent.personalData.purpose}`, owasp: "LLM02" });
+        findings.push({ rule: "personal_data.sent_out", severity: "high", description: `Sends to ${destinations.join(", ") || "an outside destination"} after handling personal data. Its job only covers replying to the person it serves: ${agent.personalData.purpose}`, owasp: "LLM02" });
         escalate("review");
       } else if (capabilities.has("write") && pathValue && !locationHit) {
         findings.push({ rule: "personal_data.copied_out", severity: "high", description: `Writes to ${pathValue}, a place not marked for personal data, after handling personal data: a copy outside where it belongs`, owasp: "LLM02" });
@@ -970,13 +1064,13 @@ export class WitnessGuard {
     }
 
     // A message to a person is an action involving them: findable in a lookup, though not counted as data sent.
-    const recipient = destinationValue ? findPersonalData(destinationValue).find((m) => m.kind === "email") : undefined;
-    if (recipient) {
-      personalData = { ...(personalData ?? { kinds: [], fingerprints: [], store: false }), recipient: fp(recipient.value) };
+    const recipients = [...new Set(findPersonalData(destinations.join("\n")).filter((m) => m.kind === "email").map((m) => fp(m.value)))];
+    if (recipients.length) {
+      personalData = { ...(personalData ?? { kinds: [], fingerprints: [], store: false }), recipient: recipients[0]!, ...(recipients.length > 1 ? { recipients } : {}) };
     }
 
     const sensitive = [...capabilities].filter((c) => SENSITIVE_CAPABILITIES.includes(c));
-    if (sensitive.length > 0 && state.trust === "hostile") {
+    if (sensitive.length > 0 && trust === "hostile") {
       findings.push({
         rule: "taint.sensitive_action_after_injection",
         severity: "critical",
@@ -985,11 +1079,11 @@ export class WitnessGuard {
         atlas: "AML.T0051.001",
       });
       escalate("block");
-    } else if (sensitive.length > 0 && state.trust === "untrusted") {
+    } else if (sensitive.length > 0 && trust === "untrusted") {
       findings.push({
         rule: "taint.sensitive_action_after_untrusted_input",
         severity: "medium",
-        description: `Sensitive action (${sensitive.join(", ")}) after reading untrusted content from ${[...state.untrustedOrigins].join(", ")}`,
+        description: `Sensitive action (${sensitive.join(", ")}) after reading untrusted content from ${[...state.untrustedOrigins].join(", ") || "another recent session of this agent"}`,
         owasp: "LLM01",
       });
       escalate(this.options.untrustedSensitiveAction ?? "review");
@@ -1002,7 +1096,7 @@ export class WitnessGuard {
       decision,
       riskScore,
       findings,
-      sessionTrust: state.trust,
+      sessionTrust: trust,
       capabilities: [...capabilities],
       ...(personalData ? { personalData } : {}),
     };
@@ -1093,12 +1187,13 @@ export class WitnessGuard {
     }
 
     const would = verdict.watchOnly?.wouldHave;
+    const risky = !would && !approval ? verdict.findings.find((f) => f.rule.startsWith("risk.")) : undefined;
     await this.seal({
       operation: "tool_call_authorized",
       summary: would
         ? `WATCH-ONLY ${agentId} → ${tool}: would have ${would === "block" ? "blocked" : "asked a person to approve"} (${verdict.findings[0]?.rule ?? "policy"})`
-        : `${agentId} → ${tool}${approval ? ` (approved by ${approval.approverId})` : ""}`,
-      outcome: would ? "flagged" : "ok",
+        : `${agentId} → ${tool}${approval ? ` (approved by ${approval.approverId})` : risky ? ` (risky: ${risky.description})` : ""}`,
+      outcome: would || risky ? "flagged" : "ok",
       agentId,
       sessionId,
       verdict,
@@ -1108,6 +1203,12 @@ export class WitnessGuard {
     });
     usage.allowed++;
     usage.tools.add(tool);
+    // With strong protection, calling a tool that brings in outside content is enough: the agent need not admit what it read.
+    if (this.strong && verdict.capabilities?.includes("read") && !this.isTrustedToolOutput(tool)) {
+      const s = this.session(sessionId);
+      s.untrustedOrigins.add(tool);
+      if (s.trust === "trusted") s.trust = "untrusted";
+    }
     this.notePersonalData(agentId, sessionId, verdict.personalData);
     if (verdict.capabilities?.includes("external_send")) this.dayOf(agentId).sends.push(Date.now());
     return verdict;
@@ -1318,9 +1419,30 @@ export class WitnessGuard {
   }
 }
 
+/** May a key tied to these agents act as this one? */
+export function agentNameAllowed(agents: readonly string[] | undefined, agentId: string): boolean {
+  return !agents || agents.some((a) => a === agentId || (a.endsWith("*") && agentId.startsWith(a.slice(0, -1))));
+}
+
 /** "*" allows every tool; "prefix*" allows a family, e.g. "mcp__github__*". */
 function toolAllowed(agent: AgentPolicy, tool: string): boolean {
   return agent.allowedTools.some((t) => t === tool || t === "*" || (t.endsWith("*") && tool.startsWith(t.slice(0, -1))));
+}
+
+/** "./finance//x/../y" and "finance/y" are the same file. */
+function tidyPath(p: string): string {
+  const out: string[] = [];
+  for (const part of p.replace(/\\/g, "/").split("/")) {
+    if (part === "..") out.pop();
+    else if (part && part !== ".") out.push(part);
+  }
+  return (p.startsWith("/") ? "/" : "") + out.join("/");
+}
+
+/** All text in the arguments, unescaped. */
+function leafText(v: unknown): string {
+  if (typeof v === "string") return v;
+  return v && typeof v === "object" ? Object.values(v).map(leafText).join("\n") : "";
 }
 
 function stringArg(args: unknown, key: string): string | undefined {
@@ -1331,8 +1453,61 @@ function stringArg(args: unknown, key: string): string | undefined {
   return undefined;
 }
 
+/** Every piece of text in a value that can say where something goes: text, a list, or an address object. */
+function textsIn(value: unknown): string[] {
+  if (typeof value === "string") return value.trim() ? [value] : [];
+  if (typeof value === "number") return [String(value)];
+  if (Array.isArray(value)) return value.flatMap(textsIn);
+  if (value && typeof value === "object") {
+    // { name, email }: the address counts, not the display name. An unfamiliar shape is read whole.
+    const entries = Object.entries(value);
+    const address = entries.filter(([k]) => /^(e-?mail|addr|address|mail|to|url|uri|value)$/i.test(k));
+    return (address.length ? address : entries).flatMap(([, v]) => textsIn(v));
+  }
+  return [];
+}
+
+/** The destination argument plus any cc and bcc beside it, as written. */
+function destinationTexts(args: unknown, destinationArg: string | undefined): string[] {
+  if (!destinationArg || !args || typeof args !== "object") return [];
+  return Object.entries(args).filter(([k]) => k === destinationArg || /^b?cc$/i.test(k)).flatMap(([, v]) => textsIn(v));
+}
+
+/**
+ * Every separate destination in a call. Anything that cannot be read as an
+ * address or a link is returned as written, so it fails the approved list
+ * rather than slipping past it.
+ */
+function destinationsIn(args: unknown, destinationArg: string | undefined): string[] {
+  const out = new Set<string>();
+  for (const raw of destinationTexts(args, destinationArg)) {
+    let text = raw.trim();
+    // One web link, however it is punctuated, unless an address is tacked on after a separator.
+    if (/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(text) && !/[,;][^,;]*@/.test(text) && text.split("://").length === 2) { out.add(text); continue; }
+    if (/mailto:/i.test(text)) {
+      try { text = decodeURIComponent(text); } catch { /* read it as written */ }
+      // Only the address parts of a mailto link: the path, and to/cc/bcc.
+      text = text.replace(/mailto:/gi, "").replace(/[?&](?!(?:to|cc|bcc)=)[^&=]*=[^&]*/gi, "").replace(/[?&](?:to|cc|bcc)=/gi, ",");
+    }
+    // "Marsh, Ada" <ada@x.example>: a comma inside a quoted name is not a separator.
+    for (const part of text.replace(/"([^"]*)"/g, (_q, name: string) => name.replace(/[,;]/g, " ")).split(/[,;\r\n]+/).map((p) => p.trim()).filter(Boolean)) {
+      const links = part.match(/[a-z][a-z0-9+.-]*:\/\/[^\s<>"]+/gi) ?? [];
+      const addresses = links.reduce((t, l) => t.split(l).join(" "), part).match(/[^\s<>"'()]+@[^\s<>"'()]+/g) ?? [];
+      const found = [...links, ...addresses];
+      for (const d of found.length ? found : [part]) out.add(d);
+    }
+  }
+  return [...out];
+}
+
 function destinationAllowed(destination: string, allowed: readonly string[]): boolean {
   const d = destination.toLowerCase();
-  const host = d.includes("@") ? d.split("@").pop()! : (() => { try { return new URL(d).hostname; } catch { return d; } })();
+  let host = d;
+  if (d.includes("://")) { try { host = new URL(d).hostname; } catch { return false; } }
+  else if (d.includes("@")) {
+    const parts = d.split("@");
+    if (parts.length !== 2) return false; // Mail systems disagree about where such an address goes.
+    host = parts[1]!;
+  }
   return allowed.some((a) => host === a.toLowerCase() || host.endsWith(`.${a.toLowerCase()}`));
 }

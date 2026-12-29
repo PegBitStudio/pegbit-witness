@@ -23,7 +23,7 @@ import { OperationalMonitor, parseSilenceRules } from "./monitor.ts";
 import { anchorBatch, HttpRFC3161Client, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt, type TimestampAuthorityClient } from "./anchor.ts";
 import type { SealedEntry } from "./contract.ts";
 import { IndexedEvidenceStore } from "./evidence-store.ts";
-import { DEFAULT_PROTECTED_RESOURCES, WitnessGuard, type AgentPolicy, type ApprovalRequest, type Capability, type GuardMode, type GuardOptions, type ProtectedResource, type SequenceRule, type ToolPolicy } from "./guard.ts";
+import { DEFAULT_PROTECTED_RESOURCES, WitnessGuard, type AgentPolicy, type ApprovalRequest, type Capability, type GuardMode, type GuardOptions, type ProtectedResource, type Protection, type SequenceRule, type ToolPolicy } from "./guard.ts";
 import { WitnessProxy } from "./proxy.ts";
 import { verifyStreamingEvidenceFile } from "./verifier.ts";
 import { applySuggestions, buildWatchReview, type FeedbackLabel, type WatchReview } from "./watch-review.ts";
@@ -46,6 +46,8 @@ export interface WitnessPolicyFile {
   readonly defaultTool?: ToolPolicy;
   /** "watch" records what would be blocked without stopping agents. Default "enforce". */
   readonly mode?: GuardMode;
+  /** "strong" asks a person before risky actions and does not take an agent's word for what it read. Default "standard": marks them and alerts. */
+  readonly protection?: Protection;
   /** Folders, files, tables or URLs that hold personal data. */
   readonly personalDataLocations?: string[];
   /** How Witness is known where it runs (container, service and host names), and AI provider addresses agents must not call directly. */
@@ -70,6 +72,21 @@ export interface WorkspaceKey {
   readonly key: string;
   /** Person or system holding the key. Recorded as the actor for approvals, freezes and policy changes. */
   readonly name?: string;
+  /**
+   * Agent keys only: the agents this key may act as. "ops-*" allows a family.
+   * Any other name is refused and recorded against this key. Without it, the
+   * key may use any agent's name, so a frozen agent could borrow another's.
+   */
+  readonly agents?: readonly string[];
+}
+
+/** "name[agent-one|ops-*]" from WITNESS_AGENT_KEYS: a key's name, and the agents it may act as. */
+export function parseAgentKeyName(text: string): { name: string; agents?: string[] } {
+  if (!/[[\]]/.test(text)) return { name: text };
+  const m = /^([^[\]]+)\[([^[\]]+)\]$/.exec(text);
+  const agents = m?.[2]!.split("|").map((a) => a.trim()).filter(Boolean) ?? [];
+  if (!m || !agents.length) throw new Error(`Agent key "${text}": write it as name[agent-one|agent-two]:key`);
+  return { name: m[1]!.trim(), agents };
 }
 
 export interface WorkspaceConfig {
@@ -167,6 +184,7 @@ export function validatePolicy(p: unknown): string[] {
   if (typeof o.tenantId !== "string" || !o.tenantId) errors.push("tenantId is required");
   if (!o.tools || typeof o.tools !== "object") errors.push("tools must be an object");
   if (!o.agents || typeof o.agents !== "object") errors.push("agents must be an object");
+  if (o.protection !== undefined && o.protection !== "standard" && o.protection !== "strong") errors.push('protection must be "standard" or "strong"');
   const checkTool = (name: string, t: ToolPolicy | undefined) => {
     if (!t || !Array.isArray(t.capabilities)) { errors.push(`Tool ${name}: capabilities must be a list`); return; }
     for (const c of t.capabilities) if (!CAPABILITIES.includes(c)) errors.push(`Tool ${name}: unknown capability "${c}"`);
@@ -206,7 +224,7 @@ export function validatePolicy(p: unknown): string[] {
     if (a?.mode !== undefined && !["enforce", "watch"].includes(a.mode)) errors.push(`Agent ${name}: mode must be enforce or watch`);
   }
   for (const r of o.protectedResources ?? []) {
-    if (!r?.pattern || !["witness", "agent_config", "system"].includes(r.kind)) errors.push(`Protected resource ${JSON.stringify(r)} needs a pattern and kind witness, agent_config or system`);
+    if (!r?.pattern || !["witness", "agent_config", "system", "important"].includes(r.kind)) errors.push(`Protected resource ${JSON.stringify(r)} needs a pattern and kind witness, agent_config, system or important`);
   }
   return errors;
 }
@@ -264,6 +282,10 @@ export class Workspace {
     for (const k of this.keys) {
       if (!["agent", "auditor", "approver", "operator"].includes(k.role)) throw new Error(`Workspace ${config.id}: key role must be agent, auditor, approver or operator`);
       if (!k.key || k.key.length < 16) throw new Error(`Workspace ${config.id}: each key must be at least 16 characters`);
+      if (k.agents !== undefined) {
+        if (k.role !== "agent") throw new Error(`Workspace ${config.id}: only agent keys can list agents`);
+        if (!Array.isArray(k.agents) || !k.agents.length || k.agents.some((a) => typeof a !== "string" || !a.trim())) throw new Error(`Workspace ${config.id}: agents on a key must be a list of one or more agent names`);
+      }
     }
     this.proxyConfig = config.proxy;
     fs.mkdirSync(this.dataDir, { recursive: true });
@@ -320,7 +342,7 @@ export class Workspace {
 
     if (this.config.proxy) {
       // Agents connect with agent keys (or the all-in-one workspace key).
-      const own = [...this.keys.filter((k) => k.role === "agent").map((k) => k.key), ...(this.config.apiKey ? [this.config.apiKey] : [])];
+      const own = [...this.keys.filter((k) => k.role === "agent"), ...(this.config.apiKey ? [this.config.apiKey] : [])];
       const gatewayKeys = own.length ? own : this.rt.fallbackGatewayKey ? [this.rt.fallbackGatewayKey] : [];
       this.proxy = new WitnessProxy({
         sink: this.store,
@@ -361,6 +383,7 @@ export class Workspace {
   private guardPolicy(p: WitnessPolicyFile) {
     return {
       mode: p.mode ?? "enforce",
+      protection: p.protection,
       tools: p.tools,
       agents: p.agents,
       decoys: p.decoys,
@@ -622,10 +645,10 @@ export class Workspace {
     const matches: { seq: number; at: string; agentId: string; operation: string; tool?: string; summary: string; kinds: readonly string[]; decision: string; watchOnly?: string }[] = [];
     for await (const e of this.store.all()) {
       const pd = e.security?.personalData;
-      if (!pd || !(pd.fingerprints.includes(fingerprint) || pd.person === fingerprint || pd.recipient === fingerprint)) continue;
+      if (!pd || !(pd.fingerprints.includes(fingerprint) || pd.person === fingerprint || pd.recipient === fingerprint || pd.recipients?.includes(fingerprint))) continue;
       matches.push({
         seq: e.seal.seq, at: e.at, agentId: e.subjectId, operation: e.operation, summary: e.summary,
-        kinds: pd.recipient === fingerprint && !pd.fingerprints.includes(fingerprint) ? [...pd.kinds, "recipient"] : pd.kinds,
+        kinds: (pd.recipient === fingerprint || pd.recipients?.includes(fingerprint)) && !pd.fingerprints.includes(fingerprint) ? [...pd.kinds, "recipient"] : pd.kinds,
         decision: e.operation === "tool_call_blocked" ? "blocked" : e.security!.decision,
         ...(e.actionMetadata?.toolName ? { tool: e.actionMetadata.toolName } : {}),
         ...(e.security?.watchOnly ? { watchOnly: e.security.watchOnly.wouldHave } : {}),
