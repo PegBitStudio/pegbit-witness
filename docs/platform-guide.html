@@ -234,7 +234,7 @@
         <li><b>Get a server.</b> A small Linux VM (2 CPUs, 2 GB RAM is plenty to start) with Docker, on its own, away from the agents' machines.</li>
         <li><b>Create the settings file</b> (<code>.env</code>, never committed):
           <ul>
-            <li>Pick the version: <code>WITNESS_VERSION=1.6.1</code>.</li>
+            <li>Pick the version: <code>WITNESS_VERSION=1.7.0</code>.</li>
             <li>Generate keys with <code>openssl rand -hex 32</code>. One per role: agent, auditor, approver, operator. Plus one admin key, kept for emergencies.</li>
           </ul>
         </li>
@@ -303,7 +303,8 @@
         <tr><td><code>personalData</code> (agent)</td><td>Its job with personal data: <code>purpose</code>, limits per session and per day, whether one session may cover several people, whether it may share</td></tr>
         <tr><td><code>twoPersonApproval</code></td><td>Tools or capabilities that need two different named people</td></tr>
         <tr><td><code>personalDataLocations</code></td><td>Folders, files or tables holding personal data</td></tr>
-        <tr><td><code>protectedResources</code></td><td>Extra files or places no agent may change</td></tr>
+        <tr><td><code>protectedResources</code></td><td>Extra files or places no agent may change. With kind <code>important</code>, a person must approve the change instead</td></tr>
+        <tr><td><code>protection</code></td><td><code>strong</code>: a person approves risky actions and payments, and an agent's word about what it read is not enough. <code>standard</code> (the default): risky actions go ahead, marked on the record, with an alert</td></tr>
         <tr><td><code>sequences</code></td><td>Your own chain-of-action rules (e.g. read customer file, then upload)</td></tr>
         <tr><td><code>oversight</code></td><td>Witness's names on the host, and extra AI addresses agents must not call directly</td></tr>
         <tr><td><code>decoys</code></td><td>Trap credentials. They're never shown in the console.</td></tr>

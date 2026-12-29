@@ -40,7 +40,7 @@ export interface CheckOptions {
 
 const WORKSPACE_KEYS = new Set(["id", "name", "dataDir", "policy", "keys", "apiKeyEnv", "proxy", "alerts", "silenceAlert", "forcePolicyFromConfig"]);
 const PROXY_KEYS = new Set(["port", "upstream", "upstreamKey", "upstreamKeyEnv", "provider"]);
-const KEY_KEYS = new Set(["role", "name", "keyEnv", "key"]);
+const KEY_KEYS = new Set(["role", "name", "keyEnv", "key", "agents"]);
 
 /** Reads KEY=VALUE lines (a .env file) without expanding anything. */
 export function parseEnvFile(text: string): Record<string, string> {
@@ -177,6 +177,8 @@ export async function checkSetup(o: CheckOptions): Promise<CheckItem[]> {
       }
     }
 
+    const policyAgents = Object.keys((policy as { agents?: object } | null)?.agents ?? {}).length;
+
     // Keys
     const keys = Array.isArray(w.keys) ? (w.keys as Record<string, unknown>[]) : [];
     const seenValues = new Map<string, string>();
@@ -185,6 +187,7 @@ export async function checkSetup(o: CheckOptions): Promise<CheckItem[]> {
       for (const kk of Object.keys(k)) if (!KEY_KEYS.has(kk)) warn(`${kl}: "${kk}" is not a setting Witness knows`);
       if (k.key) { problem(`${kl} is written in the file`, "Put the key in an environment variable and name it with keyEnv."); continue; }
       if (!["agent", "auditor", "approver", "operator"].includes(String(k.role))) { problem(`${kl}: the role must be agent, auditor, approver or operator`); continue; }
+      if (k.agents !== undefined && (k.role !== "agent" || !Array.isArray(k.agents) || !k.agents.length || k.agents.some((a) => typeof a !== "string" || !a.trim()))) problem(`${kl}: "agents" must be a list of agent names, on an agent key`);
       const name = String(k.keyEnv ?? "");
       const value = name ? env[name] : undefined;
       if (!name) problem(`${kl}: no keyEnv (the environment variable that holds it)`);
@@ -197,6 +200,8 @@ export async function checkSetup(o: CheckOptions): Promise<CheckItem[]> {
         seenValues.set(value, name);
       }
     }
+    const loose = keys.filter((k) => k.role === "agent" && k.agents === undefined).length;
+    if (loose && policyAgents > 1) info(`${label}: ${loose} agent key(s) may use any agent's name`, "A frozen agent could carry on under another's name. Give each agent its own key and list its name in \"agents\" on that key.");
     if (o.config && !keys.some((k) => k.role === "agent") && w.proxy) info(`${label}: no agent key`, "The gateway then accepts the admin key, which agents should never hold.");
 
     // Gateway

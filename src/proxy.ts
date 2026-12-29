@@ -16,7 +16,7 @@ import { URL } from "node:url";
 import { canonical, record, sha256 } from "./audit.ts";
 import type { AuditSink } from "./audit.ts";
 import type { SealedEntry } from "./contract.ts";
-import { WitnessBlockedError, type WitnessGuard } from "./guard.ts";
+import { agentNameAllowed, WitnessBlockedError, type WitnessGuard } from "./guard.ts";
 import { limitFor, ModelLimiter, type ModelLimits } from "./model-limits.ts";
 
 /**
@@ -86,8 +86,8 @@ export interface WitnessProxyOptions {
    * client cannot act under, or get frozen as, another agent's identity.
    */
   readonly gatewayKey?: string;
-  /** Several accepted gateway keys, e.g. one per agent. */
-  readonly gatewayKeys?: readonly string[];
+  /** Several accepted gateway keys, e.g. one per agent. A key with `agents` may act only as those (x-subject-id). */
+  readonly gatewayKeys?: readonly (string | { readonly key: string; readonly name?: string; readonly agents?: readonly string[] })[];
   /**
    * The real AI provider key, held by Witness only. Any key the caller sends is
    * removed and this one is used, so agents never hold a key that would let
@@ -195,6 +195,17 @@ export function extractToolCalls(body: string): ProposedToolCall[] {
     if (c.name) calls.push({ name: c.name, args: parseMaybeJson(c.args || "{}") });
   }
   return calls;
+}
+
+/** The newest message the user sent, as text, in any of the supported request formats. */
+export function latestUserText(body: string): string {
+  let o: any;
+  try { o = JSON.parse(body); } catch { return ""; }
+  if (typeof o?.input === "string") return o.input;
+  const list = [o?.messages, o?.input, o?.contents].find((l) => Array.isArray(l)) ?? [];
+  const last = [...list].reverse().find((m: any) => m?.role === "user" || (o?.contents && !m?.role));
+  const parts = typeof last?.content === "string" ? [last.content] : [...(Array.isArray(last?.content) ? last.content : []), ...(Array.isArray(last?.parts) ? last.parts : [])].filter((b: any) => typeof b?.text === "string").map((b: any) => b.text);
+  return parts.join("\n");
 }
 
 /** Extracts tool results (untrusted content) from an OpenAI or Anthropic request body. */
@@ -463,20 +474,35 @@ export class WitnessProxy {
     const sessionId = (req.headers["x-witness-session"] as string) ?? traceId;
     const tenantId = (req.headers["x-tenant-id"] as string) ?? this.defaultTenantId;
     const systemId = (req.headers["x-system-id"] as string) ?? this.defaultSystemId;
-    const subjectId = (req.headers["x-subject-id"] as string) ?? "proxy_client";
+    let subjectId = (req.headers["x-subject-id"] as string) ?? "proxy_client";
     const guard = this.options.guard;
 
     const accepted = [...(this.options.gatewayKey ? [this.options.gatewayKey] : []), ...(this.options.gatewayKeys ?? [])];
     if (accepted.length) {
       const presented = Buffer.from(String(req.headers["x-witness-key"] ?? ""));
-      const ok = accepted.some((k) => {
-        const expected = Buffer.from(k);
+      const used = accepted.map((k) => (typeof k === "string" ? { key: k } : k)).find((k) => {
+        const expected = Buffer.from(k.key);
         return presented.length === expected.length && nodeCrypto.timingSafeEqual(presented, expected);
       });
-      if (!ok) {
+      if (!used) {
         req.resume();
         res.writeHead(401, { "Content-Type": "application/json", [SOURCE_HEADER]: "gateway" });
         res.end(JSON.stringify({ error: { type: "witness_unauthorized", message: "Missing or wrong x-witness-key header for the Witness gateway" } }));
+        return;
+      }
+      const agents = "agents" in used ? used.agents : undefined;
+      // A key for exactly one agent already says who is calling.
+      if (agents?.length === 1 && !agents[0]!.endsWith("*") && !req.headers["x-subject-id"]) subjectId = agents[0]!;
+      if (!agentNameAllowed(agents, subjectId)) {
+        req.resume();
+        const claimed = String(req.headers["x-subject-id"] ?? "");
+        const refused = await guard?.refuseIdentity({ keyName: ("name" in used && used.name) || "agent key", claimed, sessionId });
+        res.writeHead(403, { "Content-Type": "application/json", [SOURCE_HEADER]: "gateway" });
+        res.end(JSON.stringify({ error: {
+          type: "witness_blocked",
+          message: claimed ? "This Witness key does not belong to the agent named in x-subject-id" : "Say which agent is calling in the x-subject-id header",
+          ...(refused ? { verdict: refused.verdict, evidence: { seq: refused.record.seal.seq, hash: refused.record.seal.hash } } : {}),
+        } }));
         return;
       }
     }
@@ -515,6 +541,18 @@ export class WitnessProxy {
           origin: tr.tool ? `${tr.tool} (${tr.id})` : tr.id,
           trusted: guard.isTrustedToolOutput(tr.tool),
         });
+        this.onSealed?.(r);
+      }
+    }
+
+    // Text a user pastes in (an email, a page) can carry an attack too.
+    const typed = guard?.scansUserText ? latestUserText(bodyText) : "";
+    if (guard && typed.trim()) {
+      const seen = this.seenToolResults.get(sessionId)!;
+      const h = `user:${await sha256(typed)}`;
+      if (!seen.has(h)) {
+        seen.add(h);
+        const { record: r } = await guard.ingest(typed, { agentId: subjectId, sessionId, source: "user", origin: "the user's message" });
         this.onSealed?.(r);
       }
     }

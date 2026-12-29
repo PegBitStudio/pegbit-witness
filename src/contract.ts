@@ -123,6 +123,8 @@ export interface SecurityVerdict {
     readonly person?: string;
     /** Fingerprint of the person a message is addressed to. */
     readonly recipient?: string;
+    /** Fingerprints of everyone it is addressed to, when there is more than one. */
+    readonly recipients?: readonly string[];
   };
 }
 

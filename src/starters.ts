@@ -119,6 +119,7 @@ export function starterPolicy(id: string, tenantId: string, systemId?: string): 
     tenantId,
     ...(systemId ? { systemId } : {}),
     mode: "watch",
+    protection: "strong",
     untrustedSensitiveAction: "review",
     tools: s.tools as never,
     agents: {},

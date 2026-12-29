@@ -2,6 +2,21 @@
   "generated": "from CHANGELOG.md",
   "releases": [
     {
+      "version": "1.7.0",
+      "date": "2026-12-29",
+      "upgrade": "Upgrading from 1.6.x: Witness now catches things that slipped through before (see Fixed), so expect some new refusals and alerts. If an agent rightly sends to several places, list each domain in its allowedDestinations. Strong protection and tying keys to agent names are off until you set them.",
+      "notes": [
+        "Every recipient is checked. Only the last address in a message used to be compared with allowedDestinations, and lists of addresses were not compared at all.",
+        "Approved addresses inside a web link (https://elsewhere.example/?x=@approved.example) no longer make the link look approved.",
+        "Password files opened by command. cat .env is now refused like opening the file directly, unless the agent has mayReadSecrets.",
+        "Disguised commands. Names hidden with wildcards, quotes, variables or base64 are read the way a shell would, so protected files stay protected.",
+        "Risky actions are marked. Mass deletion, encrypting files, running a downloaded program, uploads by command, clearing logs, opening a system to everyone, changing access, sharing publicly, and…",
+        "Strong protection (\"protection\": \"strong\" in the policy).",
+        "Important files. protectedResources accepts \"kind\": \"important\": a person must approve changing or sending them.",
+        "Agent keys tied to agent names. Agents that share a key can use each other's names, so a frozen agent could carry on as another."
+      ]
+    },
+    {
       "version": "1.6.1",
       "date": "2026-12-23",
       "upgrade": "Upgrading from 1.6.0: nothing to change. Only setup instructions and packaging changed.",

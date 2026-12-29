@@ -5,7 +5,7 @@
 You only need Docker. Run this once in your terminal, then use `witness ...` from the folder you are working in:
 
 ```bash
-alias witness='docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work --entrypoint node ghcr.io/pegbitstudio/witness:1.6.1 --experimental-strip-types /app/src/cli.ts'
+alias witness='docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work --entrypoint node ghcr.io/pegbitstudio/witness:1.7.0 --experimental-strip-types /app/src/cli.ts'
 ```
 
 The image is public, so there is no account or token to ask for.

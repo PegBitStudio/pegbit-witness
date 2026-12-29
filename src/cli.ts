@@ -14,6 +14,7 @@ import { anchorBatch, LocalMockTSA, verifyAnchorReceipt, type AnchorReceipt } fr
 import { canonical, sha256 } from "./audit.ts";
 import { FileAppendSink } from "./storage.ts";
 import { WitnessProxy } from "./proxy.ts";
+import { parseAgentKeyName } from "./workspace.ts";
 import { verifyEvidenceChain, verifyStreamingEvidenceFile } from "./verifier.ts";
 import { generateComplianceReport } from "./report.ts";
 import { WitnessWatcher } from "./watcher.ts";
@@ -102,7 +103,7 @@ function loadWorkspaces(file: string): WorkspaceConfig[] {
       if (k.key) throw new Error(`Workspace ${String(w.id)}: put each key in an environment variable and name it in keyEnv, not in the file`);
       const env = String(k.keyEnv ?? "");
       if (!env || !process.env[env]) throw new Error(`Workspace ${String(w.id)}: environment variable ${env || "(keyEnv missing)"} for the ${String(k.role)} key is not set`);
-      return { role: k.role, key: process.env[env]!, ...(k.name ? { name: String(k.name) } : {}) } as WorkspaceKey;
+      return { role: k.role, key: process.env[env]!, ...(k.name ? { name: String(k.name) } : {}), ...(k.agents !== undefined ? { agents: k.agents } : {}) } as WorkspaceKey;
     });
     const policy = typeof w.policy === "string" ? JSON.parse(fs.readFileSync(path.resolve(base, w.policy), "utf-8")) : w.policy;
     return {
@@ -124,6 +125,7 @@ function loadWorkspaces(file: string): WorkspaceConfig[] {
 /**
  * Single-workspace keys from the environment, one role each. Comma-separate
  * several keys for one role; add a name with name:key (e.g. "jane@bank.com:k3y…").
+ * An agent key can be tied to the agents it may act as: "office[office-bot|ops-*]:k3y…".
  */
 function keysFromEnv(): WorkspaceKey[] {
   const roles = { WITNESS_AGENT_KEYS: "agent", WITNESS_AUDITOR_KEYS: "auditor", WITNESS_APPROVER_KEYS: "approver", WITNESS_OPERATOR_KEYS: "operator" } as const;
@@ -131,7 +133,8 @@ function keysFromEnv(): WorkspaceKey[] {
   for (const [env, role] of Object.entries(roles)) {
     for (const item of (process.env[env] ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
       const i = item.lastIndexOf(":");
-      out.push(i > 0 ? { role, name: item.slice(0, i), key: item.slice(i + 1) } : { role, key: item });
+      if (i <= 0) out.push({ role, key: item });
+      else out.push({ role, ...(role === "agent" ? parseAgentKeyName(item.slice(0, i)) : { name: item.slice(0, i) }), key: item.slice(i + 1) });
     }
   }
   return out;
@@ -274,7 +277,8 @@ COMMANDS:
     (host:port[:tcp]), WITNESS_ALERT_WEBHOOK, WITNESS_ALERT_FILE,
     WITNESS_SECOND_OPINION=anthropic + ANTHROPIC_API_KEY (optional AI second opinion),
     WITNESS_AGENT_KEYS, WITNESS_AUDITOR_KEYS, WITNESS_APPROVER_KEYS, WITNESS_OPERATOR_KEYS
-    (keys with one role each; "name:key", comma-separated)
+    (keys with one role each; "name:key", comma-separated; tie an agent key to its
+    agents with "name[agent-one|ops-*]:key")
     --users <file>      Named accounts for people (password + authenticator app); or WITNESS_USERS_FILE
     --no-shared-sign-in People must sign in as themselves; WITNESS_API_KEY stays as the emergency key
     Company login (OpenID Connect): WITNESS_OIDC_ISSUER, WITNESS_OIDC_CLIENT_ID,
