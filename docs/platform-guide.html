@@ -298,6 +298,7 @@
         <tr><td><code>personalData</code>, <code>subjectArg</code></td><td>The tool holds personal data; which argument says whose</td></tr>
         <tr><td><code>agents.*.allowedTools</code></td><td>Tools the agent may use. Anything else is blocked. <code>"*"</code> allows all; avoid it.</td></tr>
         <tr><td><code>allowedDestinations</code></td><td>Domains the agent may send to</td></tr>
+        <tr><td><code>allowedCommands</code></td><td>The only commands the agent may run without a person, such as <code>git status</code> or <code>tail -n 20 logs/*</code>. <code>*</code> stands for one ordinary argument. Left out: no list is applied</td></tr>
         <tr><td><code>mayReadSecrets</code>, <code>maySpawn</code>, <code>mayModifyConfig</code></td><td>Off by default</td></tr>
         <tr><td><code>maxActionsPerMinute</code>, <code>maxActionsPerSession</code>, <code>maxOutboundPerDay</code>, <code>validUntil</code></td><td>Limits, and an expiry date</td></tr>
         <tr><td><code>personalData</code> (agent)</td><td>Its job with personal data: <code>purpose</code>, limits per session and per day, whether one session may cover several people, whether it may share</td></tr>

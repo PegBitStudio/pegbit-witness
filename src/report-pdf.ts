@@ -228,6 +228,7 @@ const NAMES: Record<string, string> = {
   "risk.shares_with_everyone": "Shares with everyone",
   "risk.payment": "Moves money",
   "risk.private_text_in_link": "Private text in a web address",
+  "policy.command_not_approved": "Command not on the approved list",
   "policy.important_file": "Touches an important file",
   "identity.agent_name_not_allowed": "Borrowed agent name",
   "limits.rate_exceeded": "Rate limit",

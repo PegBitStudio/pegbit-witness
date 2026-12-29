@@ -177,6 +177,12 @@ export async function checkSetup(o: CheckOptions): Promise<CheckItem[]> {
       }
     }
 
+    // Agents that can run any command are the hardest to keep safe.
+    const pol = policy as { tools?: Record<string, { capabilities?: string[] }>; agents?: Record<string, { allowedTools?: string[]; allowedCommands?: unknown }> } | null;
+    const runners = Object.entries(pol?.tools ?? {}).filter(([, t]) => t?.capabilities?.includes("execute")).map(([n]) => n);
+    const free = Object.entries(pol?.agents ?? {}).filter(([, a]) => a?.allowedCommands === undefined && a?.allowedTools?.some((t) => t === "*" || runners.includes(t)) && runners.length).map(([n]) => n);
+    if (free.length) info(`${label}: ${free.length} agent(s) may run commands with no approved list (${free.slice(0, 5).join(", ")}${free.length > 5 ? ", ..." : ""})`, "List the commands each one needs in \"allowedCommands\". Any other command then waits for a person.");
+
     const policyAgents = Object.keys((policy as { agents?: object } | null)?.agents ?? {}).length;
 
     // Keys

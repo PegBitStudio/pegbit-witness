@@ -8,6 +8,14 @@ All notable changes to PegBit Witness. Versions follow [semantic versioning](htt
 
 Evidence, timestamp receipts, policy history and accounts always carry over between versions.
 
+## [Unreleased]
+
+### Added
+- **Approved commands** (`allowedCommands` on an agent). The agent runs only the commands you list; any other waits for a person. `*` stands for one ordinary argument, as in `tail -n 20 logs/*`. Off until you set it. Do not list a command that runs a file the agent can change.
+
+### Fixed
+- **Calls made at the same moment.** An agent asking for many records at once could get past its personal-data and daily sending limits, because each call was counted only after it was approved.
+
 ## [1.7.0] - 2026-12-29
 
 **Upgrading from 1.6.x:** Witness now catches things that slipped through before (see Fixed), so expect some new refusals and alerts. If an agent rightly sends to several places, list each domain in its `allowedDestinations`. Strong protection and tying keys to agent names are off until you set them.
