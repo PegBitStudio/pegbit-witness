@@ -24,7 +24,7 @@ import { canonical, record, sha256, type AuditSink } from "./audit.ts";
 import { bundledModel, predict } from "./detector.ts";
 import { findPersonalData, personalFingerprint } from "./personal-data.ts";
 import { commandApproved } from "./commands.ts";
-import { commandRisks, exposureRisks, linksIn, PrivateText, readCommand, secretFileIn, sharedWithEveryone, wildcardReaches, type Risk } from "./risk.ts";
+import { commandRisks, exposureRisks, isActivityLog, linksIn, onlyAppends, PrivateText, readCommand, secretFileIn, sharedWithEveryone, wildcardReaches, type Risk } from "./risk.ts";
 import type {
   GuardDecision,
   SealedEntry,
@@ -522,6 +522,17 @@ export class WitnessBlockedError extends Error {
   }
 }
 
+/**
+ * What an agent program can tell its model after a refusal. Fixed wording on
+ * purpose: the reasons can hold text an attacker chose, such as an address, and
+ * repeating them to the model looks like, and can be, an instruction from
+ * outside. It gets no special treatment: it is scanned like any other message.
+ */
+export function refusalNotice(tool: string): string {
+  const name = /^[\w-]{1,64}$/.test(tool) ? ` (${tool})` : "";
+  return `Your last action${name} was refused, so it was not done. Carry on with the rest of the job without it, or say what you could not do.`;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // THE GUARD
 // ─────────────────────────────────────────────────────────────────────────────
@@ -968,6 +979,8 @@ export class WitnessGuard {
     const risks: Risk[] = commandValue ? commandRisks(commandValue, approvedHost) : [];
     if (capabilities.has("write") && !commandValue) risks.push(...exposureRisks(leafText(args)));
     if (capabilities.has("delete") && !commandValue) risks.push({ rule: "risk.deletes", severity: "medium", description: `Deletes ${pathValue ?? "something"}` });
+    // The same rule as for commands: a file tool that saves over a log wipes it just as well.
+    if (!commandValue && pathValue && isActivityLog(tidyPath(pathValue)) && (capabilities.has("delete") || (capabilities.has("write") && !onlyAppends(tool, args)))) risks.push({ rule: "risk.clears_log", severity: "high", description: `Changes or removes an activity log (${pathValue.slice(0, 80)})` });
     if (capabilities.has("permission_change")) risks.push({ rule: "risk.changes_access", severity: "medium", description: "Changes who may do what" });
     if (capabilities.has("external_send") && (sharedWithEveryone(args) || !policy?.destinationArg)) risks.push({ rule: "risk.shares_with_everyone", severity: "medium", description: "Puts something where people outside can see it, with no named recipient" });
     if (this.strong && capabilities.has("payment")) risks.push({ rule: "risk.payment", severity: "medium", description: "Moves money" });

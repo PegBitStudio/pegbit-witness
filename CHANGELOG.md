@@ -15,6 +15,8 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ### Fixed
 - **Calls made at the same moment.** An agent asking for many records at once could get past its personal-data and daily sending limits, because each call was counted only after it was approved.
+- **Logs wiped with a file tool.** Emptying a log by command was marked as risky, but saving over it or deleting it with a file tool was not. Now both are, and with strong protection a person is asked. Tools that only add to the end are left alone. Logs are recognised by name (`.log`, a `logs` folder, `audit-log` and similar); add any others to `protectedResources` as `important`.
+- **A refusal could be mistaken for an attack.** Agent programs that repeated Witness's reasons back to their model could set off the attack detector and get the agent frozen. A refused call now comes with a `notice`: fixed wording, safe to give the model as it is.
 
 ## [1.7.0] - 2026-12-29
 

@@ -16,7 +16,7 @@ import { URL } from "node:url";
 import { canonical, record, sha256 } from "./audit.ts";
 import type { AuditSink } from "./audit.ts";
 import type { SealedEntry } from "./contract.ts";
-import { agentNameAllowed, WitnessBlockedError, type WitnessGuard } from "./guard.ts";
+import { agentNameAllowed, refusalNotice, WitnessBlockedError, type WitnessGuard } from "./guard.ts";
 import { limitFor, ModelLimiter, type ModelLimits } from "./model-limits.ts";
 
 /**
@@ -658,6 +658,8 @@ export class WitnessProxy {
             error: {
               type: "witness_blocked",
               message: err.message,
+              // Safe to pass on to the model as it is; the findings below are for people and logs.
+              notice: refusalNotice(call.name),
               tool: call.name,
               // The refused call's own arguments, returned to the agent that proposed them.
               args: call.args,
