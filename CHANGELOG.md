@@ -10,6 +10,10 @@ Evidence, timestamp receipts, policy history and accounts always carry over betw
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-30
+
+**Upgrading from 1.7.x:** nothing to change. If you use strong protection, a person is now asked before an agent saves over or deletes a log. Agents that ask for many records at the same moment may now reach limits they used to slip past. If you wrote your own agent program, give your model the new `notice` when a call is refused, not the reasons.
+
 ### Added
 - **Approved commands** (`allowedCommands` on an agent). The agent runs only the commands you list; any other waits for a person. `*` stands for one ordinary argument, as in `tail -n 20 logs/*`. Off until you set it. Do not list a command that runs a file the agent can change.
 

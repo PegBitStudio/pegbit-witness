@@ -111,7 +111,7 @@ Run these on the Witness server. In every example, **`acme`** is the example wor
 ```bash
 git clone https://github.com/PegBitStudio/pegbit-witness.git pegbit-witness
 cd pegbit-witness
-git checkout <the release tag you chose, e.g. v1.7.0>
+git checkout <the release tag you chose, e.g. v1.8.0>
 ```
 
 For easier commands later, add this shortcut (it runs Witness commands inside the container):
