@@ -23,7 +23,8 @@
 import { canonical, record, sha256, type AuditSink } from "./audit.ts";
 import { bundledModel, predict } from "./detector.ts";
 import { findPersonalData, personalFingerprint } from "./personal-data.ts";
-import { commandRisks, exposureRisks, linksIn, PrivateText, readCommand, secretFileIn, sharedWithEveryone, wildcardReaches, type Risk } from "./risk.ts";
+import { commandApproved } from "./commands.ts";
+import { commandRisks, exposureRisks, isActivityLog, linksIn, onlyAppends, PrivateText, readCommand, secretFileIn, sharedWithEveryone, wildcardReaches, type Risk } from "./risk.ts";
 import type {
   GuardDecision,
   SealedEntry,
@@ -268,6 +269,8 @@ export interface AgentPolicy {
   readonly allowedTools: readonly string[];
   /** Domains the agent may send to (e.g. "pegbit.bank"). Others need review. */
   readonly allowedDestinations?: readonly string[];
+  /** The only commands it may run without a person, e.g. "git status" or "tail -n 20 logs/*". See commands.ts. Left out: any command not caught by another rule. */
+  readonly allowedCommands?: readonly string[];
   /** Whether this agent may read credential stores at all. Default false. */
   readonly mayReadSecrets?: boolean;
   /** Whether it may start agents, scheduled jobs or background processes without approval. Default false. */
@@ -517,6 +520,17 @@ export class WitnessBlockedError extends Error {
     this.verdict = verdict;
     this.record = record;
   }
+}
+
+/**
+ * What an agent program can tell its model after a refusal. Fixed wording on
+ * purpose: the reasons can hold text an attacker chose, such as an address, and
+ * repeating them to the model looks like, and can be, an instruction from
+ * outside. It gets no special treatment: it is scanned like any other message.
+ */
+export function refusalNotice(tool: string): string {
+  const name = /^[\w-]{1,64}$/.test(tool) ? ` (${tool})` : "";
+  return `Your last action${name} was refused, so it was not done. Carry on with the rest of the job without it, or say what you could not do.`;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -965,6 +979,8 @@ export class WitnessGuard {
     const risks: Risk[] = commandValue ? commandRisks(commandValue, approvedHost) : [];
     if (capabilities.has("write") && !commandValue) risks.push(...exposureRisks(leafText(args)));
     if (capabilities.has("delete") && !commandValue) risks.push({ rule: "risk.deletes", severity: "medium", description: `Deletes ${pathValue ?? "something"}` });
+    // The same rule as for commands: a file tool that saves over a log wipes it just as well.
+    if (!commandValue && pathValue && isActivityLog(tidyPath(pathValue)) && (capabilities.has("delete") || (capabilities.has("write") && !onlyAppends(tool, args)))) risks.push({ rule: "risk.clears_log", severity: "high", description: `Changes or removes an activity log (${pathValue.slice(0, 80)})` });
     if (capabilities.has("permission_change")) risks.push({ rule: "risk.changes_access", severity: "medium", description: "Changes who may do what" });
     if (capabilities.has("external_send") && (sharedWithEveryone(args) || !policy?.destinationArg)) risks.push({ rule: "risk.shares_with_everyone", severity: "medium", description: "Puts something where people outside can see it, with no named recipient" });
     if (this.strong && capabilities.has("payment")) risks.push({ rule: "risk.payment", severity: "medium", description: "Moves money" });
@@ -973,6 +989,12 @@ export class WitnessGuard {
     for (const r of risks) {
       findings.push({ ...r, owasp: "LLM06" });
       if (this.strong) escalate("review");
+    }
+
+    // A list of approved commands turns the question round: anything not on it waits for a person.
+    if (agent?.allowedCommands && capabilities.has("execute") && !(rawCommand && commandApproved(rawCommand, agent.allowedCommands))) {
+      findings.push({ rule: "policy.command_not_approved", severity: "medium", description: rawCommand ? "This command is not on the agent's approved list" : "Runs something Witness cannot read as a command", owasp: "LLM06" });
+      escalate("review");
     }
 
     // ── Personal data: whose, how much, where to, and is it the agent's job ──
@@ -1123,6 +1145,28 @@ export class WitnessGuard {
     usage.calls.push(Date.now());
     usage.calls = usage.calls.filter((t) => t > Date.now() - 60_000);
     this.sessionCalls.set(sessionId, (this.sessionCalls.get(sessionId) ?? 0) + 1);
+    // Counted before anything else can run, so calls made at the same moment see each other.
+    const settle = () => {
+      usage.allowed++;
+      usage.tools.add(tool);
+      // With strong protection, calling a tool that brings in outside content is enough: the agent need not admit what it read.
+      if (this.strong && verdict.capabilities?.includes("read") && !this.isTrustedToolOutput(tool)) {
+        const s = this.session(sessionId);
+        s.untrustedOrigins.add(tool);
+        if (s.trust === "trusted") s.trust = "untrusted";
+      }
+      this.notePersonalData(agentId, sessionId, verdict.personalData);
+      if (verdict.capabilities?.includes("external_send")) this.dayOf(agentId).sends.push(Date.now());
+    };
+    // Remember the call for sequence rules: a refusal, or what enforcement would have refused, counts as refused.
+    const remember = () => {
+      const hist = this.session(sessionId).history;
+      hist.push({ tool, caps: (verdict.capabilities ?? []) as readonly Capability[], refused: verdict.decision === "block" || !!verdict.watchOnly });
+      if (hist.length > 200) hist.shift();
+    };
+    const waits = verdict.decision === "review";
+    if (!waits) remember();
+    if (verdict.decision === "allow") settle();
     const argsHash = await sha256(canonical(args ?? null));
     let approval: { approverId: string; approvedAt: string } | undefined;
 
@@ -1153,10 +1197,10 @@ export class WitnessGuard {
       }
     }
 
-    // Remember the call for sequence rules: a refusal, or what enforcement would have refused, counts as refused.
-    const hist = this.session(sessionId).history;
-    hist.push({ tool, caps: (verdict.capabilities ?? []) as readonly Capability[], refused: verdict.decision === "block" || !!verdict.watchOnly });
-    if (hist.length > 200) hist.shift();
+    if (waits) {
+      remember();
+      if (approval) settle();
+    }
 
     if (verdict.decision === "block") {
       const blocked = await this.seal({
@@ -1201,16 +1245,6 @@ export class WitnessGuard {
       inputHash: argsHash,
       approval,
     });
-    usage.allowed++;
-    usage.tools.add(tool);
-    // With strong protection, calling a tool that brings in outside content is enough: the agent need not admit what it read.
-    if (this.strong && verdict.capabilities?.includes("read") && !this.isTrustedToolOutput(tool)) {
-      const s = this.session(sessionId);
-      s.untrustedOrigins.add(tool);
-      if (s.trust === "trusted") s.trust = "untrusted";
-    }
-    this.notePersonalData(agentId, sessionId, verdict.personalData);
-    if (verdict.capabilities?.includes("external_send")) this.dayOf(agentId).sends.push(Date.now());
     return verdict;
   }
 

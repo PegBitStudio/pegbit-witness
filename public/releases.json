@@ -2,6 +2,17 @@
   "generated": "from CHANGELOG.md",
   "releases": [
     {
+      "version": "1.8.0",
+      "date": "2026-12-30",
+      "upgrade": "Upgrading from 1.7.x: nothing to change. If you use strong protection, a person is now asked before an agent saves over or deletes a log. Agents that ask for many records at the same moment may now reach limits they used to slip past. If you wrote your own agent program, give your model the new notice when a call is refused, not the reasons.",
+      "notes": [
+        "Approved commands (allowedCommands on an agent).",
+        "Calls made at the same moment. An agent asking for many records at once could get past its personal-data and daily sending limits, because each call was counted only after it was approved.",
+        "Logs wiped with a file tool. Emptying a log by command was marked as risky, but saving over it or deleting it with a file tool was not.",
+        "A refusal could be mistaken for an attack."
+      ]
+    },
+    {
       "version": "1.7.0",
       "date": "2026-12-29",
       "upgrade": "Upgrading from 1.6.x: Witness now catches things that slipped through before (see Fixed), so expect some new refusals and alerts. If an agent rightly sends to several places, list each domain in its allowedDestinations. Strong protection and tying keys to agent names are off until you set them.",

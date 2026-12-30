@@ -79,6 +79,8 @@ Every answer from the gateway carries a header:
 
 **If your app falls back to calling the AI directly, do it only on `gateway` answers.** A provider's own 401 (a wrong key) says nothing about the gateway, and treating it as a gateway refusal hides the real problem. Count how often the fallback happens: a rising count means something is wrong, and without it nobody is told.
 
+**When a tool call is blocked (403), tell the model with `error.notice`**, and carry on from there. Do not paste `error.verdict` into the conversation: its reasons can hold text an attacker chose, and Witness may then read your own message as an attack.
+
 ## 5. Check a setup before starting it: `witness check`
 
 ```

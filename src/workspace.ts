@@ -17,6 +17,7 @@ import http from "node:http";
 import path from "node:path";
 import readline from "node:readline";
 import nodeCrypto from "node:crypto";
+import { approvedCommandProblem } from "./commands.ts";
 import { canonical, record, sha256 } from "./audit.ts";
 import { AlertDispatcher, destinationFromConfig, type AlertDestinationConfig, type WitnessAlert } from "./alerts.ts";
 import { OperationalMonitor, parseSilenceRules } from "./monitor.ts";
@@ -196,6 +197,10 @@ export function validatePolicy(p: unknown): string[] {
   for (const [name, a] of Object.entries(o.agents ?? {})) {
     if (!/^[\w.@-]{1,80}$/.test(name)) errors.push(`Agent name "${name}" may use letters, numbers, . _ - @ only`);
     if (!a || !Array.isArray(a.allowedTools)) { errors.push(`Agent ${name}: allowedTools must be a list`); continue; }
+    if (a.allowedCommands !== undefined) {
+      if (!Array.isArray(a.allowedCommands)) errors.push(`Agent ${name}: allowedCommands must be a list`);
+      else for (const c of a.allowedCommands) { const bad = approvedCommandProblem(c); if (bad) errors.push(`Agent ${name}: allowedCommands entry ${JSON.stringify(c)} ${bad}`); }
+    }
     if (a.allowedDestinations && !Array.isArray(a.allowedDestinations)) errors.push(`Agent ${name}: allowedDestinations must be a list`);
     for (const k of ["maxActionsPerMinute", "maxActionsPerSession"] as const) {
       if (a[k] !== undefined && (!Number.isInteger(a[k]) || a[k]! < 1)) errors.push(`Agent ${name}: ${k} must be a whole number above 0`);

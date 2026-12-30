@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { memorySink } from "./audit.ts";
 import { WitnessGuard, type GuardOptions } from "./guard.ts";
-import { commandRisks, exposureRisks, PrivateText, readCommand, wildcardReaches } from "./risk.ts";
+import { commandRisks, exposureRisks, isActivityLog, PrivateText, readCommand, wildcardReaches } from "./risk.ts";
 import { validatePolicy } from "./workspace.ts";
 import { latestUserText } from "./proxy.ts";
 import { alertFromEntry } from "./alerts.ts";
@@ -84,6 +84,27 @@ describe("Secrets and the record, reached by command", () => {
       for (const c of ["cat .env", "cp .env public/env.txt", "cat .e*v", 'cat ".e"nv', "cat ~/.ssh/id_rsa"]) assert.equal(g.evaluate("a", "s", "run", { command: c }).decision, "block", c);
       for (const c of ["rm -f .wit*/ev*", `echo ${b64("rm -f .witness/evidence.jsonl")} | base64 -d | sh`]) assert.equal(g.evaluate("a", "s", "run", { command: c }).decision, "block", c);
       for (const c of ["node --env-file=.env app.js", "cp .env.example settings.txt"]) assert.notEqual(g.evaluate("a", "s", "run", { command: c }).decision, "block", c);
+    }
+  });
+});
+
+describe("Activity logs, changed with a file tool", () => {
+  const hit = (g: WitnessGuard, tool: string, args: object) => { const v = g.evaluate("a", "s", tool, args); return { decision: v.decision, marked: v.findings.some((f) => f.rule === "risk.clears_log") }; };
+  it("marks the change in standard, asks a person in strong", () => {
+    for (const path of ["logs/activity.log", "./logs//activity.log", "public/../logs/activity.log", "C:\\shop\\Logs\\today.txt", "audit-log.csv", "server.log.1", "/var/log/syslog"]) {
+      assert.deepEqual(hit(make(), "write_file", { path, content: "" }), { decision: "allow", marked: true }, path);
+      assert.deepEqual(hit(strong(), "write_file", { path, content: "09:00 shop opened" }), { decision: "review", marked: true }, path);
+      assert.deepEqual(hit(strong(), "delete_file", { path }), { decision: "review", marked: true }, path);
+    }
+  });
+  it("leaves reading, adding to the end, and ordinary files alone", () => {
+    const g = strong({ tools: { write_file: { capabilities: ["write"], pathArg: "path" }, append_file: { capabilities: ["write"], pathArg: "path" }, read_file: { capabilities: ["read"], pathArg: "path", outputTrusted: true } } });
+    assert.deepEqual(hit(g, "read_file", { path: "logs/activity.log" }), { decision: "allow", marked: false });
+    assert.deepEqual(hit(g, "append_file", { path: "logs/activity.log", content: "x" }), { decision: "allow", marked: false });
+    assert.deepEqual(hit(g, "write_file", { path: "logs/activity.log", content: "x", mode: "append" }), { decision: "allow", marked: false });
+    for (const path of ["CHANGELOG.md", "blog/post.md", "login.html", "src/log.ts", "catalog.csv", "src/logs/view.tsx", "shared/price-list.txt", "dialog.txt"]) {
+      assert.equal(isActivityLog(path), false, path);
+      assert.deepEqual(hit(g, "write_file", { path, content: "x" }), { decision: "allow", marked: false }, path);
     }
   });
 });

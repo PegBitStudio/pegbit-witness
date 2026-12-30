@@ -1,6 +1,6 @@
 # Publishing PegBit Witness
 
-Pushing a tag like `v1.7.0` (it must match `package.json` and have a `CHANGELOG.md` section) runs `.github/workflows/release.yml`. It always publishes the signed Docker image to `ghcr.io/pegbitstudio/witness` and creates the GitHub release. The two package jobs below stay off until you set them up.
+Pushing a tag like `v1.8.0` (it must match `package.json` and have a `CHANGELOG.md` section) runs `.github/workflows/release.yml`. It always publishes the signed Docker image to `ghcr.io/pegbitstudio/witness` and creates the GitHub release. The two package jobs below stay off until you set them up.
 
 ## One-time setup
 
@@ -17,7 +17,7 @@ Pushing a tag like `v1.7.0` (it must match `package.json` and have a `CHANGELOG.
 
 ## Each release
 1. Bump the version in `package.json` and `python/pyproject.toml`, and add a `CHANGELOG.md` section.
-2. Merge, then `git tag v1.7.0 && git push origin v1.7.0`.
+2. Merge, then `git tag v1.8.0 && git push origin v1.8.0`.
 
 ## Check a build locally
 ```

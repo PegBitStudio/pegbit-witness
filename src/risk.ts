@@ -171,6 +171,25 @@ function pieceRisks(command: string, approved: (host: string) => boolean): Risk[
   return out;
 }
 
+const CODE_FILE = /\.(tsx?|jsx?|mjs|cjs|py|rb|go|rs|java|cs|php|html?|css|vue|svelte)$/i;
+
+/** Is this file a record of what happened? Judged by its name, so a log with an unusual name is not recognised. */
+export function isActivityLog(file: string): boolean {
+  const parts = file.trim().toLowerCase().replace(/\\/g, "/").split("/").filter((p) => p && p !== ".");
+  const name = parts.pop()?.replace(/[. ]+$/, "") ?? "";
+  if (!name || CODE_FILE.test(name)) return false;
+  return parts.some((p) => /^logs?$/.test(p)) || /\.log([._-][\w.-]+)?$/.test(name) || /_history$/.test(name)
+    || /(^|[._-])(access|activity|audit|error|event|security|system|transaction)s?[._-]?logs?([._-]|$)/.test(name);
+}
+
+/** Does a file tool say it only adds to the end, leaving what is there alone? */
+export function onlyAppends(tool: string, args: unknown): boolean {
+  if (/(^|[._-])append([._-]|$)|append(To)?File/i.test(tool)) return true;
+  if (!args || typeof args !== "object") return false;
+  const a = args as Record<string, unknown>;
+  return a.append === true || (typeof a.mode === "string" && /^(a|append)$/i.test(a.mode));
+}
+
 /** Settings text that opens something to everyone: in a command, or in a file being written. */
 export function exposureRisks(text: string): Risk[] {
   const open = /\b(listen\S*|bind\S*|host|address)\b["'\s]*[=:]?\s*["']?(0\.0\.0\.0|\*|::)(?![\w.])/i.test(text)
