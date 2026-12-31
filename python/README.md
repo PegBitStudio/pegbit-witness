@@ -69,8 +69,30 @@ except WitnessBlocked as e:
 
 The agent ID must be listed in the server's policy file with the tools it may use.
 
+## Check the TypeScript console sample
+
+Run this from the repository root with the local SDK installed. The sample writer
+hashes literal Unicode, including the arrow in the third entry (sequence 2). Use the same spelling for
+the entire chain when verifying it in Python.
+
+```python
+import json
+from pegbit_witness import verify_chain
+
+with open("console/sample/evidence.jsonl", encoding="utf-8") as source:
+    entries = [json.loads(line) for line in source]
+print(verify_chain(entries, ensure_ascii=False))  # (True, 49, None)
+```
+
+Keep the default for logs written by the Python SDK, which escapes non-ASCII
+characters. Choose the mode from the writer's format. The reader never retries
+with another encoding. This option changes only how strings are serialized.
+
+Python checks the entry chain. For the receipt and timestamp checks, follow
+the [offline sample walkthrough](https://github.com/PegBitStudio/pegbit-witness/blob/main/docs/EVIDENCE_EXPORT.md#check-the-console-sample-offline).
+
 ## Features
 - **Guarded Tool Calls:** Prompt-injection scanning, per-agent tool policy, human approval and kill switch, decided by the Witness server before each call.
-- **Deterministic Canonicalization:** Full RFC 8785 parity with TypeScript engine.
+- **Deterministic Canonicalization:** Sorted keys and compact JSON with a choice of Unicode escaping for verification.
 - **Fail-Open Recording:** `WitnessClient` sealing never blocks user requests (`strict_mode=True` to fail instead). Guarded tool calls fail closed.
 - **Zero-Knowledge Split-Plane:** Raw PII stays in your VPC; only canonical hashes leave.

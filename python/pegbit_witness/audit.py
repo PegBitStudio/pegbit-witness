@@ -16,10 +16,12 @@ def sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def hash_entry(entry: Dict[str, Any], seq: int, prev_hash: str) -> str:
+def hash_entry(
+    entry: Dict[str, Any], seq: int, prev_hash: str, *, ensure_ascii: bool = True
+) -> str:
     """Calculates the tamper-evident hash covering content, sequence, and prev_hash."""
     wrapper = {"entry": entry, "seq": seq, "prevHash": prev_hash}
-    return sha256(canonical(wrapper))
+    return sha256(canonical(wrapper, ensure_ascii=ensure_ascii))
 
 
 def seal(entry: Dict[str, Any], previous: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -41,10 +43,13 @@ def seal(entry: Dict[str, Any], previous: Optional[Dict[str, Any]] = None) -> Di
     return sealed
 
 
-def verify_chain(entries: List[Dict[str, Any]]) -> Tuple[bool, int, Optional[str]]:
+def verify_chain(
+    entries: List[Dict[str, Any]], *, ensure_ascii: bool = True
+) -> Tuple[bool, int, Optional[str]]:
     """
-    Verifies a sequential chain of sealed entries.
-    Returns: (is_valid, broken_at_index, failure_reason)
+    Verify a chain using one string encoding throughout. Use ensure_ascii=False
+    for writers that hash literal Unicode, including the TypeScript console sample.
+    Returns: (is_valid, count_on_success_or_index_on_failure, failure_reason)
     """
     if not entries:
         return True, 0, None
@@ -66,7 +71,12 @@ def verify_chain(entries: List[Dict[str, Any]]) -> Tuple[bool, int, Optional[str
             return False, i, f"prevHash mismatch at index {i}: chain severed or spliced"
 
         content = {k: v for k, v in e.items() if k != "seal"}
-        computed_hash = hash_entry(content, seal_data["seq"], seal_data["prevHash"])
+        try:
+            computed_hash = hash_entry(
+                content, seal_data["seq"], seal_data["prevHash"], ensure_ascii=ensure_ascii
+            )
+        except UnicodeEncodeError:
+            return False, i, f"Entry at index {i} cannot be encoded as UTF-8"
         if computed_hash != seal_data.get("hash"):
             return False, i, f"Content hash mismatch at index {i}: entry altered after sealing"
 
