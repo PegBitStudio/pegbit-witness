@@ -25,6 +25,24 @@ witness verify evidence.jsonl --chain-only    # checks the chain only, and says 
 
 A cut-off ending is caught when the receipts cover entries beyond where the file ends. If someone cuts the file **and** the receipts together, only receipts kept somewhere else (the write-once copies, `--copies`) can show it.
 
+### Check the console sample offline
+
+From the repository root, run the verifier on the [sample evidence](../console/sample/evidence.jsonl)
+and its [receipt](../console/sample/anchors.jsonl). Both files are already in the checkout.
+
+```sh
+node --experimental-strip-types src/cli.ts verify console/sample/evidence.jsonl
+```
+
+Expect exit code 0, 49 entries (sequence 0 through 48), one verified DigiCert timestamp
+and zero entries waiting for a timestamp. No new timestamp request is needed.
+
+If you are comparing another reader, use the [expected results](vectors/console-sample.json).
+Check the chain first, then the receipt and timestamp. The third entry (sequence 2)
+contains a literal `→`. The TypeScript writer hashes its UTF-8 bytes, so spelling it as `\u2192`
+in the serialized hash input changes the result. The timestamp's `genTime` comes from
+the signed token. The writer records `anchoredAt` using its own clock.
+
 ## Timestamping without a server (workstation runs)
 
 ```
@@ -70,4 +88,4 @@ It exits with 1 if the chain does not verify, so a broken chain cannot slip into
 
 ## Not covered yet
 
-The browser verifier page checks files, not bundles. The repeatable crash and tamper test is in `bench/` (see its README). A standalone open verifier with published test vectors, consistency proofs between checkpoints, signing-key rotation and revocation, an independent second witness and a hash-only mode are separate pieces of work.
+The browser verifier page checks files, not bundles. The repeatable crash and tamper test is in `bench/` (see its README). A standalone open verifier with a broader set of test vectors, consistency proofs between checkpoints, signing-key rotation and revocation, an independent second witness and a hash-only mode are separate pieces of work.

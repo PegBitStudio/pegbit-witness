@@ -1,0 +1,19 @@
+{
+  "chain": {
+    "entries": 49,
+    "firstSeq": 0,
+    "lastSeq": 48,
+    "firstHash": "ac992b44a1283cdf270c55bd8404d8a056cf6c44ed2eca7d84f6f1d04a5c3cdd",
+    "lastHash": "633e140143bcb400861967f485b40a7a848a3d479e98fbd73b76aa31e1651f79"
+  },
+  "receipt": {
+    "batchId": "batch_000000_48",
+    "merkleRoot": "a7745c1729e7a09e11b670654926608ab1fd6659d9863707f0e38457535bcd1d",
+    "unanchored": 0
+  },
+  "timestamp": {
+    "genTime": "2026-11-01T15:20:42.000Z",
+    "authority": "DigiCert SHA256 RSA4096 Timestamp Responder 2026 1",
+    "root": "DigiCert Trusted Root G4"
+  }
+}
