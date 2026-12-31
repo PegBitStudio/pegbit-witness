@@ -239,7 +239,7 @@ Run all unit, integration, and cross-language tests:
 npm run test:all
 ```
 * **TypeScript:** `npm test` (Node.js 24 built-in test runner).
-* **Python:** `npm run test:py`, covering cross-language JCS hash parity, sealing, and decorators (Python 3.12+).
+* **Python:** `npm run test:py`, covering the [shared console sample](docs/EVIDENCE_EXPORT.md#check-the-console-sample-offline), Unicode escaping, sealing, and decorators (Python 3.12+).
 * **CI/CD Compliance Gate:** `npm run gate` validates cryptographic continuity and drift limits.
 * **Audit Package Generator:** `npm run report` exports a printable evidence report with a draft custodian declaration for a qualified person to review.
 

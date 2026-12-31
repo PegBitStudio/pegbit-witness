@@ -34,16 +34,29 @@ async function reseal(list: readonly SealedEntry[], at: number, change: (e: Seal
 }
 
 describe("an evidence bundle holds the evidence and its receipts together", () => {
-  it("verifies, and says how many entries and receipts it holds", async () => {
+  it("verifies the console sample against the shared chain and receipt vector", async () => {
+    const expected = JSON.parse(fs.readFileSync(path.join(repo, "docs/vectors/console-sample.json"), "utf8"));
     const b = makeBundle({ entries, anchors, product: "test" });
-    assert.equal(b.manifest.entries, 49);
+    assert.equal(b.manifest.entries, expected.chain.entries);
+    assert.equal(b.manifest.lastSeq, expected.chain.lastSeq);
     assert.equal(b.manifest.anchors, 1);
     assert.equal(b.manifest.anchorsExpected, true);
-    assert.equal(b.manifest.lastSeq, 48);
     const v = await verifyBundle(JSON.parse(JSON.stringify(b)));
     assert.equal(v.ok, true, v.problems.join("; "));
+    assert.deepEqual({
+      entries: v.chain.totalEntries,
+      firstSeq: v.chain.firstSeq,
+      lastSeq: v.chain.lastSeq,
+      firstHash: entries[0]!.seal.hash,
+      lastHash: b.manifest.lastHash,
+    }, expected.chain);
     assert.equal(v.anchors?.results.length, 1);
     assert.equal(v.anchors?.results[0]?.timestamp?.trusted, true, "the real timestamp is checked inside the bundle");
+    assert.deepEqual({
+      batchId: v.anchors?.results[0]?.batchId,
+      merkleRoot: anchors[0]!.receipt.merkleRoot,
+      unanchored: v.anchors?.unanchored,
+    }, expected.receipt);
   });
 
   it("is recognised by its first bytes, and a plain evidence line is not", () => {

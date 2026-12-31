@@ -20,11 +20,10 @@ const entries = fs.readFileSync(path.join(sampleDir, "evidence.jsonl"), "utf-8")
 
 describe("Checking the time authority's signature", () => {
   it("accepts a genuine DigiCert stamp and says who signed it, when, and under which root", () => {
+    const expected = JSON.parse(fs.readFileSync("docs/vectors/console-sample.json", "utf8"));
     const r = verifyTimestampToken(receipt.timestampToken, receipt.merkleRoot);
     assert.equal(r.ok, true, r.reason);
-    assert.match(r.authority!, /^DigiCert .*Timestamp/);
-    assert.equal(r.root, "DigiCert Trusted Root G4");
-    assert.ok(Date.parse(r.genTime!) > Date.parse("2026-01-01"));
+    assert.deepEqual({ genTime: r.genTime, authority: r.authority, root: r.root }, expected.timestamp);
   });
 
   it("refuses the same stamp for different records", () => {
